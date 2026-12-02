@@ -7,8 +7,7 @@ import { ListToolbar } from '@/components/common/ListToolbar'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { BolmaDetailsDialog } from './components/BolmaDetailsDialog'
-import { OptimaDetailsDialog } from './components/OptimaDetailsDialog'
+import { ImportDetailsDialog } from './components/ImportDetailsDialog'
 
 export function ImportsPage() {
   const [selected, setSelected] = useState<'bolma' | 'optima' | null>(null)
@@ -27,6 +26,8 @@ export function ImportsPage() {
     { id: 'bolma' as const, query: bolma, description: 'Katalog pojazdów i produktów' },
     { id: 'optima' as const, query: optima, description: 'Dane produktów Bolmy' },
   ]
+
+  const selectedIntegration = selected === 'bolma' ? bolma.data : selected === 'optima' ? optima.data : undefined
 
   return (
     <div className="space-y-6">
@@ -58,8 +59,7 @@ export function ImportsPage() {
           </section>
         </CardContent>
       </Card>
-      {selected === 'bolma' && bolma.data && <BolmaDetailsDialog integration={bolma.data} onClose={() => setSelected(null)} />}
-      {selected === 'optima' && optima.data && <OptimaDetailsDialog integration={optima.data} onClose={() => setSelected(null)} />}
+      {selectedIntegration && <ImportDetailsDialog key={selectedIntegration.id} integration={selectedIntegration} onClose={() => setSelected(null)} />}
     </div>
   )
 }

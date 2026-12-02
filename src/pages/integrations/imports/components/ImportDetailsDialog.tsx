@@ -12,42 +12,30 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { useAccess } from '@/hooks/useAccess'
-import type { OptimaImportProgress, OptimaIntegration } from '@/types/imports/imports.types'
+import type { ProductImportProgress, ImportIntegration } from '@/types/imports/imports.types'
+import { getImportDialogContent } from './imports.content'
 
-export function OptimaDetailsDialog({ integration, onClose }: {
-  integration: OptimaIntegration
+export function ImportDetailsDialog({ integration, onClose }: {
+  integration: ImportIntegration
   onClose: () => void
 }) {
-  const syncSteps = [
-      {
-          title: 'Aktualizacja produktów Bolmy',
-          description: 'Dopasujemy towary po SKU i zaktualizujemy istniejące produkty legacy. Synchronizacja nie tworzy nowych produktów.',
-      },
-      {
-          title: 'Cena, nazwa i parametry',
-          description: `Pobierzemy nazwę towaru, cenę z cennika ${integration.priceList} (${integration.priceType} ${integration.currency}), wagę w kg oraz wymiary w cm. Puste pola i zera pozostawią obecne wartości.`,
-      },
-      {
-          title: 'Audyt i raport',
-          description: 'Każdy produkt zapisujemy osobno wraz z audytem. Raport XLSX zawiera arkusze INFO, WARNING i ERROR oraz wartości przed i po synchronizacji.',
-      },
-  ]
+  const content = getImportDialogContent(integration)
   const queryClient = useQueryClient()
   const { requireRole } = useAccess()
   const canImport = requireRole(['admin', 'superadmin'])
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [progress, setProgress] = useState<OptimaImportProgress | null>(null)
+  const [progress, setProgress] = useState<ProductImportProgress | null>(null)
   const abortController = useRef<AbortController | null>(null)
   useEffect(() => () => abortController.current?.abort(), [])
   const download = useMutation({
-    mutationFn: (importId?: string) => importsApiClient.downloadOptimaReport(importId),
+    mutationFn: (importId?: string) => importsApiClient.downloadReport(integration.id, importId),
     retry: false,
     onSuccess: saveDownloadedFile,
   })
   const sync = useMutation({
     mutationFn: () => {
       abortController.current = new AbortController()
-      return importsApiClient.importOptimaProducts(setProgress, abortController.current.signal)
+      return importsApiClient.importProducts(integration.id, setProgress, abortController.current.signal)
     },
     retry: false,
     onMutate: () => { setProgress(null); download.reset() },
@@ -56,6 +44,12 @@ export function OptimaDetailsDialog({ integration, onClose }: {
       abortController.current = null
       void queryClient.invalidateQueries({ queryKey: ['products'] })
       void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
+      if (integration.id === 'bolma') {
+        void queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+        void queryClient.invalidateQueries({ queryKey: ['product-vehicle-brands'] })
+        void queryClient.invalidateQueries({ queryKey: ['product-vehicle-models'] })
+        void queryClient.invalidateQueries({ queryKey: ['product-vehicle-generations'] })
+      }
     },
   })
   const blocker = useBlocker(sync.isPending)
@@ -76,30 +70,39 @@ export function OptimaDetailsDialog({ integration, onClose }: {
   const processed = sync.data?.processed ?? progress?.processed ?? 0
   const total = sync.data?.total ?? progress?.total ?? 0
   const loading = sync.isPending && (!progress || progress.stage === 'loading')
-  const percent = total ? Math.min(100, Math.round(processed / total * 100)) : sync.data?.summary.completed ? 100 : 0
+  const percent = total ? Math.min(100, Math.floor(processed / total * 100)) : sync.data?.summary.completed ? 100 : 0
+  const stageLabels = {
+    loading: 'Odczyt danych źródłowych…',
+    vehicles: 'Synchronizacja katalogu pojazdów…',
+    updating: 'Synchronizacja produktów…',
+    reporting: 'Przygotowywanie raportu…',
+  }
+  const vehicleStage = !sync.data && progress?.stage === 'vehicles'
+  const progressUnit = vehicleStage ? 'wpisów katalogu pojazdów' : 'produktów'
   const stageLabel = sync.data
     ? sync.data.summary.completed ? 'Synchronizacja zakończona' : 'Synchronizacja przerwana'
-    : loading ? 'Ustalanie produktów do synchronizacji…'
-      : progress?.stage === 'reporting' ? 'Przygotowywanie raportu…' : 'Aktualizowanie produktów…'
+    : stageLabels[progress?.stage ?? 'loading']
 
   return (
     <>
       <Dialog open onOpenChange={(open) => { if (!open && !sync.isPending) onClose() }}>
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden font-sans sm:max-w-xl" showCloseButton={!sync.isPending}>
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 font-sans sm:max-w-xl" showCloseButton={!sync.isPending}>
+          <DialogHeader className="shrink-0 border-b p-5 pr-10 sm:p-6 sm:pr-12">
             <DialogTitle className="flex items-center gap-2"><Database aria-hidden="true" className="size-5" />{integration.name}</DialogTitle>
-            <DialogDescription>Aktualizacja danych produktów z katalogu Bolmy.</DialogDescription>
+            <DialogDescription>{content.description}</DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 space-y-5 overflow-y-auto py-2">
+          <div className="min-h-0 space-y-5 overflow-y-auto p-5 sm:p-6">
             <div className="rounded-xl border bg-muted/20 p-4">
               <dl className="grid grid-cols-2 gap-4 text-sm">
                 <div><dt className="text-xs text-muted-foreground">Źródło</dt><dd className="mt-1 font-medium">{integration.engine}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Cennik</dt><dd className="mt-1 font-medium">{integration.priceList} · {integration.priceType} {integration.currency}</dd></div>
+                {integration.id === 'bolma'
+                  ? <div><dt className="text-xs text-muted-foreground">Szyfrowanie SSL</dt><dd className="mt-1 font-medium">{integration.sslEnabled ? 'Włączone' : 'Wyłączone'}</dd></div>
+                  : <div><dt className="text-xs text-muted-foreground">Cennik</dt><dd className="mt-1 font-medium">{integration.priceList} · {integration.priceType} {integration.currency}</dd></div>}
               </dl>
               {!integration.isConfigured && <p className="mt-3 text-sm text-muted-foreground">Połączenie wymaga konfiguracji przez administratora.</p>}
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Synchronizacja aktualizuje nazwę towaru, cenę, wagę oraz długość, szerokość i wysokość. Obejmuje istniejące produkty legacy z aktywnymi SKU katalogu Bolmy. Puste pola i zera w Optimie pozostawiają obecne wartości.
+              {content.syncDescription}
             </p>
 
             {(sync.isPending || progress || sync.data) && <section aria-label="Postęp synchronizacji" className="space-y-4 rounded-xl border p-4">
@@ -110,11 +113,13 @@ export function OptimaDetailsDialog({ integration, onClose }: {
                 </p>
                 {!loading && <span className="tabular-nums text-muted-foreground">{percent}%</span>}
               </div>
-              <Progress value={loading ? null : percent} aria-label="Przetworzone produkty" aria-valuetext={`${processed} z ${total} produktów`} />
-              <p className="text-sm text-muted-foreground">{loading ? 'Odczyt danych źródłowych i produktów.' : `Przetworzono ${processed} / ${total} produktów`}</p>
+              <Progress value={loading ? null : percent} aria-label="Postęp bieżącego etapu" aria-valuetext={`${processed} z ${total} ${progressUnit}`} />
+              <p className="text-sm text-muted-foreground">{loading ? 'Odczyt danych źródłowych i produktów.' : `Przetworzono ${processed} / ${total} ${progressUnit}`}</p>
+              {vehicleStage && <p className="text-xs text-muted-foreground">Katalog pojazdów jest zatwierdzany po zakończeniu całego etapu.</p>}
+              <p className="text-xs font-medium text-muted-foreground">Wyniki produktów</p>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {([
-                  ['Uzupełnione', counts?.updated ?? 0], ['Bez zmian', counts?.existing ?? 0],
+                  ['Utworzone', counts?.created ?? 0], ['Uzupełnione', counts?.updated ?? 0], ['Bez zmian', counts?.existing ?? 0],
                   ['Pominięte', counts?.skipped ?? 0], ['Konflikty', counts?.conflict ?? 0], ['Błędy', counts?.error ?? 0],
                 ] as const).map(([label, count]) => <div key={label} className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
                   <dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{count}</dd>
@@ -125,8 +130,8 @@ export function OptimaDetailsDialog({ integration, onClose }: {
             {sync.data && <div role="status" className="space-y-1 rounded-xl border bg-muted/20 p-4 text-sm">
               <p className="font-medium">Raport jest gotowy</p>
               <p className="text-muted-foreground">{sync.data.summary.fatalError ?? (total === 0
-                ? 'Nie znaleziono produktów kwalifikujących się do aktualizacji.'
-                : 'XLSX · INFO, WARNING i ERROR · zmiany przed i po')}</p>
+                ? 'Nie znaleziono produktów do synchronizacji.'
+                : content.reportDescription)}</p>
             </div>}
             {sync.error && <div role="alert" className="space-y-1 rounded-xl bg-destructive/5 p-4 text-sm">
               <p className="font-medium text-destructive">{sync.error.message}</p>
@@ -143,7 +148,7 @@ export function OptimaDetailsDialog({ integration, onClose }: {
             </section>
             {!canImport && <p className="text-xs text-muted-foreground">Synchronizacja jest dostępna dla administratorów.</p>}
           </div>
-          <DialogFooter>
+          <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 sm:px-6">
             <Button variant="outline" disabled={sync.isPending} onClick={onClose}>Zamknij</Button>
             {canImport && <Button disabled={!integration.isConfigured || sync.isPending || download.isPending} onClick={() => setConfirmOpen(true)}>
               <RefreshCw aria-hidden="true" />Synchronizuj
@@ -152,22 +157,24 @@ export function OptimaDetailsDialog({ integration, onClose }: {
         </DialogContent>
       </Dialog>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto font-sans">
-          <AlertDialogHeader>
+        <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 font-sans data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-2xl">
+          <AlertDialogHeader className="shrink-0 border-b p-5 text-left sm:p-6">
             <AlertDialogTitle>Synchronizować: {integration.name}?</AlertDialogTitle>
-            <AlertDialogDescription>Poprawne wartości z Optimy zastąpią obecne dane produktów Bolmy.</AlertDialogDescription>
+            <AlertDialogDescription>{content.notice}</AlertDialogDescription>
           </AlertDialogHeader>
-          <ol className="space-y-3">
-            {syncSteps.map((step, index) => <li key={step.title} className="flex gap-3">
-              <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">{index + 1}</span>
-              <div className="space-y-1">
-                <h3 className="text-sm font-medium">{step.title}</h3>
-                <p className="text-sm text-muted-foreground">{step.description}</p>
-              </div>
-            </li>)}
-          </ol>
-          <p className="text-xs text-muted-foreground">Przerwanie synchronizacji nie cofa zatwierdzonych zmian. Podczas importu nie edytuj produktów. Poczekaj na zakończenie synchronizacji i przygotowanie raportu.</p>
-          <AlertDialogFooter>
+          <div className="min-h-0 space-y-4 overflow-y-auto p-5 sm:p-6">
+            <ol className="space-y-3">
+              {content.steps.map((step, index) => <li key={step.title} className="flex gap-3">
+                <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">{index + 1}</span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-medium">{step.title}</h3>
+                  <p className="text-sm text-muted-foreground">{step.description}</p>
+                </div>
+              </li>)}
+            </ol>
+            <p className="text-xs text-muted-foreground">{content.warning}</p>
+          </div>
+          <AlertDialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 sm:px-6">
             <AlertDialogCancel>Wróć</AlertDialogCancel>
             <AlertDialogAction onClick={() => { setConfirmOpen(false); sync.mutate() }}>Rozpocznij synchronizację</AlertDialogAction>
           </AlertDialogFooter>

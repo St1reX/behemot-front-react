@@ -1,13 +1,15 @@
 import { z } from 'zod'
 
-export interface ImportIntegration {
+export interface ImportConfiguration {
   id: 'bolma' | 'optima'
   name: string
   engine: string
   isConfigured: boolean
 }
 
-export interface BolmaIntegration extends ImportIntegration {
+export type ImportSource = ImportIntegration['id']
+
+export interface BolmaIntegration extends ImportConfiguration {
   id: 'bolma'
   sslEnabled: boolean
 }
@@ -17,12 +19,14 @@ export interface BolmaStatusResponse {
   components: { database: 'ok' | 'error' }
 }
 
-export interface OptimaIntegration extends ImportIntegration {
+export interface OptimaIntegration extends ImportConfiguration {
   id: 'optima'
   priceList: number
   priceType: string
   currency: string
 }
+
+export type ImportIntegration = BolmaIntegration | OptimaIntegration
 
 const importCountsSchema = z.object({
   created: z.number().int().nonnegative(),
@@ -33,10 +37,10 @@ const importCountsSchema = z.object({
   error: z.number().int().nonnegative(),
 })
 
-export const optimaImportEventSchema = z.discriminatedUnion('type', [
+export const productImportEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('progress'),
-    stage: z.enum(['loading', 'updating', 'reporting']),
+    stage: z.enum(['loading', 'vehicles', 'updating', 'reporting']),
     total: z.number().int().nonnegative(),
     processed: z.number().int().nonnegative(),
     counts: importCountsSchema,
@@ -58,6 +62,6 @@ export const optimaImportEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('error'), message: z.string() }),
 ])
 
-export type OptimaImportEvent = z.infer<typeof optimaImportEventSchema>
-export type OptimaImportProgress = Extract<OptimaImportEvent, { type: 'progress' }>
-export type OptimaImportCompletion = Extract<OptimaImportEvent, { type: 'complete' }>
+export type ProductImportEvent = z.infer<typeof productImportEventSchema>
+export type ProductImportProgress = Extract<ProductImportEvent, { type: 'progress' }>
+export type ProductImportCompletion = Extract<ProductImportEvent, { type: 'complete' }>
