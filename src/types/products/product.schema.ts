@@ -3,6 +3,7 @@ import { PRODUCT_SIDES } from '@/constants/productSides'
 
 const decimal = z.number({ error: 'Podaj liczbę.' }).min(0, 'Wartość nie może być ujemna.').max(9999.99, 'Maksymalna wartość to 9999,99.').refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, 'Maksymalnie dwa miejsca po przecinku.')
 const dimension = decimal.refine((value) => value > 0, 'Wartość musi być większa od zera.')
+const weight = z.number({ error: 'Podaj liczbę.' }).positive('Wartość musi być większa od zera.').max(9999.999, 'Maksymalna wartość to 9999,999.').refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 0.000001, 'Maksymalnie trzy miejsca po przecinku.')
 const uuid = z.uuid('Wybierz wartość z listy.')
 const nullableText = z.string().nullable()
 export const productSchema = z.object({
@@ -15,7 +16,7 @@ export const productSchema = z.object({
   internalNote: nullableText,
   price: decimal,
   side: z.enum(PRODUCT_SIDES),
-  weight: dimension, length: dimension, width: dimension, height: dimension.nullable(),
+  weight, length: dimension, width: dimension, height: dimension.nullable(),
   warehouseLocation: z.string().trim().min(1, 'Podaj lokalizację w magazynie.'),
   warehouseId: uuid, producerId: uuid, departmentId: uuid, listingTemplateId: uuid,
   imagesUrls: z.array(z.url('Podaj poprawny adres zdjęcia.').refine((url) => /^https?:\/\//i.test(url), 'Użyj adresu HTTP lub HTTPS.')),

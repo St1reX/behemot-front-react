@@ -22,11 +22,12 @@ apiHttp.interceptors.response.use(
     // Aborted React Query requests should not produce errors or notifications.
     if (axios.isCancel(error)) return Promise.reject(error)
 
-    // Download endpoints return XLSX on success and the usual JSON error body on failure.
-    if (axios.isAxiosError(error) && error.response?.data instanceof Blob
-      && error.response.data.type.includes('application/json')) {
+    // Downloads and streamed imports still use the standard JSON body on HTTP errors.
+    if (axios.isAxiosError(error) && error.response
+      && (error.response.data instanceof Blob || error.response.data instanceof ReadableStream)
+      && String(error.response.headers['content-type']).includes('application/json')) {
       try {
-        error.response.data = JSON.parse(await error.response.data.text())
+        error.response.data = await new Response(error.response.data).json()
       } catch { /* Keep the original response for the standard error normalizer. */ }
     }
 

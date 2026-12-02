@@ -165,7 +165,9 @@ function ProductForm({ product }: { product?: Product }) {
   }
   function input(name: FieldPath<ProductInput>, label: string, numeric = false, optional = false) {
     const error = getFieldState(name, formState).error
-    return field(name, label, <Input id={`product-${name}`} type={numeric ? 'number' : 'text'} min={numeric ? 0 : undefined} max={numeric ? 9999.99 : undefined} step={numeric ? 0.01 : undefined} maxLength={name === 'customName' ? 255 : undefined}
+    const maximum = name === 'weight' ? 9999.999 : 9999.99
+    const step = name === 'weight' ? 0.001 : 0.01
+    return field(name, label, <Input id={`product-${name}`} type={numeric ? 'number' : 'text'} min={numeric ? 0 : undefined} max={numeric ? maximum : undefined} step={numeric ? step : undefined} maxLength={name === 'customName' ? 255 : undefined}
       {...register(name, numeric ? optional ? { setValueAs: (value) => value === '' ? null : Number(value) } : { valueAsNumber: true } : optional ? { setValueAs: nullable } : {})}
       aria-invalid={Boolean(error)} aria-describedby={error ? `product-${name}-error` : undefined} />)
   }

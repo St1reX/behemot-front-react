@@ -10,21 +10,36 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
 import type { BolmaIntegration } from '@/types/imports/imports.types'
+
+const syncSteps = [
+    {
+        title: 'Synchronizacja katalogu pojazdów',
+        description: 'Najpierw dopiszemy brakujące marki, modele i generacje ze stałego katalogu Bolmy. Istniejące dane pozostaną bez zmian. Niejednoznaczne wpisy zatrzymają synchronizację przed importem produktów.',
+    },
+    {
+        title: 'Dodanie nowych produktów',
+        description: 'Aktywne produkty Bolmy z nowym SKU zostaną utworzone jako legacy. Import obejmuje nazwę, długość w cm, wagę w kg, lokalizację magazynową, dział i dopasowania do uzupełnionego katalogu pojazdów.',
+    },
+    {
+        title: 'Uzupełnienie brakujących danych',
+        description: 'Istniejącym produktom legacy uzupełnimy tylko pustą nazwę oraz brakującą lub zerową długość i wagę. Produkty zarządzane przez Behemotha, usunięte oraz niejednoznaczne SKU pozostaną bez zmian.',
+    },
+    {
+        title: 'Kontrola danych i raport',
+        description: 'Przy powielonym SKU wybierzemy rekord Bolmy o najwyższym ID. Starsze rekordy i brak SKU pominiemy. Wyniki produktów, ostrzeżenia i błędy znajdziesz w arkuszach INFO, WARNING i ERROR. Ten sam plik zawiera wyniki synchronizacji pojazdów i mapowania źródeł.',
+    },
+]
 
 export function BolmaDetailsDialog({ integration, onClose }: {
   integration: BolmaIntegration
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
-  const { requirePrivilege } = useAccess()
+  const { requireRole } = useAccess()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const canImport = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-    && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`)
-    && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const canImport = requireRole(['admin', 'superadmin'])
   const sync = useMutation({
     mutationFn: importsApiClient.importBolmaProducts,
     retry: false,
@@ -32,6 +47,10 @@ export function BolmaDetailsDialog({ integration, onClose }: {
     onSettled: () => {
       setConfirmOpen(false)
       void queryClient.invalidateQueries({ queryKey: ['products'] })
+      void queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+      void queryClient.invalidateQueries({ queryKey: ['product-vehicle-brands'] })
+      void queryClient.invalidateQueries({ queryKey: ['product-vehicle-models'] })
+      void queryClient.invalidateQueries({ queryKey: ['product-vehicle-generations'] })
       void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
     },
   })
@@ -69,7 +88,7 @@ export function BolmaDetailsDialog({ integration, onClose }: {
             </div>
             <div className="min-w-0 space-y-1.5">
               <DialogTitle className="text-lg">{integration.name}</DialogTitle>
-              <DialogDescription>Import katalogu produktów do Behemotha.</DialogDescription>
+              <DialogDescription>Synchronizacja pojazdów i produktów z katalogu Bolmy.</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -96,9 +115,9 @@ export function BolmaDetailsDialog({ integration, onClose }: {
           </section>
 
           <section aria-labelledby="bolma-sync-heading" className="space-y-2">
-            <h3 id="bolma-sync-heading" className="text-sm font-medium">Synchronizacja produktów</h3>
+            <h3 id="bolma-sync-heading" className="text-sm font-medium">Synchronizacja katalogu</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Dodaj nowe produkty i uzupełnij brakujące dane w katalogu. Przed rozpoczęciem zobaczysz dokładny zakres zmian.
+              Najpierw uzupełnij marki, modele i generacje pojazdów, a następnie zaimportuj produkty i ich dopasowania. Oba etapy znajdziesz we wspólnym raporcie.
             </p>
           </section>
 
@@ -114,7 +133,7 @@ export function BolmaDetailsDialog({ integration, onClose }: {
               <FileSpreadsheet aria-hidden="true" className="size-5 text-muted-foreground" />
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="block text-sm font-medium">{download.isPending ? 'Pobieranie raportu…' : 'Pobierz najnowszy raport importu'}</span>
-                <span className="block text-xs font-normal text-muted-foreground">XLSX · INFO, WARNING i ERROR</span>
+                <span className="block text-xs font-normal text-muted-foreground">XLSX · pojazdy, mapowania i wyniki produktów</span>
               </span>
               {download.isPending
                 ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
@@ -126,15 +145,15 @@ export function BolmaDetailsDialog({ integration, onClose }: {
             <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="space-y-1">
               <p className="text-sm font-medium">Raport jest gotowy</p>
-              <p className="text-xs leading-relaxed text-muted-foreground">Rozpoczęto pobieranie pliku. Sprawdź wyniki we wszystkich trzech arkuszach — raport może zawierać błędy lub pominięte produkty.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Rozpoczęto pobieranie pliku. Sprawdź wyniki we wszystkich arkuszach — raport może zawierać błędy synchronizacji lub pominięte produkty.</p>
             </div>
           </div>}
           {sync.error && <div role="alert" className="space-y-1 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
             <p className="font-medium text-destructive">{sync.error.message}</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">Część produktów mogła zostać zapisana. Sprawdź najnowszy raport przed ponownym uruchomieniem importu.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">Część danych mogła zostać zapisana. Sprawdź najnowszy raport przed ponownym uruchomieniem importu.</p>
           </div>}
           {download.error && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{download.error.message}</p>}
-          {!canImport && <p className="text-xs leading-relaxed text-muted-foreground">Synchronizacja wymaga uprawnień do aktualizacji integracji oraz tworzenia i aktualizacji produktów.</p>}
+          {!canImport && <p className="text-xs leading-relaxed text-muted-foreground">Synchronizacja jest dostępna dla administratorów.</p>}
         </div>
 
         <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 sm:px-6">
@@ -153,9 +172,9 @@ export function BolmaDetailsDialog({ integration, onClose }: {
         <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 font-sans data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-2xl">
           <AlertDialogHeader className="shrink-0 place-items-start gap-2 border-b p-5 text-left sm:p-6">
             <span className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Database aria-hidden="true" className="size-3.5" />BOLMA<ArrowRight aria-hidden="true" className="size-3" />BEHEMOT
+              <Database aria-hidden="true" className="size-3.5" />{integration.name}<ArrowRight aria-hidden="true" className="size-3" />BEHEMOT
             </span>
-            <AlertDialogTitle className="text-lg">{sync.isPending ? 'Synchronizacja w toku' : 'Potwierdź import produktów'}</AlertDialogTitle>
+            <AlertDialogTitle className="text-lg">{sync.isPending ? 'Synchronizacja w toku' : 'Potwierdź synchronizację katalogu'}</AlertDialogTitle>
             <AlertDialogDescription className="text-left text-pretty">
               {sync.isPending ? 'Poczekaj na zakończenie importu i przygotowanie raportu.' : 'Sprawdź, jakie zmiany zostaną wprowadzone w katalogu.'}
             </AlertDialogDescription>
@@ -168,35 +187,21 @@ export function BolmaDetailsDialog({ integration, onClose }: {
                   <LoaderCircle aria-hidden="true" className="size-7 animate-spin motion-reduce:animate-none" />
                 </div>
                 <div className="max-w-sm space-y-2">
-                  <p className="font-medium">Synchronizujemy katalog produktów</p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">Nie zamykaj ani nie odświeżaj strony. Produkty są przetwarzane, a zmiany zapisywane na bieżąco.</p>
+                  <p className="font-medium">Trwa synchronizacja: {integration.name}</p>
+                  <p className="text-sm leading-relaxed text-muted-foreground">Nie zamykaj ani nie odświeżaj strony. Poczekaj na zakończenie synchronizacji i przygotowanie raportu.</p>
                 </div>
                 <p className="flex items-center gap-2 text-xs text-muted-foreground"><FileSpreadsheet aria-hidden="true" className="size-4" />Raport XLSX pobierze się automatycznie.</p>
               </div>
             ) : (
               <div className="space-y-5">
                 <ol className="space-y-4">
-                  <li className="flex gap-3">
-                    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">1</span>
+                  {syncSteps.map((step, index) => <li key={step.title} className="flex gap-3">
+                    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">{index + 1}</span>
                     <div className="min-w-0 space-y-1">
-                      <h3 className="text-sm font-medium">Dodanie nowych produktów</h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">Aktywne produkty Bolmy z nowym SKU zostaną utworzone jako legacy. Import obejmuje nazwę, długość w cm, wagę w kg, lokalizację magazynową, dział i dopasowania do istniejącego katalogu pojazdów.</p>
+                      <h3 className="text-sm font-medium">{step.title}</h3>
+                      <p className="text-sm leading-relaxed text-muted-foreground">{step.description}</p>
                     </div>
-                  </li>
-                  <li className="flex gap-3">
-                    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">2</span>
-                    <div className="min-w-0 space-y-1">
-                      <h3 className="text-sm font-medium">Uzupełnienie brakujących danych</h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">Istniejącym produktom legacy uzupełnimy tylko pustą nazwę oraz brakującą lub zerową długość i wagę. Produkty zarządzane przez Behemotha, usunięte oraz niejednoznaczne SKU pozostaną bez zmian.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3">
-                    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">3</span>
-                    <div className="min-w-0 space-y-1">
-                      <h3 className="text-sm font-medium">Kontrola danych i raport</h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">Przy powielonym SKU wybierzemy rekord Bolmy o najwyższym ID. Starsze rekordy i brak SKU pominiemy. Wyniki, ostrzeżenia i błędy znajdziesz w trzech arkuszach raportu XLSX.</p>
-                    </div>
-                  </li>
+                  </li>)}
                 </ol>
 
                 <div className="flex gap-3 rounded-xl border bg-muted/20 p-4">
@@ -207,7 +212,7 @@ export function BolmaDetailsDialog({ integration, onClose }: {
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <div className="space-y-1">
                     <p className="text-sm font-medium">Zmiany są zapisywane na bieżąco</p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">Błąd pojedynczego rekordu nie zatrzymuje pozostałych. Przerwanie importu nie cofa wcześniejszych zapisów. Podczas synchronizacji nie edytuj produktów ani słowników.</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">Błąd katalogu pojazdów wycofuje ten etap i zatrzymuje import produktów. Błąd pojedynczego produktu nie zatrzymuje pozostałych. Przerwanie importu nie cofa wcześniejszych zapisów. Podczas synchronizacji nie edytuj produktów ani słowników.</p>
                   </div>
                 </div>
               </div>
