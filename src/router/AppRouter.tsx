@@ -6,7 +6,7 @@ import { errorRoutes } from './routes/errors.routes'
 import { generalRoutes } from './routes/general.routes'
 
 function RouterLoading() {
-  return <main className="grid min-h-dvh place-content-center"><p role="status">Wczytywanie strony…</p></main>
+  return null
 }
 
 const router = createBrowserRouter([{

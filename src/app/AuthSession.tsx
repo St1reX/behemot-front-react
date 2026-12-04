@@ -62,11 +62,7 @@ export function AuthSession({ children }: PropsWithChildren) {
   }, [refreshSession])
 
   if (!sessionInitialized) {
-    return (
-      <main className="grid min-h-dvh place-content-center px-4 text-center">
-        <p role="status">Sprawdzanie sesji…</p>
-      </main>
-    )
+    return null
   }
 
   return children
