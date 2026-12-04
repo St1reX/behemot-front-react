@@ -58,6 +58,10 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange, 
   const snapshot = sync.data ?? progress
   const loading = sync.isPending && (!progress || (progress.stage === 'loading' && progress.total === 0))
   const percent = sync.data?.completed ? 100 : snapshot?.total ? Math.min(99, Math.floor(snapshot.processed / snapshot.total * 100)) : 0
+  const unknownTotal = snapshot?.total === null
+  const progressText = unknownTotal
+    ? `Przetworzono ${snapshot?.processed ?? 0} ofert`
+    : `Przetworzono ${snapshot?.processed ?? 0} / ${snapshot?.total ?? 0} ofert`
   const error = sync.error?.message ?? sync.data?.error
   const status = error ? 'Synchronizacja przerwana' : sync.data?.completed ? 'Synchronizacja zakończona'
     : progress?.stage === 'waiting' ? 'Oczekiwanie na integrację' : loading ? 'Pobieranie listy ofert…' : 'Powiązywanie ofert z produktami…'
@@ -71,8 +75,8 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange, 
       <p role="status" className="flex items-center gap-2 text-sm font-medium">
         {sync.isPending && <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />}{status}
       </p>
-      <Progress value={loading ? null : percent} aria-label="Postęp synchronizacji ofert" aria-valuetext={`${snapshot?.processed ?? 0} z ${snapshot?.total ?? 0} ofert`} />
-      <p className="text-xs text-muted-foreground">{loading ? 'Odczyt ofert konta…' : `Przetworzono ${snapshot?.processed ?? 0} / ${snapshot?.total ?? 0} ofert`}</p>
+      <Progress value={loading || unknownTotal ? null : percent} aria-label="Postęp synchronizacji ofert" aria-valuetext={progressText} />
+      <p className="text-xs text-muted-foreground">{loading ? 'Odczyt ofert konta…' : progressText}</p>
       {sync.isPending && progress?.stage === 'waiting' && <p className="text-sm text-muted-foreground">{progress.message}</p>}
       {snapshot && <dl className="grid grid-cols-2 gap-2 text-sm">
         {([

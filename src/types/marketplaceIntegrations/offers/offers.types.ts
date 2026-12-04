@@ -10,7 +10,7 @@ const countsSchema = z.object({
 
 const progressFields = {
   processed: z.number().int().nonnegative(),
-  total: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative().nullable(),
   counts: countsSchema,
 }
 
