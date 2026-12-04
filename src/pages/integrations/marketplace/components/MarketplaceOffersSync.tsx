@@ -65,7 +65,7 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange, 
   return <section aria-label="Synchronizacja ofert" className="space-y-4 rounded-xl border p-4">
     <div className="space-y-1">
       <h3 className="font-medium">Oferty konta</h3>
-      <p className="text-sm text-muted-foreground">Pobierz oferty konta i powiąż je z produktami po SKU.</p>
+      <p className="text-sm text-muted-foreground">Pobierz oferty konta, powiąż je z produktami po SKU i odśwież linki oraz statusy publikacji istniejących ofert.</p>
     </div>
     {snapshot || sync.isPending || error ? <div className="space-y-3">
       <p role="status" className="flex items-center gap-2 text-sm font-medium">
@@ -76,7 +76,7 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange, 
       {sync.isPending && progress?.stage === 'waiting' && <p className="text-sm text-muted-foreground">{progress.message}</p>}
       {snapshot && <dl className="grid grid-cols-2 gap-2 text-sm">
         {([
-          ['Nowe powiązania', snapshot.counts.created], ['Już powiązane', snapshot.counts.existing],
+          ['Nowe powiązania', snapshot.counts.created], ['Odświeżone powiązania', snapshot.counts.existing],
           ['Brak SKU w ofercie', snapshot.counts.missingSku], ['Brak produktu z SKU', snapshot.counts.unmatched],
           ['Konflikty', snapshot.counts.conflict],
         ] as const).map(([label, count]) => <div key={label} className="rounded-lg bg-muted/40 p-3">

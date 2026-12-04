@@ -1,5 +1,6 @@
 import type { MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import type { IntegrationSyncStatus } from '@/constants/integrationSyncStatuses'
+import type { ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 import type { ProductSide } from '@/constants/productSides'
 import type { CarGeneration, CarModel } from '@/types/vehicles/vehicle.types'
 
@@ -17,6 +18,9 @@ export interface ProductExternalListing {
   lastSyncedContentVersion: number | null
   channel: MarketplaceIntegrationChannel
   externalId: string | null
+  externalUrl: string | null
+  publicationStatus: ListingPublicationStatus
+  lastImportedAt: string | null
   syncStatus: IntegrationSyncStatus
   lastSyncedAt: string | null
   lastError: string | null
