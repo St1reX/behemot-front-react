@@ -1,7 +1,7 @@
 import { Activity, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth.store'
-import { BolmaStatusCard } from './components/BolmaStatusCard'
+import { ImportStatusCard } from './components/ImportStatusCard'
 import { DashboardPlaceholders, IndicatorPlaceholder } from './components/DashboardPlaceholders'
 
 export function HomePage() {
@@ -34,8 +34,8 @@ export function HomePage() {
           </span>
         </div>
         <div className="grid gap-5 @2xl/dashboard:grid-cols-2 @4xl/dashboard:grid-cols-3">
-          <BolmaStatusCard />
-          <IndicatorPlaceholder />
+          <ImportStatusCard source="bolma" />
+          <ImportStatusCard source="optima" />
           <IndicatorPlaceholder />
         </div>
       </section>

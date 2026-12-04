@@ -28,6 +28,7 @@ export interface ProductExternalListing {
 export interface Product {
   id: string
   isLegacy: boolean
+  isManagedByBehemot: boolean
   contentVersion: number
   sku: string
   ean: string | null

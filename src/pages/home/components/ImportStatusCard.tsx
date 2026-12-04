@@ -5,11 +5,18 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import type { ImportSource } from '@/types/imports/imports.types'
 
-export function BolmaStatusCard() {
+const sources = {
+  bolma: { title: 'Katalog Bolma', description: 'Katalog wewnętrzny', name: 'Bolmy' },
+  optima: { title: 'Comarch ERP Optima', description: 'System ERP', name: 'Optimy' },
+} satisfies Record<ImportSource, { title: string; description: string; name: string }>
+
+export function ImportStatusCard({ source }: { source: ImportSource }) {
+  const content = sources[source]
   const statusQuery = useQuery({
-    queryKey: ['bolma', 'status'],
-    queryFn: ({ signal }) => importsApiClient.getBolmaStatus(signal),
+    queryKey: [source, 'status'],
+    queryFn: ({ signal }) => importsApiClient.getStatus(source, signal),
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: false,
@@ -32,16 +39,16 @@ export function BolmaStatusCard() {
             <Database aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </span>
           <div>
-            <h3 className="text-sm font-semibold tracking-normal">Katalog Bolma</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Katalog wewnętrzny</p>
+            <h3 className="text-sm font-semibold tracking-normal">{content.title}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">{content.description}</p>
           </div>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Sprawdź status Bolmy"
-          title="Sprawdź status Bolmy"
+          aria-label={`Sprawdź status ${content.name}`}
+          title={`Sprawdź status ${content.name}`}
           disabled={statusQuery.isFetching || statusQuery.isPaused}
           onClick={() => void statusQuery.refetch()}
         >
@@ -55,7 +62,7 @@ export function BolmaStatusCard() {
         <div role="status" aria-live="polite" aria-atomic="true" className="min-h-25">
           {isLoading ? (
             <>
-              <span className="sr-only">Sprawdzanie połączenia z bazą Bolmy…</span>
+              <span className="sr-only">Sprawdzanie połączenia z bazą {content.name}…</span>
               <div aria-hidden="true" className="space-y-3">
                 <Skeleton className="h-7 w-28 rounded-full" />
                 <Skeleton className="h-4 w-4/5" />
@@ -81,7 +88,7 @@ export function BolmaStatusCard() {
                   ? statusQuery.error?.message ?? 'Oczekiwanie na połączenie z internetem.'
                   : isAvailable
                     ? 'Połączenie z bazą działa prawidłowo.'
-                    : 'Baza katalogu nie odpowiada. Spróbujemy ponownie za chwilę.'}
+                    : 'Baza danych nie odpowiada. Spróbujemy ponownie za chwilę.'}
               </p>
             </>
           )}

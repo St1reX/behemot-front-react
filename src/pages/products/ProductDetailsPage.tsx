@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, Star } from 'lucide-react'
-import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -12,7 +11,6 @@ import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils'
-import { ProductImage } from './components/ProductImage'
 import { ProductIntegrations } from './components/ProductIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { formatFitment, formatPrice } from './product.utils'
@@ -20,7 +18,6 @@ import { formatFitment, formatPrice } from './product.utils'
 export function ProductDetailsPage() {
   const { id } = useParams()
   const { requirePrivilege } = useAccess()
-  const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({ queryKey: ['products', id], queryFn: ({ signal }) => productApiClient.get(id!, signal), enabled: validId, retry: false })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
@@ -33,7 +30,6 @@ export function ProductDetailsPage() {
   </div>
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
   const product = query.data
-  const image = selectedImage && product.imagesUrls.includes(selectedImage) ? selectedImage : product.imagesUrls[0]
   const listingDocument = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font:14px/1.7 system-ui;color:#1e293b;background:white;padding:20px;margin:0;overflow-wrap:anywhere}h1{font-size:23px;line-height:1.3}section{margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px}</style></head><body><h1>${escapeHtml(product.title ?? '')}</h1>${product.summary ?? ''}<section>${product.description ?? ''}</section></body></html>`
   return <div className="space-y-6">
     <PageHeader title={product.customName ?? product.title ?? product.sku} description={`SKU: ${product.sku} · ${product.department?.name ?? 'Nie podano'} · ${product.producer?.name ?? 'Nie podano'}`} actions={<div className="flex gap-2">
@@ -44,16 +40,6 @@ export function ProductDetailsPage() {
     </div>} />
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
-        <Card>
-          <CardContent className="space-y-4">
-            <ProductImage src={image} alt={product.customName ?? product.sku} className="aspect-[16/9] w-full rounded-xl" />
-            {product.imagesUrls.length > 1 && <div className="flex flex-wrap gap-2">
-              {product.imagesUrls.map((url, index) => <button key={`${url}-${index}`} type="button" aria-label={`Pokaż zdjęcie ${index + 1}`} aria-pressed={image === url} onClick={() => setSelectedImage(url)} className="size-16 overflow-hidden rounded-lg border bg-background p-1 outline-offset-2 aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary">
-                <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-contain" />
-              </button>)}
-            </div>}
-          </CardContent>
-        </Card>
         <Card>
           <CardHeader>
             <CardTitle>Dopasowania do pojazdów <span className="ml-2 text-muted-foreground">

@@ -1,11 +1,11 @@
 import { apiHttp } from '@/api/http'
 import { toDownloadedFile, type DownloadedFile } from '@/api/files/download'
-import type { BolmaIntegration, BolmaStatusResponse, OptimaIntegration, ProductImportProgress, ImportSource } from '@/types/imports/imports.types'
+import type { BolmaIntegration, ImportStatusResponse, OptimaIntegration, ProductImportProgress, ImportSource } from '@/types/imports/imports.types'
 import { readProductImportStream } from './productImportStream'
 
 export const importsApiClient = {
-  async getBolmaStatus(signal?: AbortSignal): Promise<BolmaStatusResponse> {
-    const { data } = await apiHttp.get<BolmaStatusResponse>('/imports/bolma/status', {
+  async getStatus(source: ImportSource, signal?: AbortSignal): Promise<ImportStatusResponse> {
+    const { data } = await apiHttp.get<ImportStatusResponse>(`/imports/${source}/status`, {
       signal, showErrorToast: false, validateStatus: (status) => status === 200 || status === 503,
     })
     return data

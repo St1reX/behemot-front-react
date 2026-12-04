@@ -14,7 +14,7 @@ export interface BolmaIntegration extends ImportConfiguration {
   sslEnabled: boolean
 }
 
-export interface BolmaStatusResponse {
+export interface ImportStatusResponse {
   status: 'ok' | 'error'
   components: { database: 'ok' | 'error' }
 }

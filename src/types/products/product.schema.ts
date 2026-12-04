@@ -7,6 +7,7 @@ const weight = z.number({ error: 'Podaj liczbę.' }).positive('Wartość musi by
 const uuid = z.uuid('Wybierz wartość z listy.')
 const nullableText = z.string().nullable()
 export const productSchema = z.object({
+  isManagedByBehemot: z.boolean().optional(),
   sku: z.string().trim().min(1, 'Podaj SKU.'),
   ean: nullableText,
   oem: z.array(z.string().min(1)),

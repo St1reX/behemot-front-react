@@ -58,13 +58,15 @@ export function MarketplaceAccountDetailsDialog({ integration: marketplace, onCl
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto font-sans sm:max-w-2xl" showCloseButton={!busy}>
-        <DialogHeader className="pr-8">
-          <MarketplaceLogo channel={marketplace.channel} className="mb-2 h-16 w-40 object-contain" />
-          <DialogTitle>{marketplace.name}</DialogTitle>
-          <DialogDescription>Szczegóły konta marketplace i ostatniej aktywności.</DialogDescription>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto font-sans sm:max-w-5xl" showCloseButton={!busy}>
+        <DialogHeader className="pr-8 sm:flex-row sm:items-center sm:gap-6">
+          <MarketplaceLogo channel={marketplace.channel} className="h-16 w-40 shrink-0 object-contain" />
+          <div className="min-w-0 space-y-2">
+            <DialogTitle className="wrap-anywhere">{marketplace.name}</DialogTitle>
+            <DialogDescription>Szczegóły konta marketplace i ostatniej aktywności.</DialogDescription>
+          </div>
         </DialogHeader>
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           <Detail label="Kanał">{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[marketplace.channel]}</Detail>
           {marketplace.baseUrl && <Detail label="Adres API">{marketplace.baseUrl}</Detail>}
           <Detail label="Środowisko">{marketplace.environment === INTEGRATION_ENVIRONMENTS.SANDBOX ? 'Testowe (Sandbox)' : 'Produkcyjne'}</Detail>
