@@ -13,11 +13,11 @@ const bolmaContent = {
     },
     {
       title: 'Dodanie nowych produktów',
-      description: 'Aktywne produkty Bolmy z nowym SKU zostaną utworzone jako legacy. Import obejmuje nazwę, długość w cm, wagę w kg, lokalizację magazynową, dział i dopasowania do uzupełnionego katalogu pojazdów.',
+      description: 'Aktywne produkty Bolmy z nowym SKU zostaną dodane do katalogu. Import obejmuje nazwę, długość w cm, wagę w kg, lokalizację magazynową, dział i dopasowania do uzupełnionego katalogu pojazdów.',
     },
     {
       title: 'Uzupełnienie brakujących danych',
-      description: 'Istniejącym produktom legacy uzupełnimy tylko pustą nazwę oraz brakującą lub zerową długość i wagę. Produkty zarządzane przez Behemotha, usunięte oraz niejednoznaczne SKU pozostaną bez zmian.',
+      description: 'Produktom z wcześniejszego importu, które nie były jeszcze edytowane w panelu, uzupełnimy tylko pustą nazwę oraz brakującą lub zerową długość i wagę. Produkty już edytowane w panelu, usunięte oraz niejednoznaczne SKU pozostaną bez zmian.',
     },
     {
       title: 'Kontrola danych i raport',
@@ -30,14 +30,14 @@ export function getImportDialogContent(integration: ImportIntegration) {
   if (integration.id === 'bolma') return bolmaContent
   return {
     description: 'Aktualizacja danych produktów z katalogu Bolmy.',
-    syncDescription: 'Synchronizacja aktualizuje nazwę towaru, cenę, wagę oraz długość, szerokość i wysokość. Obejmuje istniejące produkty legacy z aktywnymi SKU katalogu Bolmy. Puste pola i zera w Optimie pozostawiają obecne wartości.',
+    syncDescription: 'Synchronizacja aktualizuje nazwę towaru, cenę, wagę oraz długość, szerokość i wysokość. Obejmuje produkty z importu Bolmy z aktywnymi SKU, które nie były jeszcze edytowane w panelu. Puste pola i zera w Optimie pozostawiają obecne wartości.',
     notice: 'Poprawne wartości z Optimy zastąpią obecne dane produktów Bolmy.',
     warning: 'Przerwanie synchronizacji nie cofa zatwierdzonych zmian. Podczas importu nie edytuj produktów. Poczekaj na zakończenie synchronizacji i przygotowanie raportu.',
     reportDescription: 'XLSX · INFO, WARNING i ERROR · zmiany przed i po',
     steps: [
       {
         title: 'Aktualizacja produktów Bolmy',
-        description: 'Dopasujemy towary po SKU i zaktualizujemy istniejące produkty legacy. Synchronizacja nie tworzy nowych produktów.',
+        description: 'Dopasujemy towary po SKU i zaktualizujemy produkty z importu Bolmy, które nie były jeszcze edytowane w panelu. Synchronizacja nie tworzy nowych produktów.',
       },
       {
         title: 'Cena, nazwa i parametry',

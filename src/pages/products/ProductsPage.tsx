@@ -129,7 +129,7 @@ export function ProductsPage() {
                       {product.quantity === null ? 'Nie podano' : `${product.quantity} szt.`}</p>
                   </TableCell>
                   <TableCell className="min-w-52">
-                    <ProductIntegrations listings={product.externalListings} contentVersion={product.contentVersion} isLegacy={product.isLegacy} compact />
+                    <ProductIntegrations listings={product.externalListings} compact />
                   </TableCell>
                   <TableCell className="pr-5">
                     <div className="flex justify-end gap-1">

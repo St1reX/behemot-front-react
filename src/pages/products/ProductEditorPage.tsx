@@ -214,7 +214,6 @@ function ProductForm({ product }: { product?: Product }) {
           <Save aria-hidden="true" />
           {product ? 'Zapisz zmiany' : 'Dodaj produkt'}
         </>} submitDisabled={!canEdit || lookupLoading || Boolean(lookupError)} submitProps={{ form: 'product-form' }} />} />
-      {product?.isLegacy && <p role="status" className="rounded-xl border p-4 text-sm">Produkt z importu. Uzupełnij wymagane dane. Zapis przejmie zarządzanie istniejącymi ofertami; aktualizacje kanałów są obecnie wyłączone.</p>}
       {formState.isSubmitted && Object.keys(formState.errors).length > 0 && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">Sprawdź wyróżnione pola. Produkt nie został zapisany.</p>}
       {mutation.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm whitespace-pre-wrap text-destructive">
         {mutation.error.message}
@@ -344,7 +343,7 @@ function ProductForm({ product }: { product?: Product }) {
               <p className="text-xs text-muted-foreground">Aktualne powiązania z ofertami zewnętrznymi.</p>
             </CardHeader>
             <CardContent>
-              <ProductIntegrations listings={product?.externalListings ?? []} contentVersion={product?.contentVersion ?? 0} isLegacy={product?.isLegacy ?? false} compact />
+              <ProductIntegrations listings={product?.externalListings ?? []} compact />
               <p className="mt-3 text-xs text-muted-foreground">Przypisanie pojazdów do poszczególnych ofert jest niezależne od listy dopasowań produktu.</p>
             </CardContent>
           </Card>

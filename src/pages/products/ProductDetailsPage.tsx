@@ -42,7 +42,6 @@ export function ProductDetailsPage() {
       {requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`) && <Button nativeButton={false} render={<Link to={`/products/${product.id}/edit`} />}>
         <Pencil aria-hidden="true" />Edytuj produkt</Button>}
     </div>} />
-    {product.isLegacy && <p role="status" className="rounded-xl border p-4 text-sm">Produkt z importu. Zarządzanie ofertami nie zostało jeszcze przejęte.</p>}
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
         <Card>
@@ -83,7 +82,7 @@ export function ProductDetailsPage() {
             <p className="text-sm text-muted-foreground">Produkt i jego dopasowania mogą mieć wiele ofert na tym samym koncie integracji.</p>
           </CardHeader>
           <CardContent>
-            <ProductIntegrations listings={product.externalListings} contentVersion={product.contentVersion} isLegacy={product.isLegacy} />
+            <ProductIntegrations listings={product.externalListings} />
           </CardContent>
         </Card>
         <Card>

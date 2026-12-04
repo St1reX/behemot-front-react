@@ -6,16 +6,17 @@ import { Button } from '@/components/ui/button'
 import type { ProductExternalListing } from '@/types/products/product.types'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 
-export function ProductIntegrations({ listings, contentVersion, isLegacy, compact = false }: { listings: ProductExternalListing[]; contentVersion: number; isLegacy: boolean; compact?: boolean }) {
+export function ProductIntegrations({ listings, compact = false }: { listings: ProductExternalListing[]; compact?: boolean }) {
   return <div className={cn('grid gap-3 sm:grid-cols-2 xl:grid-cols-4', compact && 'flex flex-wrap gap-1.5')}>
     {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
       const failed = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
-      const synced = !isLegacy && offers.length > 0 && offers.every((listing) => Boolean(listing.externalId) && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED && listing.lastSyncedContentVersion === contentVersion)
-      const pending = !isLegacy && offers.length > 0 && !failed && !synced
+      const synced = offers.length > 0 && offers.every((listing) => Boolean(listing.externalId) && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
+      const imported = synced && offers.every((listing) => listing.lastSyncedContentVersion === null && listing.lastImportedAt !== null)
+      const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
-      const label = isLegacy && offers.length ? 'Oferty z importu — zarządzanie nieprzejęte' : failed ? 'Błąd synchronizacji' : pending ? 'Oczekuje na synchronizację' : synced ? 'Zsynchronizowano' : offers.length ? 'Bez identyfikatora oferty' : 'Brak ofert'
+      const label = failed ? 'Błąd synchronizacji' : pending ? 'Oczekuje na synchronizację' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
       return <div key={channel} title={`${MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]}: ${label}; aktywne oferty: ${active} / ${offers.length}`} className={cn(
         'min-w-0 rounded-xl border bg-muted/20 p-4',
         compact && 'flex items-center gap-1 rounded-md px-2 py-1 text-[11px]',
