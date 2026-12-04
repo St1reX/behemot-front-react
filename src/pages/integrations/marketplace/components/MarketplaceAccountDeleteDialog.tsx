@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { marketplaceIntegrationApiClient } from '@/api/marketplaceIntegrations/MarketplaceIntegrationApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { toast } from '@/lib/toast'
-import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
+import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 
-export function IntegrationDeleteDialog({ integration, onClose }: { integration: MarketplaceIntegration; onClose: () => void }) {
+export function MarketplaceAccountDeleteDialog({ integration, onClose }: { integration: MarketplaceIntegration; onClose: () => void }) {
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: () => marketplaceIntegrationApiClient.remove(integration.id),
+    mutationFn: () => marketplaceAccountsApiClient.remove(integration.id),
     retry: false,
     onSuccess: async () => {
       await Promise.all([

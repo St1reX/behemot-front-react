@@ -2,17 +2,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router'
-import { marketplaceIntegrationApiClient } from '@/api/marketplaceIntegrations/MarketplaceIntegrationApiClient'
+import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
-import type { MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/marketplaceListings.types'
-import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
+import type { MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 
-export function MarketplaceListingsSync({ integration, disabled, onPendingChange, onUpdated }: {
+export function MarketplaceOffersSync({ integration, disabled, onPendingChange, onUpdated }: {
   integration: MarketplaceIntegration
   disabled: boolean
   onPendingChange: (pending: boolean) => void
@@ -28,7 +28,7 @@ export function MarketplaceListingsSync({ integration, disabled, onPendingChange
   const sync = useMutation({
     mutationFn: () => {
       abortController.current = new AbortController()
-      return marketplaceIntegrationApiClient.synchronizeListings(integration.id, setProgress, abortController.current.signal)
+      return marketplaceOffersApiClient.synchronizeListings(integration.id, setProgress, abortController.current.signal)
     },
     retry: false,
     onMutate: () => { setProgress(null) },

@@ -1,7 +1,7 @@
 import { ApiError } from '@/api/errors'
 import { readNdjsonStream } from '@/api/streams/readNdjsonStream'
-import { marketplaceListingsSyncEventSchema } from '@/types/marketplaceIntegrations/marketplaceListings.types'
-import type { MarketplaceListingsSyncCompletion, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/marketplaceListings.types'
+import { marketplaceListingsSyncEventSchema } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingsSyncCompletion, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export async function readMarketplaceListingsStream(stream: ReadableStream<Uint8Array>,
   onProgress: (progress: MarketplaceListingsSyncProgress) => void): Promise<MarketplaceListingsSyncCompletion> {

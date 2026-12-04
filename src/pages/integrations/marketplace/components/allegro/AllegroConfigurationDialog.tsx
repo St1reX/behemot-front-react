@@ -1,19 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { allegroApiClient } from '@/api/marketplaceIntegrations/allegro/AllegroApiClient'
+import { allegroAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/allegro/AllegroAccountsApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { allegroAuthorizationSchema } from '@/types/marketplaceIntegrations/allegro/allegro.schema'
-import type { AllegroAuthorizationInput } from '@/types/marketplaceIntegrations/allegro/allegro.schema'
-import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
+import { allegroAuthorizationSchema } from '@/types/marketplaceIntegrations/accounts/allegro/allegro.schema'
+import type { AllegroAuthorizationInput } from '@/types/marketplaceIntegrations/accounts/allegro/allegro.schema'
+import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { MarketplaceLogo } from '../MarketplaceLogo'
 
 export function AllegroConfigurationDialog({ integration, onClose }: { integration?: MarketplaceIntegration; onClose: () => void }) {
   const configuration = useQuery({
     queryKey: ['marketplaceIntegrations', 'allegro', 'configuration'],
-    queryFn: ({ signal }) => allegroApiClient.getConfiguration(signal),
+    queryFn: ({ signal }) => allegroAccountsApiClient.getConfiguration(signal),
     retry: false,
   })
   const { register, handleSubmit, formState: { errors } } = useForm<AllegroAuthorizationInput>({
@@ -21,7 +21,7 @@ export function AllegroConfigurationDialog({ integration, onClose }: { integrati
     defaultValues: { baseUrl: integration?.baseUrl ?? '', integrationId: integration?.id, clientId: '', clientSecret: '' },
   })
   const mutation = useMutation({
-    mutationFn: (input: AllegroAuthorizationInput) => allegroApiClient.authorize(input),
+    mutationFn: (input: AllegroAuthorizationInput) => allegroAccountsApiClient.authorize(input),
     gcTime: 0,
     retry: false,
     onSuccess: ({ authorizationUrl }) => window.location.assign(authorizationUrl),

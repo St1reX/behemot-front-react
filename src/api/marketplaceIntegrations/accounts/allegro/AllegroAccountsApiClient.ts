@@ -1,7 +1,7 @@
 import { apiHttp } from '@/api/http'
-import type { AllegroAuthorizationInput } from '@/types/marketplaceIntegrations/allegro/allegro.schema'
+import type { AllegroAuthorizationInput } from '@/types/marketplaceIntegrations/accounts/allegro/allegro.schema'
 
-export const allegroApiClient = {
+export const allegroAccountsApiClient = {
   async getConfiguration(signal?: AbortSignal) {
     const { data } = await apiHttp.get<{ callbackUrl: string }>('/marketplace-integrations/allegro/configuration', { signal, showErrorToast: false })
     return data

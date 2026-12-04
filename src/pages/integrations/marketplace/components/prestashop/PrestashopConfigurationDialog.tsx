@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { prestashopApiClient } from '@/api/marketplaceIntegrations/prestashop/PrestashopApiClient'
+import { prestashopAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/prestashop/PrestashopAccountsApiClient'
 import prestashopLogo from '@/assets/images/presta-logo.png'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
-import { prestashopConfigurationSchema } from '@/types/marketplaceIntegrations/prestashop/prestashop.schema'
-import type { PrestashopConfigurationInput } from '@/types/marketplaceIntegrations/prestashop/prestashop.schema'
+import { prestashopConfigurationSchema } from '@/types/marketplaceIntegrations/accounts/prestashop/prestashop.schema'
+import type { PrestashopConfigurationInput } from '@/types/marketplaceIntegrations/accounts/prestashop/prestashop.schema'
 
 export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -17,7 +17,7 @@ export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void
     defaultValues: { baseUrl: '', apiKey: '' },
   })
   const mutation = useMutation({
-    mutationFn: (input: PrestashopConfigurationInput) => prestashopApiClient.createConfiguration(input),
+    mutationFn: (input: PrestashopConfigurationInput) => prestashopAccountsApiClient.createConfiguration(input),
     gcTime: 0,
     retry: false,
     onSuccess: async () => {

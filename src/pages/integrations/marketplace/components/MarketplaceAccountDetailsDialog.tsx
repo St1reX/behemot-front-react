@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
-import { marketplaceIntegrationApiClient } from '@/api/marketplaceIntegrations/MarketplaceIntegrationApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useAccess } from '@/hooks/useAccess'
@@ -14,10 +14,10 @@ import {
   MARKETPLACE_INTEGRATION_CHANNEL_LABELS,
   MARKETPLACE_INTEGRATION_STATUS_LABELS,
 } from '@/constants/marketplaceIntegrations'
-import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
+import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { MarketplaceLogo } from './MarketplaceLogo'
 import { EmagMarketLabel } from './emag/EmagMarketLabel'
-import { MarketplaceListingsSync } from './MarketplaceListingsSync'
+import { MarketplaceOffersSync } from './MarketplaceOffersSync'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -32,7 +32,7 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleString('pl-PL') : 'Brak danych'
 }
 
-export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, onClose, onUpdated, onReconnect }: {
+export function MarketplaceAccountDetailsDialog({ integration: marketplace, onClose, onUpdated, onReconnect }: {
   integration: MarketplaceIntegration
   onClose: () => void
   onUpdated: (integration: MarketplaceIntegration) => void
@@ -43,7 +43,7 @@ export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, 
   const canCheck = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   const [synchronizing, setSynchronizing] = useState(false)
   const mutation = useMutation({
-    mutationFn: (id: string) => marketplaceIntegrationApiClient.checkConnection(id),
+    mutationFn: (id: string) => marketplaceAccountsApiClient.checkConnection(id),
     retry: false,
     onSuccess: ({ integration, error }) => {
       queryClient.setQueryData<MarketplaceIntegration[]>(['marketplaceIntegrations'], (previous) =>
@@ -81,7 +81,7 @@ export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, 
           <Detail label="Ostatnia aktualizacja">{formatDate(marketplace.updatedAt)}</Detail>
         </dl>
         <p className="text-xs text-muted-foreground">Widok prezentuje ostatnio zapisane dane konta.</p>
-        <MarketplaceListingsSync key={marketplace.id} integration={marketplace} disabled={mutation.isPending} onPendingChange={setSynchronizing} onUpdated={onUpdated} />
+        <MarketplaceOffersSync key={marketplace.id} integration={marketplace} disabled={mutation.isPending} onPendingChange={setSynchronizing} onUpdated={onUpdated} />
         {marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG && <p className="text-xs text-muted-foreground">eMAG potwierdza dostęp do API przez odczyt liczby ofert. Nazwa konfiguracji pochodzi z e-maila konta; publiczne API nie udostępnia profilu sprzedawcy.</p>}
         {marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <p className="text-xs text-muted-foreground">Token jest odświeżany automatycznie podczas korzystania z integracji. Jeśli Allegro odrzuci token odświeżania, połącz konto ponownie.</p>}
         {checkError && <p role="alert" className="text-sm text-destructive">{checkError}</p>}

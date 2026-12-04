@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { erliApiClient } from '@/api/marketplaceIntegrations/erli/ErliApiClient'
+import { erliAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/erli/ErliAccountsApiClient'
 import erliLogo from '@/assets/images/erli-logo.png'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
-import { erliConfigurationSchema } from '@/types/marketplaceIntegrations/erli/erli.schema'
-import type { ErliConfigurationInput } from '@/types/marketplaceIntegrations/erli/erli.schema'
+import { erliConfigurationSchema } from '@/types/marketplaceIntegrations/accounts/erli/erli.schema'
+import type { ErliConfigurationInput } from '@/types/marketplaceIntegrations/accounts/erli/erli.schema'
 
 export function ErliConfigurationDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -17,7 +17,7 @@ export function ErliConfigurationDialog({ onClose }: { onClose: () => void }) {
     defaultValues: { baseUrl: '', token: '' },
   })
   const mutation = useMutation({
-    mutationFn: (input: ErliConfigurationInput) => erliApiClient.createConfiguration(input),
+    mutationFn: (input: ErliConfigurationInput) => erliAccountsApiClient.createConfiguration(input),
     gcTime: 0,
     retry: false,
     onSuccess: async () => {

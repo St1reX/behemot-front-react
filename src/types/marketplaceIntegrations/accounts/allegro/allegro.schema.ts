@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { apiBaseUrlSchema } from '../schemas/apiBaseUrl.schema.ts'
+import { apiBaseUrlSchema } from '../../providers/apiBaseUrl.schema.ts'
 
 export const allegroAuthorizationSchema = z.object({
   baseUrl: apiBaseUrlSchema,

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { marketplaceIntegrationApiClient } from '@/api/marketplaceIntegrations/MarketplaceIntegrationApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import erliLogo from '@/assets/images/erli-logo.png'
 import prestashopLogo from '@/assets/images/presta-logo.png'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
@@ -20,10 +20,10 @@ import {
 } from '@/constants/marketplaceIntegrations'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
-import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
-import { MarketplaceIntegrationDetailsDialog } from './components/MarketplaceIntegrationDetailsDialog'
+import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
+import { MarketplaceAccountDetailsDialog } from './components/MarketplaceAccountDetailsDialog'
 import { ErliConfigurationDialog } from './components/erli/ErliConfigurationDialog'
-import { IntegrationDeleteDialog } from './components/IntegrationDeleteDialog'
+import { MarketplaceAccountDeleteDialog } from './components/MarketplaceAccountDeleteDialog'
 import { PrestashopConfigurationDialog } from './components/prestashop/PrestashopConfigurationDialog'
 import { MarketplaceLogo } from './components/MarketplaceLogo'
 import { EmagConfigurationDialog } from './components/emag/EmagConfigurationDialog'
@@ -44,7 +44,7 @@ export function MarketplaceIntegrationsPage() {
   const canAuthorizeAllegro = canCreate && canUpdate
   const query = useQuery({
     queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceIntegrationApiClient.list(signal),
+    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
     enabled: requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`),
     retry: false,
   })
@@ -164,13 +164,13 @@ export function MarketplaceIntegrationsPage() {
           )}
         </CardContent>
       </Card>
-      {selected && <MarketplaceIntegrationDetailsDialog integration={selected} onClose={() => setSelected(null)} onUpdated={(integration) => setSelected(integration)}
+      {selected && <MarketplaceAccountDetailsDialog integration={selected} onClose={() => setSelected(null)} onUpdated={(integration) => setSelected(integration)}
         onReconnect={(integration) => { setSelected(null); setAllegroConfiguration({ integration }) }} />}
       {allegroConfiguration && canAuthorizeAllegro && <AllegroConfigurationDialog integration={allegroConfiguration.integration} onClose={() => setAllegroConfiguration(null)} />}
       {erliConfigurationOpen && canCreate && <ErliConfigurationDialog onClose={() => setErliConfigurationOpen(false)} />}
       {prestashopConfigurationOpen && canCreate && <PrestashopConfigurationDialog onClose={() => setPrestashopConfigurationOpen(false)} />}
       {emagConfigurationOpen && canCreate && <EmagConfigurationDialog onClose={() => setEmagConfigurationOpen(false)} />}
-      {deleting && canDelete && <IntegrationDeleteDialog integration={deleting} onClose={() => setDeleting(null)} />}
+      {deleting && canDelete && <MarketplaceAccountDeleteDialog integration={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )
 }
