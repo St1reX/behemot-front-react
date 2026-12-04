@@ -53,7 +53,7 @@ export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void
             <p id="prestashop-key-help" className="text-xs text-muted-foreground">Klucz zostanie zapisany w zaszyfrowanej postaci.</p>
             {errors.apiKey && <p id="prestashop-key-error" className="text-xs text-destructive">{errors.apiKey.message}</p>}
           </div>
-          <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">Sprawdzimy połączenie i pobierzemy dane pierwszego sklepu zwróconego przez API.</p>
+          <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">Sprawdzimy połączenie i pobierzemy dane pierwszego sklepu zwróconego przez API. Klucz wymaga uprawnienia GET do zasobu shops, a do synchronizacji produktów również GET do zasobu products.</p>
           <FormActions isPending={mutation.isPending} error={mutation.error?.message} onCancel={onClose} submitLabel="Połącz sklep" pendingLabel="Łączenie z PrestaShop…" />
         </form>
       </DialogContent>
