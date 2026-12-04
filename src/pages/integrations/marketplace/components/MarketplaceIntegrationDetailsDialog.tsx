@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { marketplaceIntegrationApiClient } from '@/api/marketplaceIntegrations/MarketplaceIntegrationApiClient'
@@ -17,6 +17,7 @@ import {
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/marketplaceIntegration.types'
 import { MarketplaceLogo } from './MarketplaceLogo'
 import { EmagMarketLabel } from './emag/EmagMarketLabel'
+import { MarketplaceListingsSync } from './MarketplaceListingsSync'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -40,6 +41,7 @@ export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, 
   const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
   const canCheck = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
+  const [synchronizing, setSynchronizing] = useState(false)
   const mutation = useMutation({
     mutationFn: (id: string) => marketplaceIntegrationApiClient.checkConnection(id),
     retry: false,
@@ -52,10 +54,11 @@ export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, 
     },
   })
   const checkError = mutation.error?.message ?? mutation.data?.error
+  const busy = mutation.isPending || synchronizing
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto font-sans sm:max-w-2xl" showCloseButton={!mutation.isPending}>
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto font-sans sm:max-w-2xl" showCloseButton={!busy}>
         <DialogHeader className="pr-8">
           <MarketplaceLogo channel={marketplace.channel} className="mb-2 h-16 w-40 object-contain" />
           <DialogTitle>{marketplace.name}</DialogTitle>
@@ -77,15 +80,16 @@ export function MarketplaceIntegrationDetailsDialog({ integration: marketplace, 
           <Detail label="Data dodania">{formatDate(marketplace.createdAt)}</Detail>
           <Detail label="Ostatnia aktualizacja">{formatDate(marketplace.updatedAt)}</Detail>
         </dl>
-        <p className="text-xs text-muted-foreground">Widok prezentuje ostatnio zapisane dane konta. Synchronizacja ofert nie jest jeszcze dostępna.</p>
+        <p className="text-xs text-muted-foreground">Widok prezentuje ostatnio zapisane dane konta.</p>
+        <MarketplaceListingsSync key={marketplace.id} integration={marketplace} disabled={mutation.isPending} onPendingChange={setSynchronizing} onUpdated={onUpdated} />
         {marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG && <p className="text-xs text-muted-foreground">eMAG potwierdza dostęp do API przez odczyt liczby ofert. Nazwa konfiguracji pochodzi z e-maila konta; publiczne API nie udostępnia profilu sprzedawcy.</p>}
         {marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <p className="text-xs text-muted-foreground">Token jest odświeżany automatycznie podczas korzystania z integracji. Jeśli Allegro odrzuci token odświeżania, połącz konto ponownie.</p>}
         {checkError && <p role="alert" className="text-sm text-destructive">{checkError}</p>}
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={mutation.isPending} onClick={onClose}>Zamknij</Button>
-          {canCheck && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`) && marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => onReconnect(marketplace)}>Połącz ponownie</Button>}
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Zamknij</Button>
+          {canCheck && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`) && marketplace.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <Button type="button" variant="outline" disabled={busy} onClick={() => onReconnect(marketplace)}>Połącz ponownie</Button>}
           {canCheck && (
-            <Button type="button" className="h-auto min-h-9 whitespace-normal" disabled={mutation.isPending} onClick={() => mutation.mutate(marketplace.id)}>
+            <Button type="button" className="h-auto min-h-9 whitespace-normal" disabled={busy} onClick={() => mutation.mutate(marketplace.id)}>
               <RefreshCw aria-hidden="true" className={mutation.isPending ? 'shrink-0 animate-spin motion-reduce:animate-none' : 'shrink-0'} />
               {mutation.isPending ? 'Sprawdzanie połączenia…' : 'Sprawdź połączenie i odśwież dane'}
             </Button>
