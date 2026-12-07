@@ -12,7 +12,7 @@ import { ProductImage } from '@/pages/products/components/ProductImage'
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
 
-function DescriptionPreview({ sections }: { sections: MarketplaceListingDetails['description'] }) {
+function DescriptionPreview({ sections, title, className }: { sections: MarketplaceListingDetails['description']; title: string; className?: string }) {
   const content = sections.map((section) => `<section>${section.items.map((item) => item.type === 'TEXT'
     ? `<div>${item.content}</div>`
     : `<div><img src="${escapeHtml(item.url)}" alt="Zdjęcie w opisie" loading="lazy" referrerpolicy="no-referrer"></div>`).join('')}</section>`).join('')
@@ -21,7 +21,7 @@ function DescriptionPreview({ sections }: { sections: MarketplaceListingDetails[
     section{display:flex;gap:24px;margin-bottom:24px}section>div{flex:1;min-width:0}img{max-width:100%;height:auto;display:block;margin:auto}
     h2{font-size:21px;line-height:1.3}h3{font-size:18px}ul,ol{padding-left:24px}@media(max-width:600px){section{flex-direction:column}}
     </style></head><body>${content}</body></html>`
-  return <iframe title="Opis oferty z integracji" sandbox="" referrerPolicy="no-referrer" srcDoc={document} className="h-[32rem] w-full rounded-lg border bg-white" />
+  return <iframe title={title} sandbox="" referrerPolicy="no-referrer" srcDoc={document} className={cn('h-[32rem] w-full rounded-lg border bg-white', className)} />
 }
 
 function DetailFields({ fields }: { fields: { label: string; value: string }[] }) {
@@ -34,12 +34,16 @@ function DetailFields({ fields }: { fields: { label: string; value: string }[] }
 }
 
 function ListingContent({ details }: { details: MarketplaceListingDetails }) {
-  const price = details.price ? new Intl.NumberFormat('pl-PL', { style: 'currency', currency: details.price.currency }).format(Number(details.price.amount)) : 'Nie podano'
+  const price = details.price
+    ? details.price.currency
+      ? new Intl.NumberFormat('pl-PL', { style: 'currency', currency: details.price.currency }).format(Number(details.price.amount))
+      : `${new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Number(details.price.amount))} (waluta sklepu)`
+    : 'Nie podano'
   const fields = [
     { label: 'ID oferty', value: details.externalId },
     { label: 'Sygnatura / SKU', value: details.externalReference ?? '' },
     { label: 'Kategoria', value: details.category ? `${details.category.name ?? 'Kategoria'} (${details.category.id})` : '' },
-    { label: 'Cena', value: price },
+    { label: details.price?.label ?? 'Cena', value: price },
     { label: 'Dostępna ilość', value: details.stock ? `${details.stock.available} ${details.stock.unit === 'UNIT' ? 'szt.' : details.stock.unit}` : '' },
   ]
   return <div className="space-y-6">
@@ -61,9 +65,13 @@ function ListingContent({ details }: { details: MarketplaceListingDetails }) {
         {details.images.map((image, index) => <ProductImage key={`${image}-${index}`} src={image} alt={`${details.title} — zdjęcie ${index + 1}`} className="aspect-square" lazy />)}
       </div> : <p className="text-sm text-muted-foreground">Oferta nie zawiera zdjęć.</p>}
     </section>
+    {details.summary !== null && <section className="space-y-3">
+      <h3 className="font-semibold">Podsumowanie</h3>
+      {details.summary.some((section) => section.items.length > 0) ? <DescriptionPreview sections={details.summary} title="Podsumowanie produktu z integracji" className="h-48" /> : <p className="text-sm text-muted-foreground">Produkt nie zawiera podsumowania.</p>}
+    </section>}
     <section className="space-y-3">
       <h3 className="font-semibold">Opis oferty</h3>
-      {details.description.some((section) => section.items.length > 0) ? <DescriptionPreview sections={details.description} /> : <p className="text-sm text-muted-foreground">Oferta nie zawiera opisu.</p>}
+      {details.description.some((section) => section.items.length > 0) ? <DescriptionPreview sections={details.description} title="Opis oferty z integracji" /> : <p className="text-sm text-muted-foreground">Oferta nie zawiera opisu.</p>}
     </section>
     {details.parameterGroups.map((group, index) => <section key={`${group.title}-${index}`} className="space-y-3">
       <h3 className="font-semibold">{group.title}</h3>
