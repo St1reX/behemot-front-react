@@ -29,6 +29,7 @@ import { MarketplaceLogo } from './components/MarketplaceLogo'
 import { EmagConfigurationDialog } from './components/emag/EmagConfigurationDialog'
 import { AllegroConfigurationDialog } from './components/allegro/AllegroConfigurationDialog'
 import { AllegroAuthorizationResult } from './components/allegro/AllegroAuthorizationResult'
+import { MarketplaceOffersBatchSync } from './components/MarketplaceOffersBatchSync'
 
 export function MarketplaceIntegrationsPage() {
   const { requirePrivilege } = useAccess()
@@ -109,7 +110,11 @@ export function MarketplaceIntegrationsPage() {
             isFetching={query.isFetching}
             onRefresh={() => { void query.refetch() }}
             summary={query.data && <span>Konta marketplace: {query.data.length}</span>}
-          />
+          >
+            {canUpdate && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`) && (
+              <MarketplaceOffersBatchSync integrations={query.data ?? []} disabled={query.isPending || query.isError} />
+            )}
+          </ListToolbar>
           {query.error ? (
             <p role="alert" className="p-6 text-sm text-destructive">{query.error.message} Użyj przycisku „Odśwież”, aby ponowić odczyt.</p>
           ) : query.isPending ? (
