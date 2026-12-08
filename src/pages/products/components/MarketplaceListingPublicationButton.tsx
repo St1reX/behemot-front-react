@@ -1,45 +1,15 @@
-import { useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, Power } from 'lucide-react'
-import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { Button } from '@/components/ui/button'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import type { MarketplaceListingPublication } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication'
 
-export function MarketplaceListingPublicationButton({ listing }: { listing: ProductExternalListing }) {
-  const queryClient = useQueryClient()
-  const queryKey = ['marketplace-listing-publication', listing.integrationId, listing.id]
-  const publication = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingPublication(listing.integrationId, listing.id, signal,
-      queryClient.getQueryData<MarketplaceListingPublication>(queryKey)?.operationId ?? undefined),
-    retry: false,
-    gcTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    refetchInterval: (query) => query.state.error || !query.state.data?.operationId ? false : 5_000,
-  })
-  const mutation = useMutation({
-    mutationFn: (status: 'ACTIVE' | 'ENDED') => marketplaceOffersApiClient.setListingPublication(listing.integrationId, listing.id, status),
-    retry: false,
-    onSuccess: (result) => {
-      queryClient.setQueryData(queryKey, result)
-    },
-  })
+export function MarketplaceListingPublicationButton({ listing, publicationChange }: {
+  listing: ProductExternalListing
+  publicationChange: ReturnType<typeof useMarketplaceListingPublication>
+}) {
+  const { publication, mutation, pending } = publicationChange
   const data = publication.data
-  useEffect(() => {
-    if (!data || data.operationId || data.publicationStatus === null) return
-    if (data.publicationStatus !== listing.publicationStatus) {
-      void queryClient.invalidateQueries({ queryKey: ['products'] })
-    }
-    if (data.publicationStatus !== listing.publicationStatus || data.error) {
-      void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', listing.integrationId, listing.id] })
-    }
-  }, [data, queryClient, listing.integrationId, listing.id, listing.publicationStatus])
-
   const status = data?.publicationStatus ?? listing.publicationStatus
-  const pending = mutation.isPending || Boolean(data?.operationId)
   const error = mutation.error?.message ?? publication.error?.message ?? data?.error
   const active = status === 'ACTIVE'
   const canChange = status === 'ACTIVE' || status === 'INACTIVE' || status === 'ENDED'
@@ -53,7 +23,7 @@ export function MarketplaceListingPublicationButton({ listing }: { listing: Prod
         {pending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Power aria-hidden="true" />}
         {pending ? 'Zmiana statusu…' : active ? 'Dezaktywuj' : 'Aktywuj'}
       </Button>
-      {(publication.error || mutation.error) && <Button type="button" variant="ghost" size="sm" disabled={publication.isFetching || mutation.isPending}
+      {(publication.error || mutation.error) && <Button type="button" variant="ghost" size="sm" disabled={pending || publication.isFetching}
         onClick={() => { mutation.reset(); void publication.refetch() }}>
         Sprawdź status
       </Button>}

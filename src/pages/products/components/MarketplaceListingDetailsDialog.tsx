@@ -26,6 +26,7 @@ import { useAccess } from '@/hooks/useAccess';
 import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils';
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types';
 import type { ProductExternalListing } from '@/types/products/product.types';
+import { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
 
@@ -225,6 +226,8 @@ export function MarketplaceListingDetailsDialog({
       Boolean(listing.externalId) &&
       requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) &&
       requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`);
+   const publicationChange = useMarketplaceListingPublication(listing, canChangePublication);
+   const publicationPending = publicationChange.pending;
    const query = useQuery({
       queryKey: ['marketplace-listing-details', listing.integrationId, listing.id],
       queryFn: ({ signal }) =>
@@ -239,11 +242,16 @@ export function MarketplaceListingDetailsDialog({
    return (
       <Dialog
          open
-         onOpenChange={(open) => {
-            if (!open) onClose();
+         onOpenChange={(open, eventDetails) => {
+            if (open) return;
+            if (publicationPending) {
+               eventDetails.cancel();
+               return;
+            }
+            onClose();
          }}
       >
-         <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-5xl">
+         <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-5xl" showCloseButton={!publicationPending}>
             <DialogHeader>
                <DialogTitle>
                   Szczegóły oferty · {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[listing.channel]}
@@ -260,22 +268,26 @@ export function MarketplaceListingDetailsDialog({
                   {query.error.message}
                </div>
             ) : (
-               query.data && <ListingContent details={query.data} />
+               query.data && (
+                  <div inert={publicationPending}>
+                     <ListingContent details={query.data} />
+                  </div>
+               )
             )}
             {canChangePublication && (
                <section className="space-y-3 border-t pt-4">
                   <h3 className="font-semibold">Akcje</h3>
-                  <MarketplaceListingPublicationButton listing={listing} />
+                  <MarketplaceListingPublicationButton listing={listing} publicationChange={publicationChange} />
                </section>
             )}
             <DialogFooter>
-               <Button type="button" variant="outline" onClick={onClose}>
+               <Button type="button" variant="outline" disabled={publicationPending} onClick={onClose}>
                   Zamknij
                </Button>
                <Button
                   type="button"
                   variant="outline"
-                  disabled={query.isFetching}
+                  disabled={publicationPending || query.isFetching}
                   onClick={() => {
                      void query.refetch();
                   }}
