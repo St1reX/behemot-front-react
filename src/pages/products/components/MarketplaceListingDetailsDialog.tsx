@@ -222,7 +222,10 @@ export function MarketplaceListingDetailsDialog({
 }) {
    const { requirePrivilege } = useAccess();
    const canChangePublication =
-      listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO &&
+      (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) &&
       Boolean(listing.externalId) &&
       requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) &&
       requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`);
