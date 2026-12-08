@@ -63,7 +63,7 @@ function ListingContent({ details }: { details: MarketplaceListingDetails }) {
       <h3 className="font-semibold">Zdjęcia</h3>
       {details.images.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {details.images.map((image, index) => <ProductImage key={`${image}-${index}`} src={image} alt={`${details.title} — zdjęcie ${index + 1}`} className="aspect-square" lazy />)}
-      </div> : <p className="text-sm text-muted-foreground">Oferta nie zawiera zdjęć.</p>}
+      </div> : <p className="text-sm text-muted-foreground">Integracja nie zwróciła zdjęć oferty.</p>}
     </section>
     {details.summary !== null && <section className="space-y-3">
       <h3 className="font-semibold">Podsumowanie</h3>
@@ -71,7 +71,7 @@ function ListingContent({ details }: { details: MarketplaceListingDetails }) {
     </section>}
     <section className="space-y-3">
       <h3 className="font-semibold">Opis oferty</h3>
-      {details.description.some((section) => section.items.length > 0) ? <DescriptionPreview sections={details.description} title="Opis oferty z integracji" /> : <p className="text-sm text-muted-foreground">Oferta nie zawiera opisu.</p>}
+      {details.description.some((section) => section.items.length > 0) ? <DescriptionPreview sections={details.description} title="Opis oferty z integracji" /> : <p className="text-sm text-muted-foreground">Integracja nie zwróciła opisu oferty.</p>}
     </section>
     {details.parameterGroups.map((group, index) => <section key={`${group.title}-${index}`} className="space-y-3">
       <h3 className="font-semibold">{group.title}</h3>

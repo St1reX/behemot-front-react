@@ -5,7 +5,7 @@ import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 export const marketplaceOffersApiClient = {
   async getListingDetails(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingDetails> {
     const { data } = await apiHttp.get<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, {
-      signal, showErrorToast: false,
+      signal, showErrorToast: false, timeout: 120_000,
     })
     return data
   },

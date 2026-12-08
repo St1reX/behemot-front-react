@@ -56,7 +56,7 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
             <p className="break-all">ID: {listing.externalId ?? 'Jeszcze nie nadano'}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              {canReadDetails && listing.channel !== MARKETPLACE_INTEGRATION_CHANNELS.EMAG && listing.externalId && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
+              {canReadDetails && listing.externalId && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
                 <Eye aria-hidden="true" />Szczegóły oferty
               </Button>}
               {listing.externalUrl && <Button nativeButton={false} variant="link" size="sm" className="h-auto px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
