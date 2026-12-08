@@ -18,7 +18,7 @@ export function MarketplaceListingPublicationButton({ listing }: { listing: Prod
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    refetchInterval: (query) => query.state.error || !query.state.data?.operationId ? false : query.state.data.retryAfterMs,
+    refetchInterval: (query) => query.state.error || !query.state.data?.operationId ? false : 5_000,
   })
   const mutation = useMutation({
     mutationFn: (status: 'ACTIVE' | 'ENDED') => marketplaceOffersApiClient.setListingPublication(listing.integrationId, listing.id, status),

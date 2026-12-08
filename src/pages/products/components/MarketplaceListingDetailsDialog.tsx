@@ -53,7 +53,7 @@ function DescriptionPreview({
    const document = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http:; style-src 'unsafe-inline'"><style>
     body{font:14px/1.7 system-ui,sans-serif;color:#1e293b;background:white;margin:0;padding:20px;overflow-wrap:anywhere}
     section{display:flex;gap:24px;margin-bottom:24px}section>div{flex:1;min-width:0}img{max-width:100%;height:auto;display:block;margin:auto}
-    h2{font-size:21px;line-height:1.3}h3{font-size:18px}ul,ol{padding-left:24px}@media(max-width:600px){section{flex-direction:column}}
+    h1{font-size:24px;line-height:1.3}h2{font-size:21px;line-height:1.3}h3{font-size:18px}ul,ol{padding-left:24px}@media(max-width:600px){section{flex-direction:column}}
     </style></head><body>${content}</body></html>`;
    return (
       <iframe
