@@ -54,3 +54,10 @@ export const marketplaceListingsSyncEventSchema = z.discriminatedUnion('type', [
 type MarketplaceListingsSyncEvent = z.infer<typeof marketplaceListingsSyncEventSchema>
 export type MarketplaceListingsSyncProgress = Extract<MarketplaceListingsSyncEvent, { type: 'progress' }>
 export type MarketplaceListingsSyncCompletion = Extract<MarketplaceListingsSyncEvent, { type: 'complete' }>
+
+export interface MarketplaceListingPublication {
+  publicationStatus: ListingPublicationStatus | null
+  operationId: string | null
+  retryAfterMs: number
+  error: string | null
+}

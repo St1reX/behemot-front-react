@@ -9,7 +9,7 @@ import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABEL
 import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
-import { MarketplaceListingDetailsDialog } from '@/pages/integrations/marketplace/components/MarketplaceListingDetailsDialog'
+import { MarketplaceListingDetailsDialog } from './MarketplaceListingDetailsDialog'
 
 export function ProductIntegrations({ listings, compact = false }: { listings: ProductExternalListing[]; compact?: boolean }) {
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
@@ -66,7 +66,7 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
             <p className="mt-1">Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
             {listing.lastSyncedAt && <p className="mt-1">Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}
             </p>}
-            {listing.lastError && <p className="mt-1 whitespace-pre-wrap break-words text-destructive">
+            {listing.lastError && <p className="mt-1 whitespace-pre-wrap wrap-break-word text-destructive">
               {listing.lastError}
             </p>}
           </div>)}
