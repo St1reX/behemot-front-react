@@ -17,6 +17,45 @@ export interface MarketplaceListingDetails {
   messages: { type: 'error' | 'warning'; message: string }[]
 }
 
+interface MarketplaceListingOption {
+  id: string
+  name: string | null
+}
+
+export interface MarketplaceListingImages {
+  images: { id: string; url: string }[]
+  coverImageId: string | null
+}
+
+export interface MarketplaceListingEditOptions extends MarketplaceListingImages {
+  title: string
+  reference: string
+  ean: string
+  summary: string
+  description: string
+  grossPrice: string
+  quantity: number | null
+  hasVariants: boolean
+  categoryId: string | null
+  categories: MarketplaceListingOption[]
+  features: (MarketplaceListingOption & { valueIds: string[]; values: MarketplaceListingOption[] })[]
+  unavailableFeatures: string[]
+  warnings: string[]
+}
+
+export interface MarketplaceListingUpdate {
+  title?: string
+  reference?: string
+  ean?: string
+  summary?: string
+  description?: string
+  grossPrice?: string
+  quantity?: number
+  coverImageId?: string
+  categoryId?: string
+  featureValues?: Record<string, string[]>
+}
+
 const countsSchema = z.object({
   created: z.number().int().nonnegative(),
   existing: z.number().int().nonnegative(),

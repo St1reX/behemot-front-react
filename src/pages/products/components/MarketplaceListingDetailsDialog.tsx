@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient';
 import { Button } from '@/components/ui/button';
@@ -24,11 +24,13 @@ import {
    LISTING_PUBLICATION_STATUS_LABELS,
 } from '@/constants/listingPublicationStatuses';
 import { cn } from '@/lib/utils';
+import { toast } from '@/lib/toast';
 import { useAccess } from '@/hooks/useAccess';
 import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils';
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types';
 import type { ProductExternalListing } from '@/types/products/product.types';
 import { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication';
+import { PrestashopListingEditorDialog } from './PrestashopListingEditorDialog';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
 
@@ -238,10 +240,10 @@ function ListingContent({
                </Card>
             </div>
             {hasSidebar && (
-               <aside className="min-w-0 space-y-4 sm:space-y-5" aria-label="Publikacja i parametry oferty">
+               <aside className="flex min-w-0 flex-col gap-4 sm:gap-5" aria-label="Publikacja i parametry oferty">
                   {publicationAction}
                   {groups.map((group, index) => (
-                     <Card key={`${group.title}-${index}`} inert={publicationPending}>
+                     <Card key={`${group.title}-${index}`} className="border ring-0" inert={publicationPending}>
                         <CardHeader><CardTitle className="leading-snug">{group.title}</CardTitle></CardHeader>
                         <CardContent><DetailFields fields={group.fields} /></CardContent>
                      </Card>
@@ -261,20 +263,26 @@ export function MarketplaceListingDetailsDialog({
    onClose: () => void;
 }) {
    const { requirePrivilege } = useAccess();
-   const canChangePublication =
-      (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) &&
+   const queryClient = useQueryClient();
+   const [editing, setEditing] = useState(false);
+   const canUpdateListing =
       Boolean(listing.externalId) &&
       requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) &&
       requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`);
+   const canChangePublication =
+      canUpdateListing && (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP);
    const publicationChange = useMarketplaceListingPublication(listing, canChangePublication);
    const publicationPending = publicationChange.pending;
+   const canEdit = canUpdateListing && listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP;
+   const queryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
    const query = useQuery({
-      queryKey: ['marketplace-listing-details', listing.integrationId, listing.id],
+      queryKey,
       queryFn: ({ signal }) =>
          marketplaceOffersApiClient.getListingDetails(listing.integrationId, listing.id, signal),
+      enabled: !editing || !canEdit,
       retry: false,
       gcTime: 0,
       refetchOnMount: 'always',
@@ -289,6 +297,21 @@ export function MarketplaceListingDetailsDialog({
          </CardContent>
       </Card>
    );
+
+   if (editing && canEdit) {
+      return (
+         <PrestashopListingEditorDialog
+            listing={listing}
+            onClose={() => setEditing(false)}
+            onSaved={async (details) => {
+               await queryClient.cancelQueries({ queryKey, exact: true });
+               queryClient.setQueryData(queryKey, details);
+               toast.add({ type: 'success', title: 'Zmiany zapisano w sklepie.' });
+               setEditing(false);
+            }}
+         />
+      );
+   }
 
    return (
       <Dialog
@@ -339,6 +362,11 @@ export function MarketplaceListingDetailsDialog({
                )}
             </div>
             <DialogFooter className="m-0 shrink-0 flex-row flex-wrap justify-end bg-popover px-4 py-3 sm:px-6">
+               {canEdit && (
+                  <Button type="button" disabled={publicationPending} onClick={() => setEditing(true)}>
+                     <Pencil aria-hidden="true" /> Edytuj ofertę
+                  </Button>
+               )}
                <Button
                   type="button"
                   variant="ghost"

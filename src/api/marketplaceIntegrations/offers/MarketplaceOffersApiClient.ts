@@ -1,5 +1,6 @@
 import { apiHttp } from '@/api/http'
-import type { MarketplaceListingDetails, MarketplaceListingPublication, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { createMultipartFormData } from '@/api/files/multipart'
+import type { MarketplaceListingDetails, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
@@ -20,6 +21,30 @@ export const marketplaceOffersApiClient = {
       signal, showErrorToast: false, timeout: 120_000,
     })
     return data
+  },
+  async getListingEditOptions(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingEditOptions> {
+    const { data } = await apiHttp.get<MarketplaceListingEditOptions>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options`, {
+      signal, showErrorToast: false, timeout: 60_000,
+    })
+    return data
+  },
+  async updateListing(integrationId: string, listingId: string, input: MarketplaceListingUpdate): Promise<MarketplaceListingDetails> {
+    const { data } = await apiHttp.patch<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, input, {
+      showErrorToast: false, timeout: 120_000,
+    })
+    return data
+  },
+  async addListingImage(integrationId: string, listingId: string, image: File): Promise<MarketplaceListingImages> {
+    const body = createMultipartFormData({ image })
+    const { data } = await apiHttp.post<MarketplaceListingImages>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/images`, body, {
+      showErrorToast: false, timeout: 60_000,
+    })
+    return data
+  },
+  async deleteListingImage(integrationId: string, listingId: string, imageId: string): Promise<void> {
+    await apiHttp.delete(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/images/${encodeURIComponent(imageId)}`, {
+      showErrorToast: false, timeout: 60_000,
+    })
   },
   async synchronizeListings(integrationId: string, onProgress: (progress: MarketplaceListingsSyncProgress) => void, signal?: AbortSignal) {
     const { data } = await apiHttp.post<ReadableStream<Uint8Array>>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/synchronize`, {}, {

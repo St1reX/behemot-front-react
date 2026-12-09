@@ -10,6 +10,14 @@ import { templateVariables } from '../editor/templateVariables'
 import { serializeTemplateHtml, toEditorHtml } from '../listingTemplate.utils'
 
 const singleLineDocument = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
+const descriptionImage = Node.create({
+  name: 'descriptionImage',
+  group: 'block',
+  atom: true,
+  addAttributes: () => ({ src: { default: '' }, alt: { default: '' } }),
+  parseHTML: () => [{ tag: 'img[src]', getAttrs: (element) => /^https?:\/\//i.test(element.getAttribute('src') ?? '') ? null : false }],
+  renderHTML: ({ HTMLAttributes }) => ['img', { ...HTMLAttributes, loading: 'lazy', referrerpolicy: 'no-referrer' }],
+})
 
 interface TemplateFieldEditorProps {
   id: string
@@ -17,16 +25,17 @@ interface TemplateFieldEditorProps {
   value: string
   placeholders: ListingPlaceholder[]
   richText?: boolean
+  allowImages?: boolean
   disabled?: boolean
   active?: boolean
   error?: string
   onChange: (value: string) => void
-  onBlur: () => void
-  onFocus: (editor: Editor) => void
+  onBlur?: () => void
+  onFocus?: (editor: Editor) => void
 }
 
 export function TemplateFieldEditor({
-  id, label, value, placeholders, richText = false, disabled = false,
+  id, label, value, placeholders, richText = false, allowImages = false, disabled = false,
   active, error, onChange, onBlur, onFocus,
 }: TemplateFieldEditorProps) {
   const [initialContent] = useState(() => toEditorHtml(value, richText))
@@ -52,8 +61,9 @@ export function TemplateFieldEditor({
       link: false,
     }),
     ...(!richText ? [singleLineDocument] : []),
+    ...(richText && allowImages ? [descriptionImage] : []),
     templateVariables(placeholders),
-  ], [richText, placeholders])
+  ], [richText, allowImages, placeholders])
   const editor = useEditor({
     extensions,
     content: initialContent,
@@ -80,7 +90,7 @@ export function TemplateFieldEditor({
       editorValue.current = nextValue
       onChange(nextValue)
     },
-    onFocus: ({ editor: current }) => onFocus(current),
+    onFocus: ({ editor: current }) => onFocus?.(current),
     onBlur,
   })
 
