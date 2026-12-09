@@ -1,6 +1,6 @@
 import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
-import type { MarketplaceListingDetails, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingOption, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
@@ -24,6 +24,18 @@ export const marketplaceOffersApiClient = {
   },
   async getListingEditOptions(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingEditOptions> {
     const { data } = await apiHttp.get<MarketplaceListingEditOptions>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options`, {
+      signal, showErrorToast: false, timeout: 60_000,
+    })
+    return data
+  },
+  async getListingEditCategories(integrationId: string, listingId: string, languageId?: string, signal?: AbortSignal): Promise<MarketplaceListingOption[]> {
+    const { data } = await apiHttp.get<MarketplaceListingOption[]>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options/categories`, {
+      signal, params: { languageId }, showErrorToast: false, timeout: 60_000,
+    })
+    return data
+  },
+  async getListingEditFeatures(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingEditFeatures> {
+    const { data } = await apiHttp.get<MarketplaceListingEditFeatures>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options/features`, {
       signal, showErrorToast: false, timeout: 60_000,
     })
     return data

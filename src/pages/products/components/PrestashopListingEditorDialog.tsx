@@ -17,6 +17,7 @@ import type { ListingPlaceholder } from '@/types/product-listing-templates/produ
 import { ProductImage } from './ProductImage'
 
 const noPlaceholders: ListingPlaceholder[] = []
+const editQueryOptions = { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const
 const contentFields = [
   { name: 'title', label: 'Nazwa oferty', maxLength: 128 },
   { name: 'reference', label: 'Sygnatura (SKU)', maxLength: 64 },
@@ -45,10 +46,20 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
   const options = useQuery({
     queryKey: optionsKey,
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions(listing.integrationId, listing.id, signal),
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
+    ...editQueryOptions,
+  })
+  const data = options.data
+  const languageId = data?.languageId ?? undefined
+  const categories = useQuery({
+    queryKey: [...optionsKey, 'categories', languageId],
+    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditCategories(listing.integrationId, listing.id, languageId, signal),
+    enabled: Boolean(data),
+    ...editQueryOptions,
+  })
+  const features = useQuery({
+    queryKey: [...optionsKey, 'features'],
+    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditFeatures(listing.integrationId, listing.id, signal),
+    ...editQueryOptions,
   })
   const save = useMutation({
     mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(listing.integrationId, listing.id, input),
@@ -78,9 +89,11 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
     retry: false,
   })
   const isPending = save.isPending || imageChange.isPending
-  const data = options.data
+  const categoryOptions = categories.data ?? []
+  const unavailableFeatures = features.data?.unavailableFeatures ?? []
+  const featureWarnings = features.data?.warnings ?? []
   const categoryId = selectedCategory ?? data?.categoryId ?? ''
-  const featureValues = Object.fromEntries((data?.features ?? []).flatMap(({ id, valueIds }) => {
+  const featureValues = Object.fromEntries((features.data?.features ?? []).flatMap(({ id, valueIds }) => {
     const value = selectedFeatures[id]
     if (value === undefined || (value ? valueIds.length === 1 && valueIds[0] === value : valueIds.length === 0)) return []
     return [[id, value ? [value] : []] as const]
@@ -119,9 +132,11 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
           </DialogDescription>
         </DialogHeader>
         {options.isPending && (
-          <div role="status" className="flex items-center justify-center gap-3 py-10">
-            <Spinner aria-hidden="true" />
-            <p>Pobieramy kategorie i cechy ze sklepu…</p>
+          <div role="status" className="flex min-h-40 flex-col items-center justify-center gap-3 px-5 py-8 text-center">
+            <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
+              <Spinner aria-hidden="true" className="size-5" />
+            </span>
+            <p className="text-sm font-medium">Pobieramy dane oferty…</p>
           </div>
         )}
         {options.error && (
@@ -166,7 +181,7 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
                     disabled={data.quantity === null} value={values.quantity ?? data.quantity ?? ''}
                     onChange={(event) => updateValue('quantity', event.target.value)} />
                   {data.quantity === null && <p className="text-xs text-muted-foreground">
-                    {data.hasVariants ? 'Stan produktu z wariantami ustala się dla każdego wariantu osobno.' : 'Sklep nie udostępnił stanu tej oferty.'}
+                    Sklep nie udostępnił stanu tej oferty.
                   </p>}
                 </div>
               </div>
@@ -177,23 +192,53 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
                     onChange={(value) => updateValue(name, value)} />
                 ))}
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="marketplace-listing-category" className="font-medium">Kategoria główna</label>
-                <SearchableSelect
-                  id="marketplace-listing-category"
-                  placeholder="Szukaj kategorii"
-                  value={categoryId}
-                  onChange={setSelectedCategory}
-                  disabled={isPending || data.categories.length === 0}
-                  options={data.categories.map(({ id, name }) => ({ id, label: name ?? `Kategoria #${id}` }))}
-                />
-                {data.categoryId && !data.categories.some(({ id }) => id === data.categoryId) && !selectedCategory && (
+              <fieldset className="space-y-2 border-t pt-3">
+                <legend className="pr-2 font-medium">Kategoria główna</legend>
+                {categories.isFetching && !categories.data ? (
+                  <p role="status" className="flex min-h-8 items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1 text-sm text-muted-foreground">
+                    <Spinner aria-hidden="true" className="shrink-0 text-primary" />
+                    Pobieramy kategorie…
+                  </p>
+                ) : (
+                  <SearchableSelect
+                    label="Kategoria główna"
+                    placeholder="Szukaj kategorii"
+                    value={categoryId}
+                    onChange={setSelectedCategory}
+                    disabled={isPending || categoryOptions.length === 0}
+                    options={categoryOptions.map(({ id, name }) => ({ id, label: name ?? `Kategoria #${id}` }))}
+                  />
+                )}
+                {categories.error && !categories.isFetching && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p role="alert" className="text-sm text-destructive">Nie udało się pobrać kategorii.</p>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { void categories.refetch() }}>Ponów pobieranie</Button>
+                  </div>
+                )}
+                {categories.data && data.categoryId && !categoryOptions.some(({ id }) => id === data.categoryId) && !selectedCategory && (
                   <p className="text-xs text-muted-foreground">Obecna kategoria nie znajduje się na liście do wyboru.</p>
                 )}
-                {data.categories.length === 0 && <p className="text-xs text-muted-foreground">Sklep nie zwrócił kategorii do wyboru.</p>}
-              </div>
+                {categories.data?.length === 0 && <p className="text-xs text-muted-foreground">Sklep nie zwrócił kategorii do wyboru.</p>}
+              </fieldset>
 
-              {data.features.map((feature) => {
+              {features.isFetching && (
+                <p role="status" className="flex min-h-8 items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1 text-sm text-muted-foreground">
+                  <Spinner aria-hidden="true" className="shrink-0 text-primary" />
+                  Pobieramy marki i modele…
+                </p>
+              )}
+              {((features.error && !features.isFetching) || featureWarnings.length > 0) && (
+                <div className="space-y-2 border-t pt-3">
+                  {features.error && !features.isFetching && <p role="alert" className="text-sm text-destructive">Nie udało się pobrać marek i modeli.</p>}
+                  {featureWarnings.length > 0 && (
+                    <ul role="status" className="space-y-1 text-sm text-muted-foreground">
+                      {featureWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+                    </ul>
+                  )}
+                  <Button type="button" size="sm" variant="outline" disabled={features.isFetching} onClick={() => { void features.refetch() }}>Ponów pobieranie</Button>
+                </div>
+              )}
+              {features.data?.features.map((feature) => {
                 const selected = selectedFeatures[feature.id]
                 const value = selected ?? (feature.valueIds.length === 1 ? feature.valueIds[0] : '')
                 const label = feature.name ?? `Cecha #${feature.id}`
@@ -226,8 +271,8 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
                   </fieldset>
                 )
               })}
-              {data.unavailableFeatures.length > 0 && (
-                <p className="text-sm text-muted-foreground">W sklepie brakuje tych cech lub ich nazwy się powtarzają: {data.unavailableFeatures.join(', ')}.</p>
+              {unavailableFeatures.length > 0 && (
+                <p className="text-sm text-muted-foreground">W sklepie brakuje tych cech lub ich nazwy się powtarzają: {unavailableFeatures.join(', ')}.</p>
               )}
 
               <section className="space-y-3 border-t pt-4" aria-labelledby="listing-images-heading">

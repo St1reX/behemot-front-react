@@ -17,7 +17,7 @@ export interface MarketplaceListingDetails {
   messages: { type: 'error' | 'warning'; message: string }[]
 }
 
-interface MarketplaceListingOption {
+export interface MarketplaceListingOption {
   id: string
   name: string | null
 }
@@ -35,9 +35,12 @@ export interface MarketplaceListingEditOptions extends MarketplaceListingImages 
   description: string
   grossPrice: string
   quantity: number | null
-  hasVariants: boolean
+  languageId: string | null
   categoryId: string | null
-  categories: MarketplaceListingOption[]
+  warnings: string[]
+}
+
+export interface MarketplaceListingEditFeatures {
   features: (MarketplaceListingOption & { valueIds: string[]; values: MarketplaceListingOption[] })[]
   unavailableFeatures: string[]
   warnings: string[]
