@@ -7,6 +7,7 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils'
 import { ProductImage } from './components/ProductImage'
@@ -73,12 +74,45 @@ export function ProductDetailsPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <CardTitle>Edycja ofert</CardTitle>
+              <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">
+                {product.isManagedByBehemot ? 'Wybrano edycję w Behemocie' : 'Osobno w każdym serwisie'}
+              </span>
+            </div>
+            <p className="text-muted-foreground">
+              Na razie każdą ofertę zmieniasz tam, gdzie jest wystawiona, np. na Allegro lub w sklepie.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {product.isLegacy ? 'Dane produktu przeniesiono z innego systemu.' : 'Produkt dodano w Behemocie.'}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t pt-4 sm:max-w-sm sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+            <div className="min-w-0 space-y-1">
+              <p id="product-management-label" className="font-medium">Edytuj oferty z jednego miejsca</p>
+              <p id="product-management-hint" className="text-xs text-muted-foreground">
+                W przyszłości wystarczy zmienić dane produktu w Behemocie, a zmiany trafią do wszystkich jego ofert.
+              </p>
+            </div>
+            <Switch
+              checked={product.isManagedByBehemot}
+              disabled
+              aria-labelledby="product-management-label"
+              aria-describedby="product-management-hint"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.44fr)] xl:grid-rows-[auto_1fr]">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Oferty w integracjach</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="@container">
             <ProductIntegrations listings={product.externalListings} />
           </CardContent>
         </Card>

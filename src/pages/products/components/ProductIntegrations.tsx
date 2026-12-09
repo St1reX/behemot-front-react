@@ -15,7 +15,7 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
   const { requirePrivilege } = useAccess()
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid gap-3 sm:grid-cols-2'}>
+  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-4 @2xl:grid-cols-2'}>
     {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
@@ -25,53 +25,78 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
       const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
       const label = failed ? 'Błąd synchronizacji' : pending ? 'Oczekuje na synchronizację' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
-      return <div key={channel} title={`${MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]}: ${label}; aktywne oferty: ${active} / ${offers.length}`} className={cn(
-        'min-w-0 rounded-lg border',
-        compact ? 'flex items-center gap-1 rounded-md bg-muted/20 px-2 py-1 text-[11px]' : 'p-3 sm:p-4',
-        failed ? 'border-destructive/25 text-destructive' : offers.length ? (compact ? 'border-primary/25 text-primary' : 'text-foreground') : 'text-muted-foreground',
-      )}>
-        {compact && <span className="sr-only">{label}. Aktywne oferty: {active} z {offers.length} powiązań.</span>}
-        <div className="flex items-center gap-2">
-          <Icon aria-hidden="true" className={compact ? 'size-3' : 'size-4'} />
-          <span className="font-medium">
-            {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]}
-          </span>
-          {compact && offers.length > 0 && <span>
-            {active}/{offers.length}
-          </span>}
+      const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
+
+      if (compact) {
+        return (
+          <div
+            key={channel}
+            title={`${channelName}: ${label}; aktywne oferty: ${active} / ${offers.length}`}
+            className={cn(
+              'flex min-w-0 items-center gap-1 rounded-md border bg-muted/20 px-2 py-1 text-[11px]',
+              failed ? 'border-destructive/25 text-destructive' : offers.length ? 'border-primary/25 text-primary' : 'text-muted-foreground',
+            )}
+          >
+            <span className="sr-only">{label}. Aktywne oferty: {active} z {offers.length} powiązań.</span>
+            <div className="flex items-center gap-2">
+              <Icon aria-hidden="true" className="size-3" />
+              <span className="font-medium">{channelName}</span>
+              {offers.length > 0 && <span>{active}/{offers.length}</span>}
+            </div>
+          </div>
+        )
+      }
+
+      return (
+        <div key={channel} className={cn('min-w-0 overflow-hidden rounded-lg border', failed && 'border-destructive/25')}>
+          <div className="space-y-2 bg-muted/25 px-4 py-4 sm:px-5">
+            <h3 className="flex items-center gap-2 text-base font-semibold">
+              <Icon aria-hidden="true" className={cn('size-4 shrink-0', failed ? 'text-destructive' : 'text-muted-foreground')} />
+              {channelName}
+            </h3>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+              <p className={failed ? 'text-destructive' : 'text-muted-foreground'}>{label}</p>
+              {offers.length > 0 && <p className="text-xs text-muted-foreground">{active} aktywnych z {offers.length}</p>}
+            </div>
+          </div>
+          {offers.length > 0 && (
+            <ul className="divide-y border-t">
+              {offers.map((listing) => {
+                const canOpenDetails = canReadDetails && Boolean(listing.externalId)
+
+                return (
+                  <li key={listing.id} className="space-y-3 px-4 py-4 sm:px-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-medium wrap-anywhere"><span className="text-muted-foreground">Konto:</span> {listing.integration.name}</p>
+                        <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
+                      </div>
+                      <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[listing.publicationStatus])}>
+                        {LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+                      <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
+                      {listing.lastSyncedAt && <p>Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}</p>}
+                    </div>
+                    {listing.lastError && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-destructive">{listing.lastError}</p>}
+                    {(canOpenDetails || listing.externalUrl) && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {canOpenDetails && <Button type="button" variant="outline" onClick={() => setSelectedListing(listing)}>
+                          <Eye aria-hidden="true" /> Szczegóły oferty
+                        </Button>}
+                        {listing.externalUrl && <Button nativeButton={false} variant="link" className="px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
+                          <ExternalLink aria-hidden="true" /> Otwórz ofertę
+                        </Button>}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
-        {!compact && <>
-          <p className="mt-3 text-sm font-medium">
-            {label}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {active} aktywnych · {offers.length} powiązań</p>
-          {offers.map((listing) => <div key={listing.id} className="mt-3 border-t pt-2 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p>Konto: {listing.integration.name}</p>
-              <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[listing.publicationStatus])}>
-                {LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
-              </span>
-            </div>
-            <p className="break-all">ID: {listing.externalId ?? 'Jeszcze nie nadano'}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {canReadDetails && listing.externalId && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
-                <Eye aria-hidden="true" />Szczegóły oferty
-              </Button>}
-              {listing.externalUrl && <Button nativeButton={false} variant="link" size="sm" className="h-auto px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
-                <ExternalLink aria-hidden="true" />Otwórz ofertę
-              </Button>}
-            </div>
-            <p className="mt-1">Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
-            {listing.lastSyncedAt && <p className="mt-1">Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}
-            </p>}
-            {listing.lastError && <p className="mt-1 whitespace-pre-wrap wrap-break-word text-destructive">
-              {listing.lastError}
-            </p>}
-          </div>)}
-        </>}
-      </div>
+      )
     })}
   </div>
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing} onClose={() => setSelectedListing(null)} />}
