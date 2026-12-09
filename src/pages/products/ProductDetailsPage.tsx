@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Star } from 'lucide-react'
+import { ArrowLeft, Star } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -7,9 +7,6 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useAccess } from '@/hooks/useAccess'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
 import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils'
 import { ProductIntegrations } from './components/ProductIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
@@ -17,7 +14,6 @@ import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
-  const { requirePrivilege } = useAccess()
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({ queryKey: ['products', id], queryFn: ({ signal }) => productApiClient.get(id!, signal), enabled: validId, retry: false })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
@@ -32,12 +28,10 @@ export function ProductDetailsPage() {
   const product = query.data
   const listingDocument = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font:14px/1.7 system-ui;color:#1e293b;background:white;padding:20px;margin:0;overflow-wrap:anywhere}h1{font-size:23px;line-height:1.3}section{margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px}</style></head><body><h1>${escapeHtml(product.title ?? '')}</h1>${product.summary ?? ''}<section>${product.description ?? ''}</section></body></html>`
   return <div className="space-y-6">
-    <PageHeader title={product.customName ?? product.title ?? product.sku} description={`SKU: ${product.sku} · ${product.department?.name ?? 'Nie podano'} · ${product.producer?.name ?? 'Nie podano'}`} actions={<div className="flex gap-2">
+    <PageHeader title={product.customName ?? product.title ?? product.sku} description={`SKU: ${product.sku} · ${product.department?.name ?? 'Nie podano'} · ${product.producer?.name ?? 'Nie podano'}`} actions={
       <Button nativeButton={false} variant="outline" render={<Link to="/products" />}>
         <ArrowLeft aria-hidden="true" />Produkty</Button>
-      {requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`) && <Button nativeButton={false} render={<Link to={`/products/${product.id}/edit`} />}>
-        <Pencil aria-hidden="true" />Edytuj produkt</Button>}
-    </div>} />
+    } />
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
         <Card>

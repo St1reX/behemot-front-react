@@ -1,6 +1,6 @@
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Pencil, Plus, SearchX } from 'lucide-react'
+import { ArrowRight, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -11,16 +11,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useAccess } from '@/hooks/useAccess'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
 import { ProductImage } from './components/ProductImage'
 import { ProductIntegrations } from './components/ProductIntegrations'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductsPage() {
-  const { requirePrivilege } = useAccess()
   const [search, setSearch] = useState('')
   const [channel, setChannel] = useState('')
   const [stock, setStock] = useState('')
@@ -36,11 +32,8 @@ export function ProductsPage() {
   })
   const pageCount = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
-  const canUpdate = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   return <div className="space-y-6">
-    <PageHeader title="Produkty" description="Jeden katalog produktów. Wszystkie dopasowania i kanały sprzedaży w jednym miejscu."
-      actions={requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`) && <Button nativeButton={false} render={<Link to="/products/new" />}>
-        <Plus aria-hidden="true" />Dodaj produkt</Button>} />
+    <PageHeader title="Produkty" description="Jeden katalog produktów. Wszystkie dopasowania i kanały sprzedaży w jednym miejscu." />
     <div className="grid gap-3 sm:grid-cols-3">
       {[
         ['Produkty w katalogu', products.length, 'Unikalne numery SKU'],
@@ -80,11 +73,9 @@ export function ProductsPage() {
           {query.error.message} Ponów odczyt przyciskiem „Odśwież”.</p> : query.isPending ? <ListSkeleton message="Wczytywanie produktów…" /> : filtered.length === 0 ? <div role="status" className="flex flex-col items-center gap-3 p-12 text-center">
             <SearchX aria-hidden="true" className="size-9 text-muted-foreground" />
             <p className="font-medium">
-              {products.length ? 'Brak pasujących produktów' : 'Twój katalog czeka na pierwszy produkt'}
+              {products.length ? 'Brak pasujących produktów' : 'Brak produktów w katalogu'}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {products.length ? 'Zmień frazę lub wybrane filtry.' : 'Dodaj produkt, określ dopasowania i uzupełnij dane magazynowe.'}
-            </p>
+            {products.length > 0 && <p className="text-sm text-muted-foreground">Zmień frazę lub wybrane filtry.</p>}
           </div> : <>
             <Table>
               <TableHeader>
@@ -132,13 +123,10 @@ export function ProductsPage() {
                     <ProductIntegrations listings={product.externalListings} compact />
                   </TableCell>
                   <TableCell className="pr-5">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-end">
                       <Button nativeButton={false} variant="ghost" size="icon" render={<Link to={`/products/${product.id}`} />} aria-label={`Podgląd ${product.sku}`} title="Podgląd">
                         <ArrowRight aria-hidden="true" />
                       </Button>
-                      {canUpdate && <Button nativeButton={false} variant="ghost" size="icon" render={<Link to={`/products/${product.id}/edit`} />} aria-label={`Edytuj ${product.sku}`} title="Edytuj">
-                        <Pencil aria-hidden="true" />
-                      </Button>}
                     </div>
                   </TableCell>
                 </TableRow>)}

@@ -61,8 +61,3 @@ export interface Product {
   createdAt: string
   updatedAt: string
 }
-
-export interface ProductImageFiles {
-  productPhotoes: File[]
-  descProductPhotoes: File[]
-}
