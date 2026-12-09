@@ -15,7 +15,7 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
   const { requirePrivilege } = useAccess()
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  return <><div className={cn('grid gap-3 sm:grid-cols-2 xl:grid-cols-4', compact && 'flex flex-wrap gap-1.5')}>
+  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid gap-3 sm:grid-cols-2'}>
     {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
@@ -26,9 +26,9 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
       const label = failed ? 'Błąd synchronizacji' : pending ? 'Oczekuje na synchronizację' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
       return <div key={channel} title={`${MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]}: ${label}; aktywne oferty: ${active} / ${offers.length}`} className={cn(
-        'min-w-0 rounded-xl border bg-muted/20 p-4',
-        compact && 'flex items-center gap-1 rounded-md px-2 py-1 text-[11px]',
-        failed ? 'border-destructive/25 text-destructive' : offers.length ? 'border-primary/25 text-primary' : 'text-muted-foreground',
+        'min-w-0 rounded-lg border',
+        compact ? 'flex items-center gap-1 rounded-md bg-muted/20 px-2 py-1 text-[11px]' : 'p-3 sm:p-4',
+        failed ? 'border-destructive/25 text-destructive' : offers.length ? (compact ? 'border-primary/25 text-primary' : 'text-foreground') : 'text-muted-foreground',
       )}>
         {compact && <span className="sr-only">{label}. Aktywne oferty: {active} z {offers.length} powiązań.</span>}
         <div className="flex items-center gap-2">

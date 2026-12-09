@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Star } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -7,9 +7,10 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils'
-import { ProductIntegrations } from './components/ProductIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
+import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.utils'
+import { ProductImage } from './components/ProductImage'
+import { ProductIntegrations } from './components/ProductIntegrations'
 import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductDetailsPage() {
@@ -25,108 +26,142 @@ export function ProductDetailsPage() {
     <Button nativeButton={false} variant="outline" render={<Link to="/products" />}>Wróć do produktów</Button>
   </div>
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
+
   const product = query.data
+  const productName = product.customName ?? product.title ?? product.sku
+  const productSubtitle = [product.producer?.name, product.department?.name].filter(Boolean).join(' · ')
+  const dimensions = [product.length, product.width, product.height]
+  const overviewFields = [
+    { label: 'Cena', value: formatPrice(product.price) },
+    { label: 'Stan magazynowy', value: product.quantity === null ? 'Nie podano' : `${product.quantity} szt.` },
+    { label: 'SKU', value: product.sku },
+    { label: 'EAN', value: product.ean },
+  ]
+  const detailFields = [
+    { label: 'OEM', value: product.oem.join(', ') || null },
+    { label: 'Strona', value: product.side === null ? null : PRODUCT_SIDE_LABELS[product.side] },
+    { label: 'Magazyn', value: product.warehouse?.name },
+    { label: 'Lokalizacja', value: product.warehouseLocation },
+    { label: 'Waga', value: product.weight === null ? null : `${product.weight} kg` },
+    { label: 'Długość × szerokość × wysokość', value: dimensions.some((value) => value !== null) ? `${dimensions.map((value) => value ?? '—').join(' × ')} cm` : null },
+    { label: 'Szablon ogłoszenia', value: product.listingTemplate?.name },
+    { label: 'Dodano', value: new Date(product.createdAt).toLocaleString('pl-PL') },
+    { label: 'Zaktualizowano', value: new Date(product.updatedAt).toLocaleString('pl-PL') },
+  ]
   const listingDocument = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font:14px/1.7 system-ui;color:#1e293b;background:white;padding:20px;margin:0;overflow-wrap:anywhere}h1{font-size:23px;line-height:1.3}section{margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px}</style></head><body><h1>${escapeHtml(product.title ?? '')}</h1>${product.summary ?? ''}<section>${product.description ?? ''}</section></body></html>`
-  return <div className="space-y-6">
-    <PageHeader title={product.customName ?? product.title ?? product.sku} description={`SKU: ${product.sku} · ${product.department?.name ?? 'Nie podano'} · ${product.producer?.name ?? 'Nie podano'}`} actions={
-      <Button nativeButton={false} variant="outline" render={<Link to="/products" />}>
-        <ArrowLeft aria-hidden="true" />Produkty</Button>
-    } />
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0 space-y-6">
-        <Card>
+
+  return (
+    <div className="space-y-6">
+      <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
+        <ArrowLeft aria-hidden="true" /> Wróć do produktów
+      </Button>
+
+      <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
+        <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+          {product.imagesUrls[0] && <ProductImage src={product.imagesUrls[0]} alt={productName} className="aspect-square w-36 shrink-0 sm:w-44" />}
+          <div className="min-w-0 flex-1 space-y-5">
+            <PageHeader title={productName} description={productSubtitle} />
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 md:grid-cols-4">
+              {overviewFields.map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 font-semibold tabular-nums wrap-anywhere">{value ?? 'Nie podano'}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.44fr)] xl:grid-rows-[auto_1fr]">
+        <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Dopasowania do pojazdów <span className="ml-2 text-muted-foreground">
-              {product.productFitments.length}
-            </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {product.productFitments.length ? product.productFitments.map((fitment) => <div key={fitment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-4">
-              <div>
-                <p className="font-medium">
-                  {formatFitment(fitment)}
-                </p>
-                {!fitment.carGeneration && <p className="mt-1 text-xs text-muted-foreground">
-                  {fitment.carModel ? 'Bez określonych lat produkcji' : 'Dopasowanie na poziomie marki'}
-                </p>}
-              </div>
-              {fitment.isPrimary && <span className="flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                <Star aria-hidden="true" className="size-3" />Główne</span>}
-            </div>) : <p className="text-sm text-muted-foreground">Nie przypisano pojazdów.</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Integracje i oferty</CardTitle>
-            <p className="text-sm text-muted-foreground">Produkt i jego dopasowania mogą mieć wiele ofert na tym samym koncie integracji.</p>
+            <CardTitle>Oferty w integracjach</CardTitle>
           </CardHeader>
           <CardContent>
             <ProductIntegrations listings={product.externalListings} />
           </CardContent>
         </Card>
-        <Card>
+
+        <aside className="min-w-0 space-y-6 xl:col-start-2 xl:row-span-2 xl:row-start-1" aria-label="Dane katalogowe produktu">
+          <Card>
+            <CardHeader>
+              <CardTitle>Dane produktu</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="divide-y border-t">
+                {detailFields.map(({ label, value }) => (
+                  <div key={label} className="grid grid-cols-2 items-baseline gap-3 py-2.5 last:pb-0">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-right font-medium wrap-anywhere">{value ?? 'Nie podano'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Dopasowania katalogowe</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {product.productFitments.length > 0 ? (
+                <ul className="divide-y border-t">
+                  {product.productFitments.map((fitment) => (
+                    <li key={fitment.id} className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
+                      <div className="min-w-0 wrap-anywhere">
+                        <p>{formatFitment(fitment)}</p>
+                        {!fitment.carGeneration && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {fitment.carModel ? 'Bez określonych lat produkcji' : 'Dopasowanie na poziomie marki'}
+                          </p>
+                        )}
+                      </div>
+                      {fitment.isPrimary && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">Główne</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-muted-foreground">Nie przypisano pojazdów.</p>}
+            </CardContent>
+          </Card>
+
+          {product.internalNote && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Notatka wewnętrzna</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="whitespace-pre-wrap wrap-anywhere">{product.internalNote}</p>
+              </CardContent>
+            </Card>
+          )}
+        </aside>
+
+        <Card className="min-w-0 xl:col-start-1 xl:row-start-2">
           <CardHeader>
             <CardTitle>Treść ogłoszenia</CardTitle>
           </CardHeader>
-          <CardContent>
-            {product.listingContentError ? <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">Szablon „{product.listingTemplate?.name ?? 'Nie podano'}” nie może wygenerować pełnej treści dla tych danych. {product.listingContentError}
-            </p> : <iframe title="Podgląd treści ogłoszenia produktu" sandbox="" referrerPolicy="no-referrer" srcDoc={listingDocument} className="h-[32rem] w-full rounded-lg border bg-white" />}
+          <CardContent className="space-y-5">
+            {product.listingContentError ? (
+              <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+                Szablon „{product.listingTemplate?.name ?? 'Nie podano'}” nie może wygenerować pełnej treści dla tych danych. {product.listingContentError}
+              </p>
+            ) : (
+              <iframe title="Podgląd treści ogłoszenia produktu" sandbox="" referrerPolicy="no-referrer" srcDoc={listingDocument} className="block h-128 w-full rounded-lg border bg-white" />
+            )}
+            {product.descriptionImagesUrls.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="font-medium">Zdjęcia do opisu</h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {product.descriptionImagesUrls.map((url, index) => (
+                    <ProductImage key={`${url}-${index}`} src={url} alt={`Zdjęcie do opisu ${index + 1}`} className="aspect-square" lazy />
+                  ))}
+                </div>
+              </section>
+            )}
           </CardContent>
         </Card>
-        {product.descriptionImagesUrls.length > 0 && <Card>
-          <CardHeader>
-            <CardTitle>Zdjęcia do opisu</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {product.descriptionImagesUrls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={`Zdjęcie do opisu ${index + 1}`} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-lg border object-contain" />)}
-          </CardContent>
-        </Card>}
       </div>
-      <aside className="space-y-5 xl:sticky xl:top-6">
-        <Card>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">Cena produktu</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
-              {formatPrice(product.price)}
-            </p>
-            <div className="mt-5 flex items-center justify-between border-t pt-4 text-sm">
-              <span>Stan magazynowy</span>
-              <span className={product.quantity !== null && product.quantity > 0 ? 'font-semibold' : 'font-semibold text-destructive'}>
-                {product.quantity === null ? 'Nie podano' : `${product.quantity} szt.`}</span>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Dane produktu</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="space-y-4 text-sm">
-              {[
-                ['SKU', product.sku], ['EAN', product.ean], ['OEM', product.oem.join(', ') || null], ['Strona', product.side === null ? null : PRODUCT_SIDE_LABELS[product.side]], ['Producent', product.producer?.name ?? 'Nie podano'], ['Dział', product.department?.name ?? 'Nie podano'], ['Magazyn', product.warehouse?.name], ['Lokalizacja', product.warehouseLocation], ['Waga', product.weight === null ? null : `${product.weight} kg`], ['Długość × szerokość × wysokość', [product.length, product.width, product.height].map((value) => value === null ? 'Nie podano' : `${value} cm`).join(' × ')], ['Szablon', product.listingTemplate?.name ?? 'Nie podano'], ['Dodano', new Date(product.createdAt).toLocaleString('pl-PL')], ['Zaktualizowano', new Date(product.updatedAt).toLocaleString('pl-PL')],
-              ].map(([label, value]) => <div key={label}>
-                <dt className="text-xs text-muted-foreground">
-                  {label}
-                </dt>
-                <dd className="mt-1 break-words">
-                  {value ?? 'Nie podano'}
-                </dd>
-              </div>)}
-            </dl>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Notatka wewnętrzna</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm whitespace-pre-wrap break-words text-muted-foreground">
-              {product.internalNote || 'Brak notatki.'}
-            </p>
-          </CardContent>
-        </Card>
-      </aside>
     </div>
-  </div>
+  )
 }
