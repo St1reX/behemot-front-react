@@ -18,7 +18,7 @@ export function AuditLogDetailsDialog({ id, onClose }: { id: string; onClose: ()
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto font-sans sm:max-w-4xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader className="pr-8">
           <DialogTitle>Szczegóły operacji</DialogTitle>
           <DialogDescription>Informacje o zdarzeniu oraz dane przed zmianą i po zmianie.</DialogDescription>

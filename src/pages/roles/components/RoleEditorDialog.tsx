@@ -54,7 +54,7 @@ export function RoleEditorDialog({ role, readOnly, isOwnRole, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-4xl" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{readOnly ? `Uprawnienia roli „${role?.name}”` : role ? 'Edytuj rolę' : 'Dodaj rolę'}</DialogTitle>
           <DialogDescription>

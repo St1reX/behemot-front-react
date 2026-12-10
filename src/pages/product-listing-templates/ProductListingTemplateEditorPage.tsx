@@ -174,7 +174,7 @@ function TemplateForm({ template, placeholders, departments, canEdit, canReadDep
             <DialogTrigger render={<Button type="button" variant="outline" />}>
               <Eye aria-hidden="true" />Podgląd ogłoszenia
             </DialogTrigger>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-5xl">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
               <DialogHeader className="pr-8">
                 <DialogTitle>Podgląd ogłoszenia</DialogTitle>
                 <DialogDescription>

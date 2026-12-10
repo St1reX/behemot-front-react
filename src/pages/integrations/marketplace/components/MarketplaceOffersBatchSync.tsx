@@ -124,7 +124,7 @@ export function MarketplaceOffersBatchSync({ integrations, disabled }: { integra
     />
     {sync.isPending && <SyncNavigationGuard />}
     <Dialog open={open} onOpenChange={(value) => { if (!sync.isPending) setOpen(value) }}>
-      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto font-sans sm:max-w-3xl" showCloseButton={!sync.isPending}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-3xl" showCloseButton={!sync.isPending}>
         <DialogHeader>
           <DialogTitle>Synchronizacja wszystkich marketplace</DialogTitle>
           <DialogDescription>Import ofert i powiązanie z produktami po SKU, kolejno dla każdej włączonej integracji. Wyłączone integracje są pomijane.</DialogDescription>

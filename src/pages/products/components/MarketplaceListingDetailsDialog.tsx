@@ -395,7 +395,7 @@ export function MarketplaceListingDetailsDialog({
          }}
       >
          <DialogContent
-            className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-352 flex-col gap-0 overflow-hidden p-0 font-sans shadow-xl sm:w-[calc(100%-3rem)] sm:max-w-352"
+            className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-352 flex-col gap-0 overflow-hidden p-0 shadow-xl sm:w-[calc(100%-3rem)] sm:max-w-352"
             showCloseButton={!publicationPending}
          >
             <DialogHeader className="shrink-0 gap-1 border-b bg-popover py-4 pr-12 pl-4 sm:py-5 sm:pl-6">

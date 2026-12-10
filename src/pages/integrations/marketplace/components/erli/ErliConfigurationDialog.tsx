@@ -30,7 +30,7 @@ export function ErliConfigurationDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <img src={erliLogo} alt="ERLI" className="h-16 w-32 object-contain" />
           <DialogTitle>Dodaj konto ERLI</DialogTitle>

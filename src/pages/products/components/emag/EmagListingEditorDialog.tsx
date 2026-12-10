@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
-import type { EmagListingEditOptions, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { EmagListingEditFeatures, EmagListingEditOptions, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
 import { EmagListingGalleryEditor } from './EmagListingGalleryEditor'
@@ -16,6 +16,7 @@ import { EmagListingParametersEditor } from './EmagListingParametersEditor'
 const grossPricePattern = '[0-9]{1,10}([.,][0-9]{1,2})?'
 const maxStock = 65_535
 const noPlaceholders: ListingPlaceholder[] = []
+const editQueryOptions = { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const
 
 export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
   listing: ProductExternalListing
@@ -23,14 +24,21 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
   onSaved: (details: MarketplaceListingDetails) => void | Promise<void>
 }) {
   const { integrationId, id } = listing
+  const optionsKey = ['marketplace-listing-edit-options', integrationId, id]
   const options = useQuery({
-    queryKey: ['marketplace-listing-edit-options', integrationId, id],
+    queryKey: optionsKey,
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions<EmagListingEditOptions>(integrationId, id, signal),
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
+    ...editQueryOptions,
   })
+  const data = options.data
+  const documentation = data?.documentation
+  const features = useQuery({
+    queryKey: [...optionsKey, 'features', documentation?.version],
+    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditFeatures<EmagListingEditFeatures>(integrationId, id, signal),
+    enabled: Boolean(documentation?.canLoadParameters),
+    ...editQueryOptions,
+  })
+  const editingFeatures = features.data?.version === documentation?.version ? features.data : undefined
   const save = useMutation({
     mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(integrationId, id, input),
     onSuccess: onSaved,
@@ -42,19 +50,18 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
   const [descriptionDraft, setDescriptionDraft] = useState<string>()
   const [galleryDraft, setGalleryDraft] = useState<string[]>()
   const [parameterDrafts, setParameterDrafts] = useState<Record<string, string[]>>({})
-  const data = options.data
-  const documentation = data?.documentation
+  const currentQuantity = data?.quantity ?? null
   const grossPrice = priceDraft?.replace(',', '.')
   const quantity = quantityDraft === undefined || quantityDraft === '' ? undefined : Number(quantityDraft)
   const input: MarketplaceListingUpdate = {}
   if (data?.price && grossPrice !== undefined && Number(grossPrice) !== Number(data.price.amount)) input.grossPrice = grossPrice
-  if (data && data.quantity !== null && quantity !== undefined && quantity !== data.quantity) input.quantity = quantity
+  if (currentQuantity !== null && quantity !== undefined && quantity !== currentQuantity) input.quantity = quantity
   let documentationError: string | undefined
   if (documentation) {
     const title = titleDraft?.trim()
     const description = descriptionDraft?.trim()
     const gallery = galleryDraft && JSON.stringify(galleryDraft) !== JSON.stringify(documentation.images) ? galleryDraft : undefined
-    const parameters = documentation.parameters.flatMap((field) => {
+    const parameters = (editingFeatures?.parameters ?? []).flatMap((field) => {
       const draft = parameterDrafts[`${field.id}:${field.tag ?? ''}`]
       if (!draft) return []
       const values = draft.map((value) => value.trim()).filter(Boolean)
@@ -127,10 +134,10 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
                     {invalidPrice && <p className="text-sm text-destructive">Podaj dodatnią cenę brutto.</p>}
                   </div>
                 )}
-                {data.quantity !== null && (
+                {currentQuantity !== null && (
                   <div className="space-y-2">
                     <label htmlFor="emag-listing-quantity" className="font-medium">Stan magazynowy</label>
-                    <Input id="emag-listing-quantity" value={quantityDraft ?? data.quantity}
+                    <Input id="emag-listing-quantity" value={quantityDraft ?? currentQuantity}
                       type="number" min={0} max={maxStock} step={1} required onChange={(event) => setQuantityDraft(event.target.value)} />
                   </div>
                 )}
@@ -143,14 +150,32 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
                   {documentation.images && (
                     <EmagListingGalleryEditor images={galleryDraft ?? documentation.images} onChange={setGalleryDraft} />
                   )}
-                  {documentation.parameters.length > 0 && (
-                    <EmagListingParametersEditor fields={documentation.parameters} category={documentation.categoryName}
-                      drafts={parameterDrafts} disabled={save.isPending} onChange={(key, values) => setParameterDrafts((current) => {
-                        const next = { ...current }
-                        if (values) next[key] = values
-                        else delete next[key]
-                        return next
-                      })} />
+                  {documentation.canLoadParameters && (
+                    <div className="space-y-2">
+                      {features.isFetching && (
+                        <p role="status" className="flex items-center gap-2 text-sm"><Spinner /> Pobieramy parametry kategorii…</p>
+                      )}
+                      {features.error && (
+                        <>
+                          <p role="alert" className="text-sm text-destructive">{features.error.message}</p>
+                          <Button type="button" variant="outline" disabled={features.isFetching}
+                            onClick={() => { void features.refetch() }}>Ponów pobieranie parametrów</Button>
+                        </>
+                      )}
+                      {features.data && !editingFeatures && (
+                        <p role="alert" className="text-sm text-destructive">Oferta zmieniła się w eMAG. Otwórz edytor ponownie, aby zmienić parametry.</p>
+                      )}
+                      {editingFeatures?.warnings.map((warning) => <p key={warning} className="text-sm text-muted-foreground">{warning}</p>)}
+                      {editingFeatures && !features.isFetching && (editingFeatures.parameters.length > 0 ? (
+                        <EmagListingParametersEditor fields={editingFeatures.parameters} category={editingFeatures.categoryName}
+                          drafts={parameterDrafts} disabled={save.isPending} onChange={(key, values) => setParameterDrafts((current) => {
+                            const next = { ...current }
+                            if (values) next[key] = values
+                            else delete next[key]
+                            return next
+                          })} />
+                      ) : <p className="text-sm text-muted-foreground">eMAG nie udostępnił parametrów tej kategorii.</p>)}
+                    </div>
                   )}
                 </>
               )}
@@ -158,7 +183,7 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
             <div className="shrink-0 space-y-2 border-t p-4">
               <FormActions isPending={save.isPending} onCancel={onClose} submitDisabled={!canSave}
                 error={documentationError ?? save.error?.message}
-                showSubmit={Boolean(documentation) || data.price !== null || data.quantity !== null} />
+                showSubmit={Boolean(documentation) || data.price !== null || currentQuantity !== null} />
             </div>
           </form>
         )}

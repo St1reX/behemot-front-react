@@ -11,7 +11,7 @@ type AuthLayoutProps = PropsWithChildren<{
 
 export function AuthLayout({ title, description, children }: AuthLayoutProps) {
   return (
-    <main className="login-page relative isolate grid min-h-dvh place-items-center bg-background px-4 py-8 font-sans">
+    <main className="login-page relative isolate grid min-h-dvh place-items-center bg-background px-4 py-8">
       <LoginBackdrop />
       <Card className="relative w-full max-w-(--login-card-width) gap-9 py-7 shadow-lg ring-border sm:[--card-spacing:--spacing(7)]">
         <CardHeader className="justify-items-center gap-2 text-center">

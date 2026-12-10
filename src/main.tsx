@@ -1,5 +1,4 @@
 import '@fontsource-variable/inter'
-import '@fontsource-variable/source-serif-4'
 import '@fontsource/ibm-plex-mono/100.css'
 import '@fontsource/ibm-plex-mono/200.css'
 import '@fontsource/ibm-plex-mono/300.css'

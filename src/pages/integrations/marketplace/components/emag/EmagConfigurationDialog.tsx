@@ -33,7 +33,7 @@ export function EmagConfigurationDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <MarketplaceLogo channel="EMAG" className="h-16 w-40 object-contain" />
           <DialogTitle>Połącz konto eMAG</DialogTitle>

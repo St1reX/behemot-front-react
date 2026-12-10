@@ -35,7 +35,7 @@ export function ProducerEditorDialog({ producer, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{producer ? 'Edytuj producenta' : 'Dodaj producenta'}</DialogTitle>
           <DialogDescription>Podaj nazwę. Maksymalnie 100 znaków.</DialogDescription>

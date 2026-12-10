@@ -58,7 +58,7 @@ export function MarketplaceAccountDetailsDialog({ integration: marketplace, onCl
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto font-sans sm:max-w-5xl" showCloseButton={!busy}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-5xl" showCloseButton={!busy}>
         <DialogHeader className="pr-8 sm:flex-row sm:items-center sm:gap-6">
           <MarketplaceLogo channel={marketplace.channel} className="h-16 w-40 shrink-0 object-contain" />
           <div className="min-w-0 space-y-2">

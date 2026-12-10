@@ -51,7 +51,7 @@ export function UserEditorDialog({ user, onClose }: { user: ManagedUser | null; 
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{user ? 'Edytuj użytkownika' : 'Dodaj użytkownika'}</DialogTitle>
           <DialogDescription>

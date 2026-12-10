@@ -95,15 +95,12 @@
 
 @theme static {
   --font-inter: "Inter Variable", ui-sans-serif, sans-serif;
-  --font-source-serif-4: "Source Serif 4 Variable", ui-serif, serif;
   --font-ibm-plex-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 @theme inline {
   --font-heading: var(--font-inter);
   --font-sans: var(--font-inter);
-  --font-body: var(--font-source-serif-4);
-  --font-serif: var(--font-source-serif-4);
   --font-mono: var(--font-ibm-plex-mono);
 
   --color-background: var(--background);
@@ -162,7 +159,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-body);
     line-height: 1.65;
   }
 

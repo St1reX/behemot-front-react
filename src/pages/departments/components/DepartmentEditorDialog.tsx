@@ -43,7 +43,7 @@ export function DepartmentEditorDialog({ department, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{department ? 'Edytuj dział' : 'Dodaj dział'}</DialogTitle>
           <DialogDescription>Podaj nazwę i skrót działu. Wszystkie pola są wymagane.</DialogDescription>

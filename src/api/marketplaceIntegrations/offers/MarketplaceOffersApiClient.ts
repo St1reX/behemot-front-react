@@ -34,8 +34,8 @@ export const marketplaceOffersApiClient = {
     })
     return data
   },
-  async getListingEditFeatures(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingEditFeatures> {
-    const { data } = await apiHttp.get<MarketplaceListingEditFeatures>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options/features`, {
+  async getListingEditFeatures<Features = MarketplaceListingEditFeatures>(integrationId: string, listingId: string, signal?: AbortSignal): Promise<Features> {
+    const { data } = await apiHttp.get<Features>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options/features`, {
       signal, showErrorToast: false, timeout: 60_000,
     })
     return data

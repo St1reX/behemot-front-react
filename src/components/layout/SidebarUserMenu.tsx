@@ -31,7 +31,7 @@ export function SidebarUserMenu() {
               <div className="grid min-w-0 flex-1 gap-0.5 text-left group-data-[collapsible=icon]:hidden"><span className="truncate text-sm font-semibold">{user.username}</span><span className="truncate text-xs text-muted-foreground">{user.email}</span></div>
               <ChevronsUpDown aria-hidden="true" className="ml-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" sideOffset={8} className="w-64 max-w-[calc(100vw-2rem)] rounded-xl font-sans">
+            <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" sideOffset={8} className="w-64 max-w-[calc(100vw-2rem)] rounded-xl">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="px-3 py-3"><span className="block truncate text-sm font-semibold text-foreground">{user.username}</span><span className="mt-1 block truncate text-xs font-normal">{user.email}</span></DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -46,7 +46,7 @@ export function SidebarUserMenu() {
         </SidebarMenuItem>
       </SidebarMenu>
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent className="font-sans sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Moje konto</DialogTitle><DialogDescription>Dane aktualnie zalogowanego użytkownika.</DialogDescription></DialogHeader>
           <dl className="grid gap-4 rounded-lg border bg-muted/20 p-4 text-sm [&_dt]:mb-1 [&_dt]:text-xs [&_dt]:text-muted-foreground [&_dd]:wrap-anywhere">
             <div><dt>Nazwa użytkownika</dt><dd className="font-medium">{user.username}</dd></div>

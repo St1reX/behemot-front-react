@@ -138,7 +138,7 @@ export function VehicleEditorDialog({ editor, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{titles[editor.type][editor.item ? 1 : 0]}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

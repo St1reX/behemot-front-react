@@ -86,7 +86,7 @@ export function ImportDetailsDialog({ integration, onClose }: {
   return (
     <>
       <Dialog open onOpenChange={(open) => { if (!open && !sync.isPending) onClose() }}>
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 font-sans sm:max-w-xl" showCloseButton={!sync.isPending}>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl" showCloseButton={!sync.isPending}>
           <DialogHeader className="shrink-0 border-b p-5 pr-10 sm:p-6 sm:pr-12">
             <DialogTitle className="flex items-center gap-2"><Database aria-hidden="true" className="size-5" />{integration.name}</DialogTitle>
             <DialogDescription>{content.description}</DialogDescription>
@@ -157,7 +157,7 @@ export function ImportDetailsDialog({ integration, onClose }: {
         </DialogContent>
       </Dialog>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 font-sans data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-2xl">
+        <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-2xl">
           <AlertDialogHeader className="shrink-0 border-b p-5 text-left sm:p-6">
             <AlertDialogTitle>Synchronizować: {integration.name}?</AlertDialogTitle>
             <AlertDialogDescription>{content.notice}</AlertDialogDescription>

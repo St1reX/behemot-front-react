@@ -35,7 +35,7 @@ export function ContractorEditorDialog({ contractor, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="font-sans sm:max-w-md" showCloseButton={!mutation.isPending}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{contractor ? 'Edytuj kontrahenta' : 'Dodaj kontrahenta'}</DialogTitle>
           <DialogDescription>Podaj nazwę. Maksymalnie 100 znaków.</DialogDescription>

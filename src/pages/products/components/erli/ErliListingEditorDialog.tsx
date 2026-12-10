@@ -125,7 +125,7 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: {
       if (save.isPending) event.cancel()
       else onClose()
     }}>
-      <DialogContent className="flex max-h-[92dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 font-sans sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!save.isPending}>
+      <DialogContent className="flex max-h-[92dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!save.isPending}>
         <DialogHeader className="shrink-0 border-b p-5 pr-12">
           <DialogTitle>Edytuj ofertę</DialogTitle>
           <DialogDescription>ERLI · {listing.integration.name}</DialogDescription>

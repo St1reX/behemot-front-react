@@ -124,7 +124,7 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
       if (isPending) event.cancel()
       else onClose()
     }}>
-      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 font-sans sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!isPending}>
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!isPending}>
         <DialogHeader className="shrink-0 border-b p-5 pr-12">
           <DialogTitle>Edytuj ofertę</DialogTitle>
           <DialogDescription className="wrap-anywhere">

@@ -29,7 +29,7 @@ export function AllegroConfigurationDialog({ integration, onClose }: { integrati
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto font-sans sm:max-w-lg" showCloseButton={!mutation.isPending}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <MarketplaceLogo channel="ALLEGRO" className="h-16 w-40 object-contain" />
           <DialogTitle>{integration ? 'Połącz ponownie konto Allegro' : 'Połącz konto Allegro'}</DialogTitle>

@@ -28,7 +28,7 @@ export function SearchableSelect({ id, label, options, value, placeholder, disab
       disabled={disabled}
     >
       <Combobox.InputGroup className="relative">
-        <Combobox.Input id={id} aria-label={label} placeholder={placeholder} render={<Input className="pr-14 font-sans" />} />
+        <Combobox.Input id={id} aria-label={label} placeholder={placeholder} render={<Input className="pr-14" />} />
         <div className="absolute inset-y-0 right-1 flex items-center text-muted-foreground">
           {clearable && <Combobox.Clear aria-label="Usuń wybraną wartość" className="rounded p-1 hover:bg-muted"><X className="size-4" /></Combobox.Clear>}
           <Combobox.Trigger aria-label="Pokaż opcje" className="rounded p-1 hover:bg-muted"><ChevronDown className="size-4" /></Combobox.Trigger>
@@ -36,7 +36,7 @@ export function SearchableSelect({ id, label, options, value, placeholder, disab
       </Combobox.InputGroup>
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} align="start" className="isolate z-60">
-          <Combobox.Popup className="w-(--anchor-width) max-w-(--available-width) overflow-hidden rounded-lg border bg-popover font-sans text-sm text-popover-foreground shadow-md">
+          <Combobox.Popup className="w-(--anchor-width) max-w-(--available-width) overflow-hidden rounded-lg border bg-popover text-sm text-popover-foreground shadow-md">
             <Combobox.Empty className="px-3 py-2 text-muted-foreground empty:hidden">Brak pasujących wyników.</Combobox.Empty>
             <Combobox.List className="max-h-[min(16rem,var(--available-height))] overflow-y-auto overscroll-contain p-1 empty:p-0">
               {(option: SearchableOption) => (

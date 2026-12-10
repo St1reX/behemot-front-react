@@ -103,7 +103,7 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: {
       if (pending) event.cancel()
       else onClose()
     }}>
-      <DialogContent className="flex max-h-[92dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 font-sans sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!pending}>
+      <DialogContent className="flex max-h-[92dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!pending}>
         <DialogHeader className="shrink-0 border-b p-5 pr-12">
           <DialogTitle>Edytuj ofertę</DialogTitle>
           <DialogDescription>Allegro · {listing.integration.name}</DialogDescription>
