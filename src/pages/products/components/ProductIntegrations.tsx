@@ -1,20 +1,51 @@
-import { CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, TriangleAlert } from 'lucide-react'
+import { ChevronRight, CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ProductExternalListing } from '@/types/products/product.types'
+import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
 import { MarketplaceListingDetailsDialog } from './MarketplaceListingDetailsDialog'
+import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './MarketplaceListingsMergeDialog'
 
-export function ProductIntegrations({ listings, compact = false }: { listings: ProductExternalListing[]; compact?: boolean }) {
+const offerCountPluralRules = new Intl.PluralRules('pl')
+
+export function ProductIntegrations({ listings, compact = false, productId }: { listings: ProductExternalListing[]; compact?: boolean; productId?: string }) {
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
+  const [showMergeNotice, setShowMergeNotice] = useState(true)
+  const [mergeGroup, setMergeGroup] = useState<MarketplaceListingsMergeGroup | null>(null)
+  const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
   const { requirePrivilege } = useAccess()
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
+  const canMerge = !compact && Boolean(productId) && canReadDetails
+    && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const groupsByAccount = new Map<string, MarketplaceListingsMergeGroup>()
+  if (canMerge) {
+    for (const listing of listings) {
+      if (!listing.integration.isEnabled || !listing.externalId || listing.publicationStatus !== LISTING_PUBLICATION_STATUSES.ACTIVE
+        || mergeOutcomes.has(listing.id)) continue
+
+      const group = groupsByAccount.get(listing.integrationId)
+      if (group) group.listings.push(listing)
+      else groupsByAccount.set(listing.integrationId, {
+        integrationId: listing.integrationId, accountName: listing.integration.name, channel: listing.channel, listings: [listing],
+      })
+    }
+  }
+  const mergeGroups = [...groupsByAccount.values()].filter((group) => group.listings.length > 1)
+
+  function openMerge(group: MarketplaceListingsMergeGroup) {
+    setShowMergeNotice(false)
+    setMergeGroup(group)
+  }
+
   return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-4 @2xl:grid-cols-2'}>
     {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
@@ -58,11 +89,18 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
               <p className={failed ? 'text-destructive' : 'text-muted-foreground'}>{label}</p>
               {offers.length > 0 && <p className="text-xs text-muted-foreground">{active} aktywnych z {offers.length}</p>}
             </div>
+            {mergeGroups.filter((group) => group.channel === channel).map((group) => (
+              <Button key={group.integrationId} type="button" variant="outline" size="sm" className="h-auto min-h-7 w-full justify-start whitespace-normal"
+                onClick={() => openMerge(group)}>
+                <Merge aria-hidden="true" /> Scal oferty na koncie {group.accountName}
+              </Button>
+            ))}
           </div>
           {offers.length > 0 && (
             <ul className="divide-y border-t">
               {offers.map((listing) => {
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
+                const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
 
                 return (
                   <li key={listing.id} className="space-y-3 px-4 py-4 sm:px-5">
@@ -72,7 +110,7 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
                         <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
                       </div>
                       <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[listing.publicationStatus])}>
-                        {LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
+                        {awaitingDeactivation ? 'Zlecono dezaktywację' : LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
                       </span>
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
@@ -99,6 +137,56 @@ export function ProductIntegrations({ listings, compact = false }: { listings: P
       )
     })}
   </div>
+    {showMergeNotice && mergeGroups.length > 0 && (
+      <Dialog open onOpenChange={setShowMergeNotice}>
+        <DialogContent showCloseButton={false}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0 shadow-xl sm:max-w-lg">
+          <DialogHeader className="flex-row items-start gap-3.5 px-5 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden="true">
+              <Merge className="size-5" />
+            </span>
+            <div className="min-w-0 space-y-1.5">
+              <DialogTitle className="text-xl leading-tight font-semibold tracking-tight">Oferty do scalenia</DialogTitle>
+              <DialogDescription className="leading-relaxed">Wybierz konto, aby zostawić na nim jedną aktywną ofertę tego produktu.</DialogDescription>
+            </div>
+          </DialogHeader>
+          <div className="min-h-0 overflow-y-auto px-5 pb-5 sm:px-6">
+            <ul className="divide-y rounded-xl border">
+              {mergeGroups.map((group) => (
+                <li key={group.integrationId} className="p-1">
+                  <Button type="button" variant="ghost" onClick={() => openMerge(group)}
+                    className="h-auto min-h-14 w-full justify-start gap-3 px-2.5 py-2 text-left whitespace-normal sm:px-3">
+                    <span className="flex h-9 w-14 shrink-0 items-center justify-center rounded-md bg-white px-1.5" aria-hidden="true">
+                      <MarketplaceLogo channel={group.channel} className="h-6 w-full object-contain" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block leading-snug font-semibold wrap-anywhere">{group.accountName}</span>
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                        {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[group.channel]} · {group.listings.length} {offerCountPluralRules.select(group.listings.length) === 'few' ? 'aktywne oferty' : 'aktywnych ofert'}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 text-muted-foreground group-hover/button:text-foreground" aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <DialogFooter className="m-0 flex-row justify-end rounded-none bg-muted/25 px-5 py-3 sm:px-6">
+            <Button type="button" variant="ghost" onClick={() => setShowMergeNotice(false)}>Może później</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )}
+    {canMerge && productId && mergeGroup && (
+      <MarketplaceListingsMergeDialog group={mergeGroup} productId={productId} onClose={() => setMergeGroup(null)}
+        onCompleted={(outcomes) => setMergeOutcomes((previous) => {
+          const next = new Map(previous)
+          for (const { listingId, status } of outcomes) {
+            if (status !== 'failed') next.set(listingId, status)
+          }
+          return next
+        })} />
+    )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing} onClose={() => setSelectedListing(null)} />}
   </>
 }

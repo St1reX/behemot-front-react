@@ -1,8 +1,17 @@
 import type { ProductFitment } from '@/types/products/product.types'
+import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export function formatPrice(price: string | number | null) {
   if (price === null) return 'Nie podano'
   return new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(Number(price))
+}
+
+export function formatMarketplaceListingPrice(price: NonNullable<MarketplaceListingDetails['price']>) {
+  if (price.currency && /^[a-z]{3}$/i.test(price.currency)) {
+    return new Intl.NumberFormat('pl-PL', { style: 'currency', currency: price.currency }).format(Number(price.amount))
+  }
+  const amount = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Number(price.amount))
+  return `${amount} ${price.currency || '(waluta sklepu)'}`
 }
 
 export function formatFitment(fitment: ProductFitment) {

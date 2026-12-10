@@ -17,6 +17,9 @@ export interface MarketplaceListingDetails {
   messages: { type: 'error' | 'warning'; message: string }[]
 }
 
+export type MarketplaceListingPreview = Pick<MarketplaceListingDetails,
+  'title' | 'externalReference' | 'publicationStatus' | 'price' | 'stock' | 'images'>
+
 export interface MarketplaceListingOption {
   id: string
   name: string | null
@@ -258,5 +261,11 @@ export interface MarketplaceListingPublication {
   publicationStatus: ListingPublicationStatus | null
   operationId: string | null
   retryAfterMs: number
+  error: string | null
+}
+
+export interface MarketplaceListingMergeOutcome {
+  listingId: string
+  status: 'deactivated' | 'accepted' | 'failed'
   error: string | null
 }

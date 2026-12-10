@@ -113,7 +113,7 @@ export function ProductDetailsPage() {
             <CardTitle>Oferty w integracjach</CardTitle>
           </CardHeader>
           <CardContent className="@container">
-            <ProductIntegrations listings={product.externalListings} />
+            <ProductIntegrations key={product.id} productId={product.id} listings={product.externalListings} />
           </CardContent>
         </Card>
 

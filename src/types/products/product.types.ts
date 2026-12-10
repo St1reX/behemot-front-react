@@ -14,7 +14,7 @@ export interface ProductFitment {
 export interface ProductExternalListing {
   id: string
   integrationId: string
-  integration: { id: string; name: string }
+  integration: { id: string; name: string; isEnabled: boolean }
   lastSyncedContentVersion: number | null
   channel: MarketplaceIntegrationChannel
   externalId: string | null

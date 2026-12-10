@@ -36,6 +36,7 @@ import { ErliListingEditorDialog } from './erli/ErliListingEditorDialog';
 import { EmagListingEditorDialog } from './emag/EmagListingEditorDialog';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
+import { formatMarketplaceListingPrice } from '../product.utils';
 
 const listingEditors = {
    [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO]: { Dialog: AllegroListingEditorDialog, savedMessage: 'Zmiany zapisano w Allegro.' },
@@ -177,14 +178,7 @@ function ListingContent({
    publicationAction: ReactNode;
    publicationPending: boolean;
 }) {
-   const price = details.price
-      ? details.price.currency
-         ? new Intl.NumberFormat('pl-PL', {
-              style: 'currency',
-              currency: details.price.currency,
-           }).format(Number(details.price.amount))
-         : `${new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Number(details.price.amount))} (waluta sklepu)`
-      : 'Nie podano';
+   const price = details.price ? formatMarketplaceListingPrice(details.price) : 'Nie podano';
    const title = details.title || 'Oferta bez tytułu';
    const overviewFields = [
       { label: details.price?.label ?? 'Cena', value: price },

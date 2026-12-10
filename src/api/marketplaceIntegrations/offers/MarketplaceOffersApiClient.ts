@@ -1,9 +1,17 @@
 import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
-import type { MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingOption, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
+  async mergeListings(integrationId: string, productId: string, keepListingId: string, deactivateListingIds: string[]) {
+    const { data } = await apiHttp.post<{ outcomes: MarketplaceListingMergeOutcome[] }>(
+      `/marketplace-integrations/${encodeURIComponent(integrationId)}/products/${encodeURIComponent(productId)}/listings/merge`,
+      { keepListingId, deactivateListingIds },
+      { showErrorToast: false, timeout: 0 },
+    )
+    return data
+  },
   async getListingPublication(integrationId: string, listingId: string, signal?: AbortSignal, operationId?: string): Promise<MarketplaceListingPublication> {
     const { data } = await apiHttp.get<MarketplaceListingPublication>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/publication`, {
       signal, params: { operationId }, showErrorToast: false, timeout: 60_000,
@@ -19,6 +27,12 @@ export const marketplaceOffersApiClient = {
   async getListingDetails(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingDetails> {
     const { data } = await apiHttp.get<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, {
       signal, showErrorToast: false, timeout: 120_000,
+    })
+    return data
+  },
+  async getListingPreview(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingPreview> {
+    const { data } = await apiHttp.get<MarketplaceListingPreview>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/preview`, {
+      signal, showErrorToast: false,
     })
     return data
   },
