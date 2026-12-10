@@ -1,7 +1,7 @@
 import { Node, type Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Undo2, Redo2, Underline } from 'lucide-react'
+import { Bold, Italic, Heading1, Heading2, Heading3, List, ListOrdered, Undo2, Redo2, Underline } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -26,6 +26,7 @@ interface TemplateFieldEditorProps {
   placeholders: ListingPlaceholder[]
   richText?: boolean
   allowImages?: boolean
+  format?: 'allegro'
   disabled?: boolean
   active?: boolean
   error?: string
@@ -36,24 +37,25 @@ interface TemplateFieldEditorProps {
 
 export function TemplateFieldEditor({
   id, label, value, placeholders, richText = false, allowImages = false, disabled = false,
-  active, error, onChange, onBlur, onFocus,
+  active, error, format, onChange, onBlur, onFocus,
 }: TemplateFieldEditorProps) {
+  const allegro = format === 'allegro'
   const [initialContent] = useState(() => toEditorHtml(value, richText))
   const editorValue = useRef(value)
   const extensions = useMemo(() => [
     StarterKit.configure({
       document: richText ? undefined : false,
-      heading: richText ? { levels: [2, 3] } : false,
+      heading: richText ? { levels: allegro ? [1, 2] : [2, 3] } : false,
       bold: richText ? undefined : false,
-      italic: richText ? undefined : false,
-      underline: richText ? undefined : false,
-      strike: richText ? undefined : false,
+      italic: richText && !allegro ? undefined : false,
+      underline: richText && !allegro ? undefined : false,
+      strike: richText && !allegro ? undefined : false,
       bulletList: richText ? undefined : false,
       orderedList: richText ? undefined : false,
       listItem: richText ? undefined : false,
       listKeymap: richText ? undefined : false,
-      hardBreak: richText ? undefined : false,
-      blockquote: richText ? undefined : false,
+      hardBreak: richText && !allegro ? undefined : false,
+      blockquote: richText && !allegro ? undefined : false,
       trailingNode: false,
       code: false,
       codeBlock: false,
@@ -63,7 +65,7 @@ export function TemplateFieldEditor({
     ...(!richText ? [singleLineDocument] : []),
     ...(richText && allowImages ? [descriptionImage] : []),
     templateVariables(placeholders),
-  ], [richText, allowImages, placeholders])
+  ], [richText, allowImages, placeholders, allegro])
   const editor = useEditor({
     extensions,
     content: initialContent,
@@ -103,10 +105,14 @@ export function TemplateFieldEditor({
   }, [editor, value, richText])
   const tools = editor ? [
     { label: 'Pogrubienie', icon: Bold, active: editor.isActive('bold'), run: () => editor.chain().focus().toggleBold().run() },
-    { label: 'Kursywa', icon: Italic, active: editor.isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
-    { label: 'Podkreślenie', icon: Underline, active: editor.isActive('underline'), run: () => editor.chain().focus().toggleUnderline().run() },
+    ...(allegro ? [
+      { label: 'Nagłówek 1', icon: Heading1, active: editor.isActive('heading', { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+    ] : [
+      { label: 'Kursywa', icon: Italic, active: editor.isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
+      { label: 'Podkreślenie', icon: Underline, active: editor.isActive('underline'), run: () => editor.chain().focus().toggleUnderline().run() },
+      { label: 'Nagłówek 3', icon: Heading3, active: editor.isActive('heading', { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    ]),
     { label: 'Nagłówek 2', icon: Heading2, active: editor.isActive('heading', { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { label: 'Nagłówek 3', icon: Heading3, active: editor.isActive('heading', { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
     { label: 'Lista punktowana', icon: List, active: editor.isActive('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
     { label: 'Lista numerowana', icon: ListOrdered, active: editor.isActive('orderedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
   ] : []

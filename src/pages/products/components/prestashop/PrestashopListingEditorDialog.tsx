@@ -14,7 +14,7 @@ import '@/pages/product-listing-templates/listing-template.css'
 import type { MarketplaceListingDetails, MarketplaceListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
-import { ProductImage } from './ProductImage'
+import { ProductImage } from '../ProductImage'
 
 const noPlaceholders: ListingPlaceholder[] = []
 const editQueryOptions = { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const

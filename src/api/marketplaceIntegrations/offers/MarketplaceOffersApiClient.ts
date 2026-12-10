@@ -22,8 +22,8 @@ export const marketplaceOffersApiClient = {
     })
     return data
   },
-  async getListingEditOptions(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingEditOptions> {
-    const { data } = await apiHttp.get<MarketplaceListingEditOptions>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options`, {
+  async getListingEditOptions<Options = MarketplaceListingEditOptions>(integrationId: string, listingId: string, signal?: AbortSignal): Promise<Options> {
+    const { data } = await apiHttp.get<Options>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options`, {
       signal, showErrorToast: false, timeout: 60_000,
     })
     return data

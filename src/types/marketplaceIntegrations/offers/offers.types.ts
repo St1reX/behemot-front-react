@@ -57,6 +57,69 @@ export interface MarketplaceListingUpdate {
   coverImageId?: string
   categoryId?: string
   featureValues?: Record<string, string[]>
+  allegro?: {
+    categoryId?: string
+    parametersCategoryId?: string
+    description?: MarketplaceListingDetails['description']
+    parameters?: AllegroParameterChange[]
+  }
+}
+
+export interface AllegroParameterValue {
+  values?: string[]
+  valuesIds?: string[]
+  rangeValue?: { from: string; to: string }
+}
+
+export interface AllegroParameterChange {
+  id: string
+  productIndex?: number
+  productId?: string
+  value: AllegroParameterValue | null
+}
+
+export interface AllegroParameterCondition {
+  parametersWithValue?: { id: string; oneOfValueIds: string[] }[] | null
+  parametersWithoutValue?: { id: string }[] | null
+}
+
+export interface AllegroListingParameter {
+  id: string
+  name: string
+  type: string
+  required: boolean
+  requiredIf: AllegroParameterCondition | null
+  displayedIf: AllegroParameterCondition | null
+  dependsOnParameterId: string | null
+  unit: string | null
+  value: AllegroParameterValue | null
+  displayValue: string
+  editable: boolean
+  dictionary: { id: string; value: string; dependsOnValueIds?: string[] | null }[]
+  customValueId: string | null
+  restrictions: {
+    multipleChoices?: boolean
+    allowedNumberOfValues?: number
+    maxLength?: number
+    range?: boolean
+  }
+}
+
+export interface AllegroListingEditOptions extends MarketplaceListingImages {
+  title: string
+  reference: string
+  price: { amount: string; currency: string } | null
+  quantity: number | null
+  category: { id: string; name: string | null }
+  categoryOptions: { id: string; name: string | null }[]
+  description: MarketplaceListingDetails['description']
+  warnings: string[]
+  parameterGroups: {
+    label: string
+    productIndex: number | null
+    productId: string | null
+    parameters: AllegroListingParameter[]
+  }[]
 }
 
 const countsSchema = z.object({

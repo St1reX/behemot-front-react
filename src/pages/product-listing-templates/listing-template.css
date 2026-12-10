@@ -11,6 +11,7 @@
 .template-editor-content[contenteditable="false"] { background: var(--muted); }
 .template-editor-title { min-height: 4rem; }
 .template-editor-content p { margin: 0.5rem 0; }
+.template-editor-content h1 { margin: 1rem 0 0.5rem; font-size: 1.625rem; font-weight: 600; }
 .template-editor-content h2 { margin: 1rem 0 0.5rem; font-size: 1.375rem; font-weight: 600; }
 .template-editor-content h3 { margin: 0.75rem 0 0.5rem; font-size: 1.125rem; font-weight: 600; }
 .template-editor-content ul { padding-left: 1.5rem; list-style: disc; }

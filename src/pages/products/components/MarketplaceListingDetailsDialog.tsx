@@ -30,7 +30,8 @@ import { escapeHtml } from '@/pages/product-listing-templates/listingTemplate.ut
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types';
 import type { ProductExternalListing } from '@/types/products/product.types';
 import { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication';
-import { PrestashopListingEditorDialog } from './PrestashopListingEditorDialog';
+import { PrestashopListingEditorDialog } from './prestashop/PrestashopListingEditorDialog';
+import { AllegroListingEditorDialog } from './allegro/AllegroListingEditorDialog';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
 
@@ -54,13 +55,18 @@ function DescriptionPreview({
    ]
       .filter(({ sections }) => sections.length > 0)
       .map(({ heading, sections }) => {
-         const sectionContent = sections.map((section) => {
-            const items = section.items.map((item) => item.type === 'TEXT'
-               ? `<div>${item.content}</div>`
-               : `<div><img src="${escapeHtml(item.url)}" alt="Zdjęcie w opisie" loading="lazy" referrerpolicy="no-referrer"></div>`,
-            ).join('');
-            return `<section>${items}</section>`;
-         }).join('');
+         const sectionContent = sections
+            .map((section) => {
+               const items = section.items
+                  .map((item) =>
+                     item.type === 'TEXT'
+                        ? `<div>${item.content}</div>`
+                        : `<div><img src="${escapeHtml(item.url)}" alt="Zdjęcie w opisie" loading="lazy" referrerpolicy="no-referrer"></div>`,
+                  )
+                  .join('');
+               return `<section>${items}</section>`;
+            })
+            .join('');
          return `
             <div class="description-group">
                ${heading ? `<h2 class="description-heading">${heading}</h2>` : ''}
@@ -82,7 +88,10 @@ function DescriptionPreview({
          sandbox=""
          referrerPolicy="no-referrer"
          srcDoc={document}
-         className={cn('block w-full rounded-lg border bg-white', descriptionSections.length ? 'h-[min(60dvh,44rem)]' : 'h-44')}
+         className={cn(
+            'block w-full rounded-lg border bg-white',
+            descriptionSections.length ? 'h-[min(60dvh,44rem)]' : 'h-44',
+         )}
       />
    );
 }
@@ -118,10 +127,14 @@ function ListingGallery({ images, title }: { images: string[]; title: string }) 
          <ProductImage
             src={images[activeIndex]}
             alt={`${title} — zdjęcie ${activeIndex + 1}`}
-            className="aspect-[16/10] sm:h-88 sm:aspect-auto"
+            className="aspect-16/10 sm:h-88 sm:aspect-auto"
          />
          {images.length > 1 && (
-            <div className="-m-1 flex gap-2 overflow-x-auto p-1" role="group" aria-label="Wybór zdjęcia">
+            <div
+               className="-m-1 flex gap-2 overflow-x-auto p-1"
+               role="group"
+               aria-label="Wybór zdjęcia"
+            >
                {images.map((image, index) => (
                   <Button
                      key={`${image}-${index}`}
@@ -132,7 +145,12 @@ function ListingGallery({ images, title }: { images: string[]; title: string }) 
                      className="size-14 p-0.5 aria-pressed:border-primary aria-pressed:bg-primary/10 sm:size-16"
                      onClick={() => setSelectedIndex(index)}
                   >
-                     <ProductImage src={image} alt="" className="size-full rounded-md border-0" lazy />
+                     <ProductImage
+                        src={image}
+                        alt=""
+                        className="size-full rounded-md border-0"
+                        lazy
+                     />
                   </Button>
                ))}
             </div>
@@ -183,20 +201,27 @@ function ListingContent({
    const hasSidebar = Boolean(publicationAction) || groups.length > 0;
    return (
       <div className="space-y-4 sm:space-y-5">
-         <section inert={publicationPending} className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+         <section
+            inert={publicationPending}
+            className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+         >
             <div className="flex flex-wrap items-start justify-between gap-3">
                <div className="min-w-0 flex-1 basis-56 space-y-1">
-                  <h2 className="wrap-anywhere text-xl leading-tight font-semibold sm:text-2xl">{title}</h2>
+                  <h2 className="wrap-anywhere text-xl leading-tight font-semibold sm:text-2xl">
+                     {title}
+                  </h2>
                   {details.category && (
                      <p className="wrap-anywhere text-sm text-muted-foreground">
                         {details.category.name ?? 'Kategoria'} ({details.category.id})
                      </p>
                   )}
                </div>
-               <span className={cn(
-                  'inline-flex rounded-md px-2.5 py-1 text-xs font-medium',
-                  LISTING_PUBLICATION_STATUS_CLASSES[details.publicationStatus],
-               )}>
+               <span
+                  className={cn(
+                     'inline-flex rounded-md px-2.5 py-1 text-xs font-medium',
+                     LISTING_PUBLICATION_STATUS_CLASSES[details.publicationStatus],
+                  )}
+               >
                   {LISTING_PUBLICATION_STATUS_LABELS[details.publicationStatus]}
                </span>
             </div>
@@ -204,7 +229,9 @@ function ListingContent({
                {overviewFields.map(({ label, value }) => (
                   <div key={label} className="min-w-0 space-y-1">
                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                     <dd className="wrap-anywhere font-semibold tabular-nums">{value || 'Nie podano'}</dd>
+                     <dd className="wrap-anywhere font-semibold tabular-nums">
+                        {value || 'Nie podano'}
+                     </dd>
                   </div>
                ))}
             </dl>
@@ -223,29 +250,51 @@ function ListingContent({
                {message.message}
             </p>
          ))}
-         <div className={cn(
-            'grid items-start gap-4 sm:gap-5',
-            hasSidebar && 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.5fr)]',
-         )}>
+         <div
+            className={cn(
+               'grid items-start gap-4 sm:gap-5',
+               hasSidebar && 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.5fr)]',
+            )}
+         >
             <div inert={publicationPending} className="min-w-0 space-y-4 sm:space-y-5">
                <Card>
-                  <CardHeader><CardTitle>Zdjęcia</CardTitle></CardHeader>
-                  <CardContent><ListingGallery images={details.images} title={title} /></CardContent>
+                  <CardHeader>
+                     <CardTitle>Zdjęcia</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                     <ListingGallery images={details.images} title={title} />
+                  </CardContent>
                </Card>
                <Card>
-                  <CardHeader><CardTitle>Opis oferty</CardTitle></CardHeader>
+                  <CardHeader>
+                     <CardTitle>Opis oferty</CardTitle>
+                  </CardHeader>
                   <CardContent>
-                     <DescriptionPreview summary={details.summary} description={details.description} />
+                     <DescriptionPreview
+                        summary={details.summary}
+                        description={details.description}
+                     />
                   </CardContent>
                </Card>
             </div>
             {hasSidebar && (
-               <aside className="flex min-w-0 flex-col gap-4 sm:gap-5" aria-label="Publikacja i parametry oferty">
+               <aside
+                  className="flex min-w-0 flex-col gap-4 sm:gap-5"
+                  aria-label="Publikacja i parametry oferty"
+               >
                   {publicationAction}
                   {groups.map((group, index) => (
-                     <Card key={`${group.title}-${index}`} className="border ring-0" inert={publicationPending}>
-                        <CardHeader><CardTitle className="leading-snug">{group.title}</CardTitle></CardHeader>
-                        <CardContent><DetailFields fields={group.fields} /></CardContent>
+                     <Card
+                        key={`${group.title}-${index}`}
+                        className="border ring-0"
+                        inert={publicationPending}
+                     >
+                        <CardHeader>
+                           <CardTitle className="leading-snug">{group.title}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                           <DetailFields fields={group.fields} />
+                        </CardContent>
                      </Card>
                   ))}
                </aside>
@@ -270,13 +319,17 @@ export function MarketplaceListingDetailsDialog({
       requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) &&
       requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`);
    const canChangePublication =
-      canUpdateListing && (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
+      canUpdateListing &&
+      (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
          listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ||
          listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ||
          listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP);
    const publicationChange = useMarketplaceListingPublication(listing, canChangePublication);
    const publicationPending = publicationChange.pending;
-   const canEdit = canUpdateListing && listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP;
+   const canEdit =
+      canUpdateListing &&
+      (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO);
    const queryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
    const query = useQuery({
       queryKey,
@@ -291,22 +344,37 @@ export function MarketplaceListingDetailsDialog({
    });
    const publicationAction = canChangePublication && (
       <Card>
-         <CardHeader><CardTitle>Publikacja oferty</CardTitle></CardHeader>
+         <CardHeader>
+            <CardTitle>Publikacja oferty</CardTitle>
+         </CardHeader>
          <CardContent>
-            <MarketplaceListingPublicationButton listing={listing} publicationChange={publicationChange} />
+            <MarketplaceListingPublicationButton
+               listing={listing}
+               publicationChange={publicationChange}
+            />
          </CardContent>
       </Card>
    );
 
    if (editing && canEdit) {
+      const ListingEditorDialog =
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
+            ? AllegroListingEditorDialog
+            : PrestashopListingEditorDialog;
       return (
-         <PrestashopListingEditorDialog
+         <ListingEditorDialog
             listing={listing}
             onClose={() => setEditing(false)}
             onSaved={async (details) => {
                await queryClient.cancelQueries({ queryKey, exact: true });
                queryClient.setQueryData(queryKey, details);
-               toast.add({ type: 'success', title: 'Zmiany zapisano w sklepie.' });
+               toast.add({
+                  type: 'success',
+                  title:
+                     listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
+                        ? 'Zmiany zapisano w Allegro.'
+                        : 'Zmiany zapisano w sklepie.',
+               });
                setEditing(false);
             }}
          />
@@ -326,13 +394,14 @@ export function MarketplaceListingDetailsDialog({
          }}
       >
          <DialogContent
-            className="flex max-h-[94dvh] w-[calc(100%_-_1rem)] max-w-[88rem] flex-col gap-0 overflow-hidden p-0 font-sans shadow-xl sm:w-[calc(100%_-_3rem)] sm:max-w-[88rem]"
+            className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-352 flex-col gap-0 overflow-hidden p-0 font-sans shadow-xl sm:w-[calc(100%-3rem)] sm:max-w-352"
             showCloseButton={!publicationPending}
          >
             <DialogHeader className="shrink-0 gap-1 border-b bg-popover py-4 pr-12 pl-4 sm:py-5 sm:pl-6">
                <DialogTitle className="text-lg font-semibold">Szczegóły oferty</DialogTitle>
                <DialogDescription className="wrap-anywhere">
-                  {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[listing.channel]} · Konto: {listing.integration.name}
+                  {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[listing.channel]} · Konto:{' '}
+                  {listing.integration.name}
                </DialogDescription>
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25 p-4 sm:p-6">
@@ -345,7 +414,10 @@ export function MarketplaceListingDetailsDialog({
                ) : (
                   <div className="space-y-4">
                      {query.isPending && (
-                        <div role="status" className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border bg-card px-4 py-8 text-center sm:min-h-56">
+                        <div
+                           role="status"
+                           className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border bg-card px-4 py-8 text-center sm:min-h-56"
+                        >
                            <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                               <Spinner aria-hidden="true" className="size-6" />
                            </span>
@@ -353,7 +425,10 @@ export function MarketplaceListingDetailsDialog({
                         </div>
                      )}
                      {query.error && (
-                        <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm wrap-anywhere text-destructive">
+                        <div
+                           role="alert"
+                           className="rounded-lg border border-destructive/30 p-4 text-sm wrap-anywhere text-destructive"
+                        >
                            {query.error.message}
                         </div>
                      )}
@@ -363,7 +438,11 @@ export function MarketplaceListingDetailsDialog({
             </div>
             <DialogFooter className="m-0 shrink-0 flex-row flex-wrap justify-end bg-popover px-4 py-3 sm:px-6">
                {canEdit && (
-                  <Button type="button" disabled={publicationPending} onClick={() => setEditing(true)}>
+                  <Button
+                     type="button"
+                     disabled={publicationPending}
+                     onClick={() => setEditing(true)}
+                  >
                      <Pencil aria-hidden="true" /> Edytuj ofertę
                   </Button>
                )}
@@ -387,7 +466,12 @@ export function MarketplaceListingDetailsDialog({
                        ? 'Ponów pobieranie'
                        : 'Odśwież dane'}
                </Button>
-               <Button type="button" variant="outline" disabled={publicationPending} onClick={onClose}>
+               <Button
+                  type="button"
+                  variant="outline"
+                  disabled={publicationPending}
+                  onClick={onClose}
+               >
                   Zamknij
                </Button>
             </DialogFooter>
