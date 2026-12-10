@@ -68,6 +68,13 @@ export interface MarketplaceListingUpdate {
     gallery?: { version: string; urls: string[] }
     parameters?: { categoryId: string; version: string; changes: ErliParameterChange[] }
   }
+  emag?: {
+    version: string
+    title?: string
+    description?: string
+    gallery?: string[]
+    parameters?: { id: string; tag?: string; values: string[] }[]
+  }
 }
 
 export interface ErliListingEditOptions {
@@ -86,6 +93,33 @@ export interface ErliListingEditOptions {
     fields: ErliListingParameter[]
   } | null
   parameterWarning: string | null
+}
+
+export interface EmagListingEditOptions {
+  price: { amount: string; currency: string } | null
+  quantity: number | null
+  documentation: {
+    version: string
+    title: string
+    description: string
+    images: string[] | null
+    parameters: EmagListingParameter[]
+    categoryName: string | null
+  } | null
+  warnings: string[]
+}
+
+export interface EmagListingParameter {
+  id: string
+  tag: string | null
+  name: string
+  required: boolean
+  editable: boolean
+  values: string[]
+  dictionary: string[]
+  allowCustomValues: boolean
+  multiple: boolean
+  numeric: boolean
 }
 
 type ErliParameterValue = { values: string[] } | { valuesIds: string[] } | { rangeValue: { from: string; to: string } }

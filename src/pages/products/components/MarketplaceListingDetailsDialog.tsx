@@ -33,8 +33,16 @@ import { useMarketplaceListingPublication } from '../composables/useMarketplaceL
 import { PrestashopListingEditorDialog } from './prestashop/PrestashopListingEditorDialog';
 import { AllegroListingEditorDialog } from './allegro/AllegroListingEditorDialog';
 import { ErliListingEditorDialog } from './erli/ErliListingEditorDialog';
+import { EmagListingEditorDialog } from './emag/EmagListingEditorDialog';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
+
+const listingEditors = {
+   [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO]: { Dialog: AllegroListingEditorDialog, savedMessage: 'Zmiany zapisano w Allegro.' },
+   [MARKETPLACE_INTEGRATION_CHANNELS.EMAG]: { Dialog: EmagListingEditorDialog, savedMessage: 'eMAG przyjął zmiany.' },
+   [MARKETPLACE_INTEGRATION_CHANNELS.ERLI]: { Dialog: ErliListingEditorDialog, savedMessage: 'Zmiany zapisano w ERLI.' },
+   [MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]: { Dialog: PrestashopListingEditorDialog, savedMessage: 'Zmiany zapisano w sklepie.' },
+};
 
 function DescriptionPreview({
    summary,
@@ -327,11 +335,8 @@ export function MarketplaceListingDetailsDialog({
          listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP);
    const publicationChange = useMarketplaceListingPublication(listing, canChangePublication);
    const publicationPending = publicationChange.pending;
-   const canEdit =
-      canUpdateListing &&
-      (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI);
+   const editor = listingEditors[listing.channel];
+   const canEdit = canUpdateListing && Boolean(editor);
    const queryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
    const query = useQuery({
       queryKey,
@@ -359,12 +364,7 @@ export function MarketplaceListingDetailsDialog({
    );
 
    if (editing && canEdit) {
-      const ListingEditorDialog =
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
-            ? AllegroListingEditorDialog
-            : listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
-              ? ErliListingEditorDialog
-              : PrestashopListingEditorDialog;
+      const { Dialog: ListingEditorDialog, savedMessage } = editor;
       return (
          <ListingEditorDialog
             listing={listing}
@@ -374,12 +374,7 @@ export function MarketplaceListingDetailsDialog({
                queryClient.setQueryData(queryKey, details);
                toast.add({
                   type: 'success',
-                  title:
-                     listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
-                        ? 'Zmiany zapisano w Allegro.'
-                        : listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
-                          ? 'Zmiany zapisano w ERLI.'
-                          : 'Zmiany zapisano w sklepie.',
+                  title: savedMessage,
                });
                setEditing(false);
             }}
