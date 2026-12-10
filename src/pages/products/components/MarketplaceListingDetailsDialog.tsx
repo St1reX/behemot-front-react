@@ -373,12 +373,12 @@ export function MarketplaceListingDetailsDialog({
                await queryClient.cancelQueries({ queryKey, exact: true });
                queryClient.setQueryData(queryKey, details);
                toast.add({
-                  type: listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ? 'info' : 'success',
+                  type: 'success',
                   title:
                      listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
                         ? 'Zmiany zapisano w Allegro.'
                         : listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
-                          ? 'ERLI przyjęło zmiany do przetworzenia.'
+                          ? 'Zmiany zapisano w ERLI.'
                           : 'Zmiany zapisano w sklepie.',
                });
                setEditing(false);

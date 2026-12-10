@@ -239,7 +239,8 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: {
               </section>
             </fieldset>
             <div className="shrink-0 space-y-2 border-t p-4">
-              <FormActions onCancel={onClose} isPending={save.isPending} submitDisabled={!hasChanges || Boolean(validationError)}
+              <FormActions onCancel={onClose} isPending={save.isPending} pendingLabel="Czekamy na potwierdzenie ERLI…"
+                submitDisabled={!hasChanges || Boolean(validationError)}
                 error={validationError ?? save.error?.message} />
             </div>
           </form>
