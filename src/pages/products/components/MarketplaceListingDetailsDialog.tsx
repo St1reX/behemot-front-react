@@ -32,6 +32,7 @@ import type { ProductExternalListing } from '@/types/products/product.types';
 import { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication';
 import { PrestashopListingEditorDialog } from './prestashop/PrestashopListingEditorDialog';
 import { AllegroListingEditorDialog } from './allegro/AllegroListingEditorDialog';
+import { ErliListingEditorDialog } from './erli/ErliListingEditorDialog';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 import { ProductImage } from './ProductImage';
 
@@ -329,7 +330,8 @@ export function MarketplaceListingDetailsDialog({
    const canEdit =
       canUpdateListing &&
       (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP ||
-         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO);
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ||
+         listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI);
    const queryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
    const query = useQuery({
       queryKey,
@@ -360,7 +362,9 @@ export function MarketplaceListingDetailsDialog({
       const ListingEditorDialog =
          listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
             ? AllegroListingEditorDialog
-            : PrestashopListingEditorDialog;
+            : listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
+              ? ErliListingEditorDialog
+              : PrestashopListingEditorDialog;
       return (
          <ListingEditorDialog
             listing={listing}
@@ -369,11 +373,13 @@ export function MarketplaceListingDetailsDialog({
                await queryClient.cancelQueries({ queryKey, exact: true });
                queryClient.setQueryData(queryKey, details);
                toast.add({
-                  type: 'success',
+                  type: listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ? 'info' : 'success',
                   title:
                      listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
                         ? 'Zmiany zapisano w Allegro.'
-                        : 'Zmiany zapisano w sklepie.',
+                        : listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
+                          ? 'ERLI przyjęło zmiany do przetworzenia.'
+                          : 'Zmiany zapisano w sklepie.',
                });
                setEditing(false);
             }}

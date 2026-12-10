@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { AllegroListingEditOptions, AllegroListingParameter, AllegroParameterChange, AllegroParameterCondition, AllegroParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { normalizeAllegroParameter } from './allegroListingParameter.utils'
-import { AllegroListingParameterField } from './AllegroListingParameterField'
+import { MarketplaceListingParameterField } from '../MarketplaceListingParameterField'
 
 export function AllegroListingParametersEditor({ groups, changes, disabled, searchValue, onSearchChange, onChange }: {
   groups: AllegroListingEditOptions['parameterGroups']
@@ -73,7 +73,7 @@ export function AllegroListingParametersEditor({ groups, changes, disabled, sear
                     const change = changes[changeKey]
                     return (
                       <li key={field.id} className={cn('min-w-0 px-3 py-2.5 sm:px-4', change && 'bg-primary/5')}>
-                        <AllegroListingParameterField field={field} disabled={disabled}
+                        <MarketplaceListingParameterField field={field} disabled={disabled}
                           required={field.required || Boolean(field.requiredIf && matchesCondition(field.requiredIf, getValue))}
                           dependencyValues={field.dependsOnParameterId ? getValue(field.dependsOnParameterId)?.valuesIds : undefined}
                           value={change ? change.value : field.value}

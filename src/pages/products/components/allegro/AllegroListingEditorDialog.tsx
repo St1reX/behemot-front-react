@@ -10,7 +10,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Spinner } from '@/components/ui/spinner'
 import type { AllegroListingEditOptions, AllegroParameterChange, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import { AllegroListingDescriptionEditor } from './AllegroListingDescriptionEditor'
+import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { AllegroListingParametersEditor } from './AllegroListingParametersEditor'
 import { normalizeAllegroParameter } from './allegroListingParameter.utils'
 import { ProductImage } from '../ProductImage'
@@ -167,7 +167,7 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: {
                 </div>
               </div>
 
-              <AllegroListingDescriptionEditor initial={data.description} images={data.images} disabled={pending} onChange={setDescription} />
+              <MarketplaceListingDescriptionEditor initial={data.description} images={data.images} disabled={pending} onChange={setDescription} format="allegro" />
 
               {categoryChanged && <p className="text-sm text-muted-foreground">Po zapisaniu kategorii otwórz edytor, aby uzupełnić jej parametry.</p>}
               {!categoryChanged && data.parameterGroups.some(({ parameters }) => parameters.length > 0) && (

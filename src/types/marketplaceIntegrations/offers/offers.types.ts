@@ -63,13 +63,67 @@ export interface MarketplaceListingUpdate {
     description?: MarketplaceListingDetails['description']
     parameters?: AllegroParameterChange[]
   }
+  erli?: {
+    description?: ErliListingEditOptions['description']
+    gallery?: { version: string; urls: string[] }
+    parameters?: { categoryId: string; version: string; changes: ErliParameterChange[] }
+  }
 }
 
-export interface AllegroParameterValue {
+export interface ErliListingEditOptions {
+  title: string
+  reference: string
+  price: MarketplaceListingDetails['price']
+  quantity: number
+  description: MarketplaceListingDetails['description'] | string
+  images: { url: string; previewUrl: string }[]
+  galleryVersion: string
+  lockedFields: ('title' | 'reference' | 'grossPrice' | 'quantity' | 'description' | 'gallery' | 'parameters')[]
+  archived: boolean
+  categoryParameters: {
+    category: { id: string; name: string }
+    version: string
+    fields: ErliListingParameter[]
+  } | null
+  parameterWarning: string | null
+}
+
+type ErliParameterValue = { values: string[] } | { valuesIds: string[] } | { rangeValue: { from: string; to: string } }
+
+export interface ErliParameterChange {
+  id: string
+  value: ErliParameterValue | null
+}
+
+export interface ErliListingParameter {
+  id: string
+  name: string
+  type: 'number' | 'range' | 'dictionary' | 'string'
+  unit: string | null
+  required: boolean
+  editable: boolean
+  clearable: boolean
+  value: ErliParameterValue | null
+  displayValue: string
+  dictionary: { id: string; value: string }[]
+  restrictions: {
+    multipleChoices: boolean
+    allowedNumberOfValues: number
+    maxLength: number
+    range: boolean
+    min?: number
+    max?: number
+    precision?: number
+  }
+}
+
+export interface MarketplaceListingParameterValue {
   values?: string[]
   valuesIds?: string[]
   rangeValue?: { from: string; to: string }
 }
+
+export type AllegroParameterValue = MarketplaceListingParameterValue
 
 export interface AllegroParameterChange {
   id: string

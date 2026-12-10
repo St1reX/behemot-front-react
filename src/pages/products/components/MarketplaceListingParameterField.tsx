@@ -3,15 +3,16 @@ import { useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import type { AllegroListingParameter, AllegroParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { AllegroListingParameter, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 
-export function AllegroListingParameterField({ field, value, disabled, required, dependencyValues = [], onChange }: {
-  field: AllegroListingParameter
-  value: AllegroParameterValue | null
+export function MarketplaceListingParameterField({ field, value, disabled, required, clearable = true, dependencyValues = [], onChange }: {
+  field: Pick<AllegroListingParameter, 'name' | 'unit' | 'type' | 'dictionary' | 'displayValue' | 'restrictions'> & { customValueId?: string | null }
+  value: MarketplaceListingParameterValue | null
   disabled: boolean
   required: boolean
+  clearable?: boolean
   dependencyValues?: string[]
-  onChange: (value: AllegroParameterValue | null) => void
+  onChange: (value: MarketplaceListingParameterValue | null) => void
 }) {
   const id = useId()
   const label = field.name + (field.unit ? ' (' + field.unit + ')' : '')
@@ -22,7 +23,7 @@ export function AllegroListingParameterField({ field, value, disabled, required,
       || !dependsOnValueIds?.length || dependsOnValueIds.some((id) => dependencyValues.includes(id)))
       .map((choice) => ({ id: choice.id, label: choice.value }))
     const multiple = restrictions.multipleChoices === true
-    const hasCustomValue = field.customValueId !== null && selected.includes(field.customValueId)
+    const hasCustomValue = Boolean(field.customValueId && selected.includes(field.customValueId))
     const select = (ids: string[]) => onChange(ids.length ? {
       valuesIds: ids,
       ...(field.customValueId && ids.includes(field.customValueId) ? { values: hasCustomValue ? value?.values : [''] } : {}),
@@ -33,7 +34,7 @@ export function AllegroListingParameterField({ field, value, disabled, required,
           <ul className="flex flex-wrap gap-1">
             {selected.map((choice) => (
               <li key={choice} className="min-w-0 max-w-full">
-                <Button type="button" variant="secondary" size="sm" disabled={disabled}
+                <Button type="button" variant="secondary" size="sm" disabled={disabled || (!clearable && selected.length === 1)}
                   className="h-auto min-h-7 max-w-full gap-1.5 whitespace-normal text-left"
                   aria-label={'Usuń wartość ' + (options.find((option) => option.id === choice)?.label ?? choice)}
                   onClick={() => select(selected.filter((id) => id !== choice))}>
@@ -48,7 +49,7 @@ export function AllegroListingParameterField({ field, value, disabled, required,
           id={id} label={label} placeholder={multiple ? 'Dodaj wartość' : 'Wybierz wartość'}
           options={multiple ? options.filter(({ id }) => !selected.includes(id)) : options}
           value={multiple ? '' : selected[0] ?? ''}
-          disabled={disabled} clearable={!multiple && selected.length > 0}
+          disabled={disabled} clearable={clearable && !multiple && selected.length > 0}
           onChange={(choice) => {
             if (!multiple && choice === selected[0]) return
             select(multiple ? [...selected, choice] : choice ? [choice] : [])
@@ -57,7 +58,7 @@ export function AllegroListingParameterField({ field, value, disabled, required,
         {!multiple && selected.length > 0 && !options.some((option) => option.id === selected[0]) && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span className="min-w-0 wrap-anywhere">{field.displayValue || selected[0]}</span>
-            <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => select([])}>Usuń wartość</Button>
+            {clearable && <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => select([])}>Usuń wartość</Button>}
           </div>
         )}
         {hasCustomValue && (

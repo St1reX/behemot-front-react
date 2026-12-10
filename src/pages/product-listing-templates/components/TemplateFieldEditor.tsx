@@ -26,7 +26,7 @@ interface TemplateFieldEditorProps {
   placeholders: ListingPlaceholder[]
   richText?: boolean
   allowImages?: boolean
-  format?: 'allegro'
+  format?: 'allegro' | 'erli'
   disabled?: boolean
   active?: boolean
   error?: string
@@ -39,23 +39,23 @@ export function TemplateFieldEditor({
   id, label, value, placeholders, richText = false, allowImages = false, disabled = false,
   active, error, format, onChange, onBlur, onFocus,
 }: TemplateFieldEditorProps) {
-  const allegro = format === 'allegro'
+  const marketplace = Boolean(format)
   const [initialContent] = useState(() => toEditorHtml(value, richText))
   const editorValue = useRef(value)
   const extensions = useMemo(() => [
     StarterKit.configure({
       document: richText ? undefined : false,
-      heading: richText ? { levels: allegro ? [1, 2] : [2, 3] } : false,
+      heading: richText ? { levels: format === 'allegro' ? [1, 2] : format === 'erli' ? [1, 2, 3] : [2, 3] } : false,
       bold: richText ? undefined : false,
-      italic: richText && !allegro ? undefined : false,
-      underline: richText && !allegro ? undefined : false,
-      strike: richText && !allegro ? undefined : false,
+      italic: richText && !marketplace ? undefined : false,
+      underline: richText && !marketplace ? undefined : false,
+      strike: richText && !marketplace ? undefined : false,
       bulletList: richText ? undefined : false,
       orderedList: richText ? undefined : false,
       listItem: richText ? undefined : false,
       listKeymap: richText ? undefined : false,
-      hardBreak: richText && !allegro ? undefined : false,
-      blockquote: richText && !allegro ? undefined : false,
+      hardBreak: richText && format !== 'allegro' ? undefined : false,
+      blockquote: richText && !marketplace ? undefined : false,
       trailingNode: false,
       code: false,
       codeBlock: false,
@@ -65,7 +65,7 @@ export function TemplateFieldEditor({
     ...(!richText ? [singleLineDocument] : []),
     ...(richText && allowImages ? [descriptionImage] : []),
     templateVariables(placeholders),
-  ], [richText, allowImages, placeholders, allegro])
+  ], [richText, allowImages, placeholders, format, marketplace])
   const editor = useEditor({
     extensions,
     content: initialContent,
@@ -105,13 +105,15 @@ export function TemplateFieldEditor({
   }, [editor, value, richText])
   const tools = editor ? [
     { label: 'Pogrubienie', icon: Bold, active: editor.isActive('bold'), run: () => editor.chain().focus().toggleBold().run() },
-    ...(allegro ? [
+    ...(marketplace ? [
       { label: 'Nagłówek 1', icon: Heading1, active: editor.isActive('heading', { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
     ] : [
       { label: 'Kursywa', icon: Italic, active: editor.isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
       { label: 'Podkreślenie', icon: Underline, active: editor.isActive('underline'), run: () => editor.chain().focus().toggleUnderline().run() },
-      { label: 'Nagłówek 3', icon: Heading3, active: editor.isActive('heading', { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
     ]),
+    ...(format !== 'allegro' ? [
+      { label: 'Nagłówek 3', icon: Heading3, active: editor.isActive('heading', { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    ] : []),
     { label: 'Nagłówek 2', icon: Heading2, active: editor.isActive('heading', { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
     { label: 'Lista punktowana', icon: List, active: editor.isActive('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
     { label: 'Lista numerowana', icon: ListOrdered, active: editor.isActive('orderedList'), run: () => editor.chain().focus().toggleOrderedList().run() },

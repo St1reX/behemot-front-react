@@ -7,14 +7,14 @@ import { cn } from '@/lib/utils'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { MarketplaceListingDetails, MarketplaceListingImages } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { ProductImage } from '../ProductImage'
+import { ProductImage } from './ProductImage'
 import '@/pages/product-listing-templates/listing-template.css'
 
 type Description = MarketplaceListingDetails['description']
 type Item = Description[number]['items'][number]
 type Section = { id: string; items: (Item & { id: string })[] }
 type Layout = { label: string; columns: Item['type'][] }
-type Gallery = MarketplaceListingImages['images']
+type Gallery = (MarketplaceListingImages['images'][number] & { previewUrl?: string })[]
 
 const layouts: Layout[] = [
   { label: 'Tekst', columns: ['TEXT'] },
@@ -26,10 +26,11 @@ const layouts: Layout[] = [
 ]
 const noPlaceholders: ListingPlaceholder[] = []
 
-export function AllegroListingDescriptionEditor({ initial, images, disabled, onChange }: {
+export function MarketplaceListingDescriptionEditor({ initial, images, disabled, onChange, format }: {
   initial: Description
   images: Gallery
   disabled: boolean
+  format: 'allegro' | 'erli'
   onChange: (description: Description) => void
 }) {
   const [sections, setSections] = useState<Section[]>(() => initial.map(({ items }) => ({
@@ -84,8 +85,8 @@ export function AllegroListingDescriptionEditor({ initial, images, disabled, onC
   }
 
   return (
-    <section className="min-w-0 space-y-3 border-t pt-4" aria-labelledby="allegro-description-heading">
-      <h3 id="allegro-description-heading" className="font-semibold">Opis oferty</h3>
+    <section className="min-w-0 space-y-3 border-t pt-4" aria-label="Opis oferty">
+      <h3 className="font-semibold">Opis oferty</h3>
 
       {sections.length === 0 && (
         <p className="rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground">Opis jest pusty. Dodaj pierwszą sekcję.</p>
@@ -118,7 +119,7 @@ export function AllegroListingDescriptionEditor({ initial, images, disabled, onC
                         : summary && <span className="block truncate text-xs font-normal text-muted-foreground">{summary}</span>}
                     </span>
                     {!active && items.map((item) => item.type === 'IMAGE' && item.url && (
-                      <ProductImage key={item.id} as="span" src={item.url} alt="" className="hidden size-9 shrink-0 sm:flex" lazy />
+                      <ProductImage key={item.id} as="span" src={images.find((image) => image.url === item.url)?.previewUrl ?? item.url} alt="" className="hidden size-9 shrink-0 sm:flex" lazy />
                     ))}
                     <ChevronDown aria-hidden="true" className={cn('text-muted-foreground', active && 'rotate-180')} />
                   </Button>
@@ -153,7 +154,7 @@ export function AllegroListingDescriptionEditor({ initial, images, disabled, onC
                           return (
                             <div key={item.id} className="min-w-0">
                               {item.type === 'TEXT' ? (
-                                <TemplateFieldEditor id={item.id} label={'Tekst' + column} richText format="allegro"
+                                <TemplateFieldEditor id={item.id} label={'Tekst' + column} richText format={format}
                                   placeholders={noPlaceholders} disabled={disabled} value={item.content}
                                   onChange={(content) => updateItem({ type: 'TEXT', content })} />
                               ) : (
@@ -270,14 +271,14 @@ function DescriptionImage({ label, url, images, disabled, onSelect }: {
                   setChoosing(false)
                   requestAnimationFrame(() => galleryToggle.current?.focus())
                 }}>
-                <ProductImage as="span" src={image.url} alt="" className="size-full rounded-none border-0" lazy />
+                <ProductImage as="span" src={image.previewUrl ?? image.url} alt="" className="size-full rounded-none border-0" lazy />
                 {url === image.url && <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3!" aria-hidden="true" /></span>}
               </Button>
             ))}
           </div>
         </div>
       ) : url ? (
-        <ProductImage src={url} alt={label + ' w opisie'} className="h-52 rounded-none border-0 sm:h-60" lazy />
+        <ProductImage src={images.find((image) => image.url === url)?.previewUrl ?? url} alt={label + ' w opisie'} className="h-52 rounded-none border-0 sm:h-60" lazy />
       ) : (
         <div className="flex min-h-28 items-center gap-3 p-4 text-sm text-muted-foreground">
           <ImageIcon aria-hidden="true" className="size-5 shrink-0" />
