@@ -11,7 +11,7 @@ import type { EmagListingEditFeatures, EmagListingEditOptions, MarketplaceListin
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
 import { EmagListingGalleryEditor } from './EmagListingGalleryEditor'
-import { EmagListingParametersEditor } from './EmagListingParametersEditor'
+import { EmagListingParametersEditor, getEmagParameterChanges } from './EmagListingParametersEditor'
 
 const grossPricePattern = '[0-9]{1,10}([.,][0-9]{1,2})?'
 const maxStock = 65_535
@@ -61,16 +61,8 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
     const title = titleDraft?.trim()
     const description = descriptionDraft?.trim()
     const gallery = galleryDraft && JSON.stringify(galleryDraft) !== JSON.stringify(documentation.images) ? galleryDraft : undefined
-    const parameters = (editingFeatures?.parameters ?? []).flatMap((field) => {
-      const draft = parameterDrafts[`${field.id}:${field.tag ?? ''}`]
-      if (!draft) return []
-      const values = draft.map((value) => value.trim()).filter(Boolean)
-      if (JSON.stringify([...values].sort()) === JSON.stringify([...field.values].sort())) return []
-      if (values.length === 0 || values.length > 100 || new Set(values).size !== values.length) {
-        documentationError ??= `Podaj różne, niepuste wartości parametru „${field.name}”.`
-      }
-      return [{ id: field.id, tag: field.tag ?? undefined, values }]
-    })
+    const { changes: parameters, error: parameterError } = getEmagParameterChanges(editingFeatures?.parameters ?? [], parameterDrafts)
+    documentationError = parameterError
     if (title === '') documentationError = 'Uzupełnij tytuł produktu.'
     else if (description === '' || (description?.length ?? 0) > 1_000_000) documentationError = 'Podaj opis produktu o długości do 1 000 000 znaków.'
     else if (gallery && (gallery.length < 1 || gallery.length > 100 || gallery.some((url) => url.length > 1024))) {
@@ -107,26 +99,26 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
           </div>
         )}
         {data && !options.error && (
-          <form className="flex min-h-0 flex-col" onSubmit={(event) => {
+          <form className="flex min-h-0 min-w-0 flex-col" onSubmit={(event) => {
             event.preventDefault()
             if (!save.isPending && canSave) save.mutate(input)
           }}>
-            <fieldset disabled={save.isPending} className="min-h-0 space-y-4 overflow-y-auto p-5">
+            <fieldset disabled={save.isPending} className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-5">
               {data.warnings.length > 0 && (
-                <ul className="space-y-1 rounded-lg border border-amber-500/30 p-3 text-sm text-muted-foreground">
+                <ul role="status" className="space-y-1 rounded-lg border border-amber-500/30 p-3 text-sm text-muted-foreground">
                   {data.warnings.map((warning) => <li key={warning}>{warning}</li>)}
                 </ul>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 {documentation && (
-                  <div className="space-y-2 sm:col-span-2">
+                    <div className="space-y-1.5 sm:col-span-2">
                     <label htmlFor="emag-listing-title" className="font-medium">Tytuł produktu</label>
                     <Input id="emag-listing-title" value={titleDraft ?? documentation.title} maxLength={255}
                       required={titleDraft !== undefined} onChange={(event) => setTitleDraft(event.target.value)} />
                   </div>
                 )}
                 {data.price && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <label htmlFor="emag-listing-price" className="font-medium">Cena brutto ({data.price.currency})</label>
                     <Input id="emag-listing-price" value={priceDraft ?? data.price.amount.replace('.', ',')}
                       inputMode="decimal" pattern={grossPricePattern} aria-invalid={invalidPrice} required={priceDraft !== undefined}
@@ -135,7 +127,7 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
                   </div>
                 )}
                 {currentQuantity !== null && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <label htmlFor="emag-listing-quantity" className="font-medium">Stan magazynowy</label>
                     <Input id="emag-listing-quantity" value={quantityDraft ?? currentQuantity}
                       type="number" min={0} max={maxStock} step={1} required onChange={(event) => setQuantityDraft(event.target.value)} />
@@ -147,9 +139,6 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
                   <TemplateFieldEditor id="emag-listing-description" label="Opis produktu" richText allowImages
                     placeholders={noPlaceholders} disabled={save.isPending}
                     value={descriptionDraft ?? documentation.description} onChange={setDescriptionDraft} />
-                  {documentation.images && (
-                    <EmagListingGalleryEditor images={galleryDraft ?? documentation.images} onChange={setGalleryDraft} />
-                  )}
                   {documentation.canLoadParameters && (
                     <div className="space-y-2">
                       {features.isFetching && (
@@ -176,6 +165,9 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
                           })} />
                       ) : <p className="text-sm text-muted-foreground">eMAG nie udostępnił parametrów tej kategorii.</p>)}
                     </div>
+                  )}
+                  {documentation.images && (
+                    <EmagListingGalleryEditor images={galleryDraft ?? documentation.images} onChange={setGalleryDraft} />
                   )}
                 </>
               )}
