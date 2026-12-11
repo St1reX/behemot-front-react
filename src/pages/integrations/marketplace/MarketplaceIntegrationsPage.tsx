@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleAlert, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -29,10 +29,27 @@ import { MarketplaceLogo } from './components/MarketplaceLogo'
 import { EmagConfigurationDialog } from './components/emag/EmagConfigurationDialog'
 import { AllegroConfigurationDialog } from './components/allegro/AllegroConfigurationDialog'
 import { AllegroAuthorizationResult } from './components/allegro/AllegroAuthorizationResult'
+import { useAllegroPublicationDefaults } from './components/allegro/useAllegroPublicationDefaults'
 import { MarketplaceOffersBatchSync } from './components/MarketplaceOffersBatchSync'
+
+function MissingPublicationDefaultsBadge() {
+  return (
+    <span className="shrink-0 rounded-md bg-amber-500/10 p-1.5 text-amber-800 dark:text-amber-300" title="Brakuje domyślnych ustawień publikacji">
+      <CircleAlert aria-hidden="true" />
+      <span className="sr-only">Brakuje domyślnych ustawień publikacji</span>
+    </span>
+  )
+}
+
+function AllegroPublicationDefaultsBadge({ accountId }: { accountId: string }) {
+  const { missing } = useAllegroPublicationDefaults(accountId)
+  return missing ? <MissingPublicationDefaultsBadge /> : null
+}
 
 export function MarketplaceIntegrationsPage() {
   const { requirePrivilege } = useAccess()
+  const queryClient = useQueryClient()
+  const fetchingAllegroOptions = useIsFetching({ queryKey: ['allegro-publication-options'] }) > 0
   const [erliConfigurationOpen, setErliConfigurationOpen] = useState(false)
   const [prestashopConfigurationOpen, setPrestashopConfigurationOpen] = useState(false)
   const [emagConfigurationOpen, setEmagConfigurationOpen] = useState(false)
@@ -106,8 +123,12 @@ export function MarketplaceIntegrationsPage() {
       <Card className="gap-0 py-0">
         <CardContent className="p-0">
           <ListToolbar
-            isFetching={query.isFetching}
-            onRefresh={() => { void query.refetch() }}
+            isFetching={query.isFetching || fetchingAllegroOptions}
+            onRefresh={() => {
+              void query.refetch()
+              void queryClient.invalidateQueries({ queryKey: ['marketplace-publication-defaults'] })
+              void queryClient.invalidateQueries({ queryKey: ['allegro-publication-options'] })
+            }}
             summary={query.data && <span>Konta marketplace: {query.data.length}</span>}
           >
             {canUpdate && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`) && (
@@ -146,12 +167,8 @@ export function MarketplaceIntegrationsPage() {
                                       render={<Link to={`/integrations/marketplace/${integration.id}`} />}>
                                       <MarketplaceLogo channel={integration.channel} className="h-8 w-16 shrink-0 object-contain" />
                                       <span className="min-w-0 flex-1 wrap-anywhere"><span className="block">{integration.name}</span><span className="block text-xs font-normal text-muted-foreground">{integration.externalUsername ?? integration.externalAccountId ?? 'Brak danych konta'}{integration.environment === INTEGRATION_ENVIRONMENTS.SANDBOX && ' · Sandbox'}</span></span>
-                                      {integration.publicationDefaultsConfigured === false && (
-                                        <span className="shrink-0 rounded-md bg-amber-500/10 p-1.5 text-amber-800 dark:text-amber-300" title="Brakuje domyślnych ustawień publikacji">
-                                          <CircleAlert aria-hidden="true" />
-                                          <span className="sr-only">Brakuje domyślnych ustawień publikacji</span>
-                                        </span>
-                                      )}
+                                      {integration.channel === 'ALLEGRO' ? <AllegroPublicationDefaultsBadge accountId={integration.id} />
+                                        : integration.publicationDefaultsConfigured === false && <MissingPublicationDefaultsBadge />}
                                       <span className={`shrink-0 rounded-md px-2 py-1 text-xs ${integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_CLASSES[integration.status] : 'bg-muted text-muted-foreground'}`}>{integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_LABELS[integration.status] : 'Wyłączona'}</span>
                                       <ChevronRight aria-hidden="true" className="shrink-0" />
                                     </Button>

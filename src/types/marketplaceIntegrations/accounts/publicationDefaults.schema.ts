@@ -11,6 +11,7 @@ export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channe
   z.strictObject({ channel: z.literal('ALLEGRO'), defaults: z.strictObject({
     shippingRateId: uuid.nullish(),
     returnPolicyId: uuid.nullish(),
+    impliedWarrantyId: uuid.nullish(),
   }) }),
   z.strictObject({ channel: z.literal('EMAG'), defaults: z.strictObject({
     vatId: z.string().regex(/^\d{1,15}$/, 'Podaj numeryczny identyfikator stawki VAT eMAG.').nullish(),

@@ -17,6 +17,7 @@ import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrat
 import { MarketplaceLogo } from './components/MarketplaceLogo'
 import { MarketplaceOffersSync } from './components/MarketplaceOffersSync'
 import { AllegroConfigurationDialog } from './components/allegro/AllegroConfigurationDialog'
+import { AllegroPublicationDefaults } from './components/allegro/AllegroPublicationDefaults'
 import { EmagMarketLabel } from './components/emag/EmagMarketLabel'
 import { ErliPublicationDefaults } from './components/erli/ErliPublicationDefaults'
 import { VatPublicationDefaults } from './components/VatPublicationDefaults'
@@ -61,6 +62,7 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
           {account.channel === 'ERLI' && <ErliPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
+          {account.channel === 'ALLEGRO' && <AllegroPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
           {(account.channel === 'EMAG' || account.channel === 'PRESTASHOP') && (
             <VatPublicationDefaults accountId={account.id} canUpdate={canUpdate} channel={account.channel} />
           )}
