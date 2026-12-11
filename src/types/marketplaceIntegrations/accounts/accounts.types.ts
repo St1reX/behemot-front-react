@@ -1,4 +1,4 @@
-import type { IntegrationEnvironment, MarketplaceIntegrationChannel, MarketplaceIntegrationStatus } from '@/constants/marketplaceIntegrations'
+import type { IntegrationEnvironment, MARKETPLACE_INTEGRATION_CHANNELS, MarketplaceIntegrationChannel, MarketplaceIntegrationStatus } from '@/constants/marketplaceIntegrations'
 
 export interface MarketplaceIntegration {
   id: string
@@ -27,3 +27,14 @@ export interface ConnectionCheckResponse {
 export interface MarketplaceIntegrationListItem extends MarketplaceIntegration {
   publicationDefaultsConfigured: boolean | null
 }
+
+type PublicationOption = { id: string; name: string }
+
+export type MarketplacePublicationOptions =
+  | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO; options: {
+    returnPolicies: PublicationOption[]
+    impliedWarranties: PublicationOption[]
+  } }
+  | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.EMAG; options: { id: string; rate: string }[] }
+  | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.ERLI; options: [] }
+  | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP; options: PublicationOption[] }

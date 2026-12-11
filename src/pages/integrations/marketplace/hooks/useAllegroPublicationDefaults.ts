@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
-import { allegroAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/allegro/AllegroAccountsApiClient'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 
 const fields = [
@@ -17,8 +16,9 @@ export function useAllegroPublicationDefaults(accountId: string) {
   })
   const defaults = settings.data?.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ? settings.data.defaults : undefined
   const options = useQuery({
-    queryKey: ['allegro-publication-options', accountId],
-    queryFn: ({ signal }) => allegroAccountsApiClient.getPublicationOptions(accountId, signal),
+    queryKey: ['marketplace-publication-options', accountId],
+    queryFn: ({ signal }) => marketplaceAccountsApiClient.getPublicationOptions(accountId, signal),
+    select: (result) => result.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ? result.options : undefined,
     enabled: defaults !== undefined,
     staleTime: 60_000,
     retry: false,

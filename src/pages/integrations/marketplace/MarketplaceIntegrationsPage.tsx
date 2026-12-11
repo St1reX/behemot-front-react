@@ -44,7 +44,7 @@ function AllegroPublicationDefaultsBadge({ accountId }: { accountId: string }) {
 export function MarketplaceIntegrationsPage() {
   const { requirePrivilege } = useAccess()
   const queryClient = useQueryClient()
-  const fetchingAllegroOptions = useIsFetching({ queryKey: ['allegro-publication-options'] }) > 0
+  const fetchingPublicationOptions = useIsFetching({ queryKey: ['marketplace-publication-options'] }) > 0
   const [deleting, setDeleting] = useState<MarketplaceIntegration | null>(null)
   const canCreate = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`)
   const canDelete = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.DELETE}`)
@@ -65,11 +65,11 @@ export function MarketplaceIntegrationsPage() {
       <Card className="gap-0 py-0">
         <CardContent className="p-0">
           <ListToolbar
-            isFetching={query.isFetching || fetchingAllegroOptions}
+            isFetching={query.isFetching || fetchingPublicationOptions}
             onRefresh={() => {
               void query.refetch()
               void queryClient.invalidateQueries({ queryKey: ['marketplace-publication-defaults'] })
-              void queryClient.invalidateQueries({ queryKey: ['allegro-publication-options'] })
+              void queryClient.invalidateQueries({ queryKey: ['marketplace-publication-options'] })
             }}
             summary={query.data && <span>Konta marketplace: {query.data.length}</span>}
           >

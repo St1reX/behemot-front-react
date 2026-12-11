@@ -2,8 +2,6 @@ import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Pencil } from 'lucide-react'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
-import { emagAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/emag/EmagAccountsApiClient'
-import { prestashopAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/prestashop/PrestashopAccountsApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
@@ -35,11 +33,12 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
   const savedVatId = (settings?.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? settings.defaults.vatId : settings?.defaults.taxRulesGroupId) ?? ''
   const missing = settings !== undefined && savedVatId === ''
   const vatOptions = useQuery({
-    queryKey: ['marketplace-vat-options', channel, accountId],
-    queryFn: async ({ signal }) => {
-      if (channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) return prestashopAccountsApiClient.getTaxRuleGroups(accountId, signal)
-      const rates = await emagAccountsApiClient.getVatRates(accountId, signal)
-      return rates.map(({ id, rate }) => ({ id, name: `${vatPercent.format(Number(rate))} (ID ${id})` }))
+    queryKey: ['marketplace-publication-options', accountId],
+    queryFn: ({ signal }) => marketplaceAccountsApiClient.getPublicationOptions(accountId, signal),
+    select: (result) => {
+      if (result.channel !== channel) return []
+      if (result.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) return result.options
+      return result.options.map(({ id, rate }) => ({ id, name: `${vatPercent.format(Number(rate))} (ID ${id})` }))
     },
     enabled: editing || savedVatId !== '',
     retry: false,
