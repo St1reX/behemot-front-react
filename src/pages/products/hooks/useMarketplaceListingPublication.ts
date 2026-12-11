@@ -19,7 +19,7 @@ export function useMarketplaceListingPublication(listing: ProductExternalListing
     refetchOnReconnect: false,
     refetchInterval: ({ state: { data, error } }) => {
       if (error || !data?.operationId) return false
-      return data.retryAfterMs > 0 ? data.retryAfterMs : 5_000
+      return 5_000
     },
   })
   const mutation = useMutation({
