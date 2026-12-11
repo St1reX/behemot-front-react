@@ -1,7 +1,4 @@
-export function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-}
+import { escapeHtml } from '@/utils/escapeHtml'
 
 export function serializeTemplateHtml(html: string): string {
   const document = new DOMParser().parseFromString(html, 'text/html')

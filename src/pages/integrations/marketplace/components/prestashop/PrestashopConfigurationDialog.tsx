@@ -2,13 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { prestashopAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/prestashop/PrestashopAccountsApiClient'
-import prestashopLogo from '@/assets/images/presta-logo.png'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import { prestashopConfigurationSchema } from '@/types/marketplaceIntegrations/accounts/prestashop/prestashop.schema'
 import type { PrestashopConfigurationInput } from '@/types/marketplaceIntegrations/accounts/prestashop/prestashop.schema'
+import { MarketplaceLogo } from '../MarketplaceLogo'
 
 export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
@@ -32,7 +33,7 @@ export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
-          <img src={prestashopLogo} alt="PrestaShop" className="h-16 w-40 object-contain" />
+          <MarketplaceLogo channel={MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP} className="h-16 w-40 object-contain" />
           <DialogTitle>Dodaj sklep PrestaShop</DialogTitle>
           <DialogDescription>Podaj adres sklepu i klucz API z włączonym uprawnieniem GET do zasobu shops.</DialogDescription>
         </DialogHeader>

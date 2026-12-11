@@ -6,6 +6,7 @@ import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { allegroAuthorizationSchema } from '@/types/marketplaceIntegrations/accounts/allegro/allegro.schema'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { AllegroAuthorizationInput } from '@/types/marketplaceIntegrations/accounts/allegro/allegro.schema'
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { MarketplaceLogo } from '../MarketplaceLogo'
@@ -31,7 +32,7 @@ export function AllegroConfigurationDialog({ integration, onClose }: { integrati
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!mutation.isPending}>
         <DialogHeader>
-          <MarketplaceLogo channel="ALLEGRO" className="h-16 w-40 object-contain" />
+          <MarketplaceLogo channel={MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO} className="h-16 w-40 object-contain" />
           <DialogTitle>{integration ? 'Połącz ponownie konto Allegro' : 'Połącz konto Allegro'}</DialogTitle>
           <DialogDescription>Przejdziesz na stronę Allegro, aby zalogować się i zatwierdzić dostęp do konta. Następnie wrócisz do listy integracji.</DialogDescription>
         </DialogHeader>

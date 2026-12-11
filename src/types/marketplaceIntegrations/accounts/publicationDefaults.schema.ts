@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 
 const uuid = z.uuid('Podaj poprawny identyfikator UUID.')
 const prestashopId = z.string().regex(/^[1-9]\d{0,15}$/, 'Podaj dodatni identyfikator PrestaShop.')
@@ -8,19 +9,19 @@ export const erliDispatchTimeSchema = z.strictObject({
 })
 
 export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channel', [
-  z.strictObject({ channel: z.literal('ALLEGRO'), defaults: z.strictObject({
+  z.strictObject({ channel: z.literal(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO), defaults: z.strictObject({
     shippingRateId: uuid.nullish(),
     returnPolicyId: uuid.nullish(),
     impliedWarrantyId: uuid.nullish(),
   }) }),
-  z.strictObject({ channel: z.literal('EMAG'), defaults: z.strictObject({
+  z.strictObject({ channel: z.literal(MARKETPLACE_INTEGRATION_CHANNELS.EMAG), defaults: z.strictObject({
     vatId: z.string().regex(/^\d{1,15}$/, 'Podaj numeryczny identyfikator stawki VAT eMAG.').nullish(),
     handlingTimeDays: z.number().int('Podaj pełną liczbę dni.').min(0, 'Podaj co najmniej 0 dni.').max(255, 'Podaj maksymalnie 255 dni.').nullish(),
   }) }),
-  z.strictObject({ channel: z.literal('ERLI'), defaults: z.strictObject({
+  z.strictObject({ channel: z.literal(MARKETPLACE_INTEGRATION_CHANNELS.ERLI), defaults: z.strictObject({
     dispatchTime: erliDispatchTimeSchema.nullish(),
   }) }),
-  z.strictObject({ channel: z.literal('PRESTASHOP'), defaults: z.strictObject({
+  z.strictObject({ channel: z.literal(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP), defaults: z.strictObject({
     languageId: prestashopId.nullish(),
     categoryId: prestashopId.nullish(),
     taxRulesGroupId: prestashopId.nullish(),

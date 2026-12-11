@@ -9,6 +9,7 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -17,12 +18,12 @@ const vatPercent = new Intl.NumberFormat('pl-PL', { style: 'percent', maximumFra
 export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
   accountId: string
   canUpdate: boolean
-  channel: 'EMAG' | 'PRESTASHOP'
+  channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.EMAG | typeof MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP
 }) {
   const fieldId = useId()
   const [draftVatId, setDraftVatId] = useState<string | null>(null)
   const editing = canUpdate && draftVatId !== null
-  const fieldLabel = channel === 'EMAG' ? 'Stawka VAT' : 'Grupa reguł VAT'
+  const fieldLabel = channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? 'Stawka VAT' : 'Grupa reguł VAT'
   const queryClient = useQueryClient()
   const queryKey = ['marketplace-publication-defaults', accountId]
   const query = useQuery({
@@ -31,12 +32,12 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
     retry: false,
   })
   const settings = query.data?.channel === channel ? query.data : undefined
-  const savedVatId = (settings?.channel === 'EMAG' ? settings.defaults.vatId : settings?.defaults.taxRulesGroupId) ?? ''
+  const savedVatId = (settings?.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? settings.defaults.vatId : settings?.defaults.taxRulesGroupId) ?? ''
   const missing = settings !== undefined && savedVatId === ''
   const vatOptions = useQuery({
     queryKey: ['marketplace-vat-options', channel, accountId],
     queryFn: async ({ signal }) => {
-      if (channel === 'PRESTASHOP') return prestashopAccountsApiClient.getTaxRuleGroups(accountId, signal)
+      if (channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) return prestashopAccountsApiClient.getTaxRuleGroups(accountId, signal)
       const rates = await emagAccountsApiClient.getVatRates(accountId, signal)
       return rates.map(({ id, rate }) => ({ id, name: `${vatPercent.format(Number(rate))} (ID ${id})` }))
     },
@@ -48,7 +49,7 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
   const canSave = editing && draftVatId !== savedVatId && (draftVatId === '' || Boolean(selectedOption))
   const mutation = useMutation({
     mutationFn: (vatId: string | null) => marketplaceAccountsApiClient.updatePublicationDefaults(accountId,
-      channel === 'EMAG' ? { channel, defaults: { vatId } } : { channel, defaults: { taxRulesGroupId: vatId } }),
+      channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? { channel, defaults: { vatId } } : { channel, defaults: { taxRulesGroupId: vatId } }),
     retry: false,
     onSuccess: async (saved) => {
       await queryClient.cancelQueries({ queryKey })
@@ -74,7 +75,7 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
         {missing && (
           <div className="flex gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
             <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <p>{channel === 'EMAG' ? 'Brakuje domyślnej stawki VAT dla tego konta eMAG.' : 'Brakuje domyślnej grupy reguł VAT dla tego konta PrestaShop.'}</p>
+            <p>{channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? 'Brakuje domyślnej stawki VAT dla tego konta eMAG.' : 'Brakuje domyślnej grupy reguł VAT dla tego konta PrestaShop.'}</p>
           </div>
         )}
         {query.isPending ? <ListSkeleton message="Wczytywanie ustawień publikacji…" /> : query.error && !settings ? (
@@ -98,7 +99,7 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
                 {vatOptions.data?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </NativeSelect>
               {vatOptions.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie listy VAT…</p>}
-              {vatOptions.data?.length === 0 && <p className="text-sm text-muted-foreground">{channel === 'EMAG' ? 'eMAG nie udostępnia stawek VAT dla tego konta.' : 'Sklep nie udostępnia aktywnych grup VAT.'}</p>}
+              {vatOptions.data?.length === 0 && <p className="text-sm text-muted-foreground">{channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? 'eMAG nie udostępnia stawek VAT dla tego konta.' : 'Sklep nie udostępnia aktywnych grup VAT.'}</p>}
             </div>
             <FormActions layout="inline" submitLabel="Zapisz ustawienia" isPending={mutation.isPending}
               submitDisabled={!canSave} error={mutation.error?.message} onCancel={() => setDraftVatId(null)} />

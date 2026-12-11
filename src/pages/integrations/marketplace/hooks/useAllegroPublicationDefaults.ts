@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { allegroAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/allegro/AllegroAccountsApiClient'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 
 const fields = [
   { key: 'returnPolicyId', options: 'returnPolicies', label: 'Warunki zwrotów' },
@@ -14,7 +15,7 @@ export function useAllegroPublicationDefaults(accountId: string) {
     queryFn: ({ signal }) => marketplaceAccountsApiClient.getPublicationDefaults(accountId, signal),
     retry: false,
   })
-  const defaults = settings.data?.channel === 'ALLEGRO' ? settings.data.defaults : undefined
+  const defaults = settings.data?.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ? settings.data.defaults : undefined
   const options = useQuery({
     queryKey: ['allegro-publication-options', accountId],
     queryFn: ({ signal }) => allegroAccountsApiClient.getPublicationOptions(accountId, signal),

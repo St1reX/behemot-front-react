@@ -15,17 +15,6 @@ export function RequireGuest() {
   return user ? <Navigate to="/" replace /> : <Outlet />
 }
 
-export function RequireRole({ allowedRoles }: { allowedRoles: string | readonly string[] }) {
-  const user = useAuthStore((state) => state.user)
-  const { requireRole } = useAccess()
-
-  if (!user) {
-    return <Navigate to="/login" replace />
-  }
-
-  return requireRole(allowedRoles) ? <Outlet /> : <Navigate to="/forbidden" replace />
-}
-
 export function RequirePrivilege({
   requiredPrivileges,
 }: {

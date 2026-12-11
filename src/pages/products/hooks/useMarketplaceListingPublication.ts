@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import type { MarketplaceListingPublication } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingPublication, MarketplaceListingPublicationTarget } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export function useMarketplaceListingPublication(listing: ProductExternalListing, enabled: boolean) {
   const queryClient = useQueryClient()
@@ -17,10 +17,13 @@ export function useMarketplaceListingPublication(listing: ProductExternalListing
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    refetchInterval: (query) => query.state.error || !query.state.data?.operationId ? false : 5_000,
+    refetchInterval: ({ state: { data, error } }) => {
+      if (error || !data?.operationId) return false
+      return data.retryAfterMs > 0 ? data.retryAfterMs : 5_000
+    },
   })
   const mutation = useMutation({
-    mutationFn: (status: 'ACTIVE' | 'ENDED') => marketplaceOffersApiClient.setListingPublication(listing.integrationId, listing.id, status),
+    mutationFn: (status: MarketplaceListingPublicationTarget) => marketplaceOffersApiClient.setListingPublication(listing.integrationId, listing.id, status),
     retry: false,
     onSuccess: (result) => {
       queryClient.setQueryData(queryKey, result)

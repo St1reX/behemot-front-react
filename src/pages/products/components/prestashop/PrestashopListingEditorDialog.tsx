@@ -11,13 +11,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import '@/pages/product-listing-templates/listing-template.css'
-import type { MarketplaceListingDetails, MarketplaceListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import type { MarketplaceListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { listingEditQueryOptions, useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import { ProductImage } from '../ProductImage'
 
 const noPlaceholders: ListingPlaceholder[] = []
-const editQueryOptions = { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const
 const contentFields = [
   { name: 'title', label: 'Nazwa oferty', maxLength: 128 },
   { name: 'reference', label: 'Sygnatura (SKU)', maxLength: 64 },
@@ -29,11 +28,7 @@ const descriptionFields = [
 ] as const
 type OfferTextField = typeof contentFields[number]['name'] | typeof descriptionFields[number]['name'] | 'grossPrice' | 'quantity'
 
-export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
-  listing: ProductExternalListing
-  onClose: () => void
-  onSaved: (details: MarketplaceListingDetails) => void | Promise<void>
-}) {
+export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
   const queryClient = useQueryClient()
   const [selectedCategory, setSelectedCategory] = useState<string>()
   const [selectedFeatures, setSelectedFeatures] = useState<Record<string, string>>({})
@@ -42,29 +37,19 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [deletingImage, setDeletingImage] = useState<string | null>(null)
   const imageInput = useRef<HTMLInputElement>(null)
-  const optionsKey = ['marketplace-listing-edit-options', listing.integrationId, listing.id]
-  const options = useQuery({
-    queryKey: optionsKey,
-    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions(listing.integrationId, listing.id, signal),
-    ...editQueryOptions,
-  })
+  const { options, optionsKey, save } = useMarketplaceListingEditor(listing, onSaved)
   const data = options.data
   const languageId = data?.languageId ?? undefined
   const categories = useQuery({
     queryKey: [...optionsKey, 'categories', languageId],
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditCategories(listing.integrationId, listing.id, languageId, signal),
     enabled: Boolean(data),
-    ...editQueryOptions,
+    ...listingEditQueryOptions,
   })
   const features = useQuery({
     queryKey: [...optionsKey, 'features'],
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditFeatures(listing.integrationId, listing.id, signal),
-    ...editQueryOptions,
-  })
-  const save = useMutation({
-    mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(listing.integrationId, listing.id, input),
-    onSuccess: onSaved,
-    retry: false,
+    ...listingEditQueryOptions,
   })
   const imageChange = useMutation({
     mutationFn: async (change: { file: File } | { imageId: string }) => 'file' in change

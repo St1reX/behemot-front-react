@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { FormActions } from '@/components/common/FormActions'
@@ -7,43 +7,28 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
-import type { EmagListingEditFeatures, EmagListingEditOptions, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { EmagListingEditFeatures, EmagListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { listingEditQueryOptions, useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
 import { EmagListingGalleryEditor } from './EmagListingGalleryEditor'
 import { EmagListingParametersEditor, getEmagParameterChanges } from './EmagListingParametersEditor'
 
 const grossPricePattern = '[0-9]{1,10}([.,][0-9]{1,2})?'
 const maxStock = 65_535
 const noPlaceholders: ListingPlaceholder[] = []
-const editQueryOptions = { gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const
 
-export function EmagListingEditorDialog({ listing, onClose, onSaved }: {
-  listing: ProductExternalListing
-  onClose: () => void
-  onSaved: (details: MarketplaceListingDetails) => void | Promise<void>
-}) {
+export function EmagListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
   const { integrationId, id } = listing
-  const optionsKey = ['marketplace-listing-edit-options', integrationId, id]
-  const options = useQuery({
-    queryKey: optionsKey,
-    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions<EmagListingEditOptions>(integrationId, id, signal),
-    ...editQueryOptions,
-  })
+  const { options, optionsKey, save } = useMarketplaceListingEditor<EmagListingEditOptions>(listing, onSaved)
   const data = options.data
   const documentation = data?.documentation
   const features = useQuery({
     queryKey: [...optionsKey, 'features', documentation?.version],
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditFeatures<EmagListingEditFeatures>(integrationId, id, signal),
     enabled: Boolean(documentation?.canLoadParameters),
-    ...editQueryOptions,
+    ...listingEditQueryOptions,
   })
   const editingFeatures = features.data?.version === documentation?.version ? features.data : undefined
-  const save = useMutation({
-    mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(integrationId, id, input),
-    onSuccess: onSaved,
-    retry: false,
-  })
   const [priceDraft, setPriceDraft] = useState<string>()
   const [quantityDraft, setQuantityDraft] = useState<string>()
   const [titleDraft, setTitleDraft] = useState<string>()

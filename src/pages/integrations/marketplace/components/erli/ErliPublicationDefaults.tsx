@@ -5,6 +5,7 @@ import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/acco
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { cn } from '@/lib/utils'
 import { formatErliDispatchTime } from '../../utils/erliPublicationDefaults'
 import { ErliPublicationDefaultsEditor } from './ErliPublicationDefaultsEditor'
@@ -16,7 +17,7 @@ export function ErliPublicationDefaults({ accountId, canUpdate }: { accountId: s
     queryFn: ({ signal }) => marketplaceAccountsApiClient.getPublicationDefaults(accountId, signal),
     retry: false,
   })
-  const settings = query.data?.channel === 'ERLI' ? query.data.defaults : undefined
+  const settings = query.data?.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI ? query.data.defaults : undefined
   const dispatchTime = settings?.dispatchTime ?? null
   const missing = settings !== undefined && dispatchTime === null
 

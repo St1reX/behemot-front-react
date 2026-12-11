@@ -1,6 +1,6 @@
 import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
-import type { MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview, MarketplaceListingPublication, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions, MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview, MarketplaceListingPublication, MarketplaceListingPublicationTarget, MarketplaceListingUpdate, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
@@ -18,7 +18,7 @@ export const marketplaceOffersApiClient = {
     })
     return data
   },
-  async setListingPublication(integrationId: string, listingId: string, status: 'ACTIVE' | 'ENDED'): Promise<MarketplaceListingPublication> {
+  async setListingPublication(integrationId: string, listingId: string, status: MarketplaceListingPublicationTarget): Promise<MarketplaceListingPublication> {
     const { data } = await apiHttp.patch<MarketplaceListingPublication>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/publication`, { status }, {
       showErrorToast: false, timeout: 60_000,
     })

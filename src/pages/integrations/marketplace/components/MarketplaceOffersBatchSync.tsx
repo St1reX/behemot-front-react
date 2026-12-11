@@ -1,37 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Circle, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router'
-import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
+import { useState } from 'react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import type { MarketplaceListingsSyncCompletion, MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { useBlockNavigation } from '@/hooks/useBlockNavigation'
+import { useMarketplaceOffersBatchSync, type SyncEntry } from '../hooks/useMarketplaceOffersBatchSync'
 import { MarketplaceOffersSyncStats } from './MarketplaceOffersSyncStats'
-
-interface SyncEntry {
-  integration: MarketplaceIntegration
-  status: 'pending' | 'running' | 'success' | 'error'
-  progress: MarketplaceListingsSyncProgress | null
-  result?: MarketplaceListingsSyncCompletion
-  error?: string
-}
-
-function SyncNavigationGuard() {
-  const blocker = useBlocker(true)
-  useEffect(() => {
-    if (blocker.state === 'blocked') blocker.reset()
-  }, [blocker])
-  useEffect(() => {
-    const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
-    window.addEventListener('beforeunload', preventUnload)
-    return () => window.removeEventListener('beforeunload', preventUnload)
-  }, [])
-  return null
-}
 
 function SyncEntryDetails({ entry }: { entry: SyncEntry }) {
   const [open, setOpen] = useState<boolean>()
@@ -55,86 +32,42 @@ function SyncEntryDetails({ entry }: { entry: SyncEntry }) {
 }
 
 export function MarketplaceOffersBatchSync({ integrations, disabled }: { integrations: MarketplaceIntegration[]; disabled: boolean }) {
-  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [confirmationOpen, setConfirmationOpen] = useState(false)
-  const [entries, setEntries] = useState<SyncEntry[]>([])
-  const abortController = useRef<AbortController | null>(null)
-  useEffect(() => () => abortController.current?.abort(), [])
-  const enabledIntegrations = integrations.filter((integration) => integration.isEnabled)
-  const sync = useMutation({
-    retry: false,
-    mutationFn: async (queue: MarketplaceIntegration[]) => {
-      const controller = new AbortController()
-      abortController.current = controller
-      const updateEntry = (id: string, changes: Partial<SyncEntry>) => {
-        setEntries((previous) => previous.map((entry) => entry.integration.id === id ? { ...entry, ...changes } : entry))
-      }
-      try {
-        for (const integration of queue) {
-          if (controller.signal.aborted) break
-          updateEntry(integration.id, { status: 'running' })
-          try {
-            const result = await marketplaceOffersApiClient.synchronizeListings(integration.id,
-              (progress) => updateEntry(integration.id, { progress }), controller.signal)
-            if (controller.signal.aborted) break
-            updateEntry(integration.id, {
-              result,
-              status: result.completed && !result.error ? 'success' : 'error',
-              error: result.error ?? (result.completed ? undefined : 'Nie udało się zakończyć synchronizacji ofert.'),
-            })
-          } catch (error) {
-            if (controller.signal.aborted) break
-            updateEntry(integration.id, { status: 'error', error: error instanceof Error ? error.message : 'Nie udało się zsynchronizować ofert.' })
-          }
-        }
-      } finally {
-        abortController.current = null
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['products'] }),
-          queryClient.invalidateQueries({ queryKey: ['marketplaceIntegrations'] }),
-          queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
-        ])
-      }
-    },
-  })
-  const finished = entries.filter((entry) => entry.status === 'success' || entry.status === 'error').length
-  const failed = entries.filter((entry) => entry.status === 'error').length
+  const { entries, startSync, enabledCount, isPending, error, finished, failed } = useMarketplaceOffersBatchSync(integrations, disabled)
+  useBlockNavigation(isPending)
 
-  function startSync() {
-    if (disabled || sync.isPending || abortController.current || !enabledIntegrations.length) return
+  function confirmSync() {
+    if (!startSync()) return
     setConfirmationOpen(false)
-    setEntries(enabledIntegrations.map((integration) => ({ integration, status: 'pending', progress: null })))
     setOpen(true)
-    sync.mutate(enabledIntegrations)
   }
 
   return <>
-    <Button type="button" className="h-auto min-h-9 whitespace-normal" disabled={disabled || sync.isPending || !enabledIntegrations.length} onClick={() => setConfirmationOpen(true)}>
-      <RefreshCw aria-hidden="true" className={sync.isPending ? 'animate-spin motion-reduce:animate-none' : undefined} />
+    <Button type="button" className="h-auto min-h-9 whitespace-normal" disabled={disabled || isPending || !enabledCount} onClick={() => setConfirmationOpen(true)}>
+      <RefreshCw aria-hidden="true" className={isPending ? 'animate-spin motion-reduce:animate-none' : undefined} />
       Synchronizuj wszystkie marketplace
     </Button>
     <ConfirmDialog
       open={confirmationOpen}
       title="Synchronizować wszystkie marketplace?"
-      description={`Synchronizacja obejmie wszystkie włączone integracje (${enabledIntegrations.length}). Oferty zostaną pobrane i powiązane z produktami po SKU, kolejno dla każdego konta. Wyłączone integracje zostaną pominięte.`}
+      description={`Synchronizacja obejmie wszystkie włączone integracje (${enabledCount}). Oferty zostaną pobrane i powiązane z produktami po SKU, kolejno dla każdego konta. Wyłączone integracje zostaną pominięte.`}
       confirmLabel="Rozpocznij synchronizację"
       onOpenChange={setConfirmationOpen}
-      onConfirm={startSync}
+      onConfirm={confirmSync}
     />
-    {sync.isPending && <SyncNavigationGuard />}
-    <Dialog open={open} onOpenChange={(value) => { if (!sync.isPending) setOpen(value) }}>
-      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-3xl" showCloseButton={!sync.isPending}>
+    <Dialog open={open} onOpenChange={(value) => { if (!isPending) setOpen(value) }}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-3xl" showCloseButton={!isPending}>
         <DialogHeader>
           <DialogTitle>Synchronizacja wszystkich marketplace</DialogTitle>
           <DialogDescription>Import ofert i powiązanie z produktami po SKU, kolejno dla każdej włączonej integracji. Wyłączone integracje są pomijane.</DialogDescription>
         </DialogHeader>
         <p role="status" className="text-sm font-medium">
-          {sync.isPending ? 'Synchronizacja w toku' : 'Synchronizacja zakończona'} · {finished} / {entries.length} integracji · błędy: {failed}
+          {isPending ? 'Synchronizacja w toku' : 'Synchronizacja zakończona'} · {finished} / {entries.length} integracji · błędy: {failed}
         </p>
         <Trace>{entries.map((entry) => <SyncEntryDetails key={entry.integration.id} entry={entry} />)}</Trace>
-        {sync.error && <p role="alert" className="text-sm text-destructive">{sync.error.message}</p>}
-        <DialogFooter><Button type="button" variant="outline" disabled={sync.isPending} onClick={() => setOpen(false)}>Zamknij</Button></DialogFooter>
+        {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+        <DialogFooter><Button type="button" variant="outline" disabled={isPending} onClick={() => setOpen(false)}>Zamknij</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </>

@@ -1,10 +1,8 @@
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert, FolderOpen, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, CircleAlert, FolderOpen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
-import erliLogo from '@/assets/images/erli-logo.png'
-import prestashopLogo from '@/assets/images/presta-logo.png'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { ListToolbar } from '@/components/common/ListToolbar'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -22,14 +20,11 @@ import {
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import { ErliConfigurationDialog } from './components/erli/ErliConfigurationDialog'
 import { MarketplaceAccountDeleteDialog } from './components/MarketplaceAccountDeleteDialog'
-import { PrestashopConfigurationDialog } from './components/prestashop/PrestashopConfigurationDialog'
+import { MarketplaceConfigurationCards } from './components/MarketplaceConfigurationCards'
 import { MarketplaceLogo } from './components/MarketplaceLogo'
-import { EmagConfigurationDialog } from './components/emag/EmagConfigurationDialog'
-import { AllegroConfigurationDialog } from './components/allegro/AllegroConfigurationDialog'
 import { AllegroAuthorizationResult } from './components/allegro/AllegroAuthorizationResult'
-import { useAllegroPublicationDefaults } from './components/allegro/useAllegroPublicationDefaults'
+import { useAllegroPublicationDefaults } from './hooks/useAllegroPublicationDefaults'
 import { MarketplaceOffersBatchSync } from './components/MarketplaceOffersBatchSync'
 
 function MissingPublicationDefaultsBadge() {
@@ -50,10 +45,6 @@ export function MarketplaceIntegrationsPage() {
   const { requirePrivilege } = useAccess()
   const queryClient = useQueryClient()
   const fetchingAllegroOptions = useIsFetching({ queryKey: ['allegro-publication-options'] }) > 0
-  const [erliConfigurationOpen, setErliConfigurationOpen] = useState(false)
-  const [prestashopConfigurationOpen, setPrestashopConfigurationOpen] = useState(false)
-  const [emagConfigurationOpen, setEmagConfigurationOpen] = useState(false)
-  const [allegroConfigurationOpen, setAllegroConfigurationOpen] = useState(false)
   const [deleting, setDeleting] = useState<MarketplaceIntegration | null>(null)
   const canCreate = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`)
   const canDelete = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.DELETE}`)
@@ -70,56 +61,7 @@ export function MarketplaceIntegrationsPage() {
     <div className="space-y-6">
       <PageHeader title="Marketplace" description="Konta marketplace i sklepy internetowe połączone z systemem." />
       <AllegroAuthorizationResult />
-      <section aria-label="Dostępne integracje" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardContent className="flex h-full flex-col gap-4">
-            <div className="flex flex-col items-start gap-3 2xl:flex-row 2xl:items-center">
-              <MarketplaceLogo channel="ALLEGRO" className="h-16 w-32 shrink-0 object-contain" />
-              <div><h2 className="text-base font-semibold">Allegro</h2><p className="text-xs text-muted-foreground">Marketplace</p></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Połącz konto przez autoryzację na stronie Allegro.</p>
-            {canAuthorizeAllegro ? (
-              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setAllegroConfigurationOpen(true)}><Plus aria-hidden="true" />Dodaj konto Allegro</Button>
-            ) : <p className="text-xs text-muted-foreground">Nie masz uprawnień do dodawania integracji.</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex h-full flex-col gap-4">
-            <div className="flex flex-col items-start gap-3 2xl:flex-row 2xl:items-center">
-              <img src={erliLogo} alt="ERLI" className="h-16 w-32 shrink-0 object-contain" />
-              <div><h2 className="text-base font-semibold">ERLI</h2><p className="text-xs text-muted-foreground">Marketplace</p></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Dodaj konto sprzedawcy za pomocą tokenu API.</p>
-            {canCreate ? (
-              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setErliConfigurationOpen(true)}><Plus aria-hidden="true" />Dodaj konto ERLI</Button>
-            ) : <p className="text-xs text-muted-foreground">Nie masz uprawnień do dodawania integracji.</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex h-full flex-col gap-4">
-            <div className="flex flex-col items-start gap-3 2xl:flex-row 2xl:items-center">
-              <img src={prestashopLogo} alt="PrestaShop" className="h-16 w-32 shrink-0 object-contain" />
-              <div><h2 className="text-base font-semibold">PrestaShop</h2><p className="text-xs text-muted-foreground">Sklep internetowy</p></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Połącz własny sklep, podając jego adres i klucz API.</p>
-            {canCreate ? (
-              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setPrestashopConfigurationOpen(true)}><Plus aria-hidden="true" />Dodaj sklep PrestaShop</Button>
-            ) : <p className="text-xs text-muted-foreground">Nie masz uprawnień do dodawania integracji.</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex h-full flex-col gap-4">
-            <div className="flex flex-col items-start gap-3 2xl:flex-row 2xl:items-center">
-              <MarketplaceLogo channel="EMAG" className="h-16 w-32 shrink-0 object-contain" />
-              <div><h2 className="text-base font-semibold">eMAG</h2><p className="text-xs text-muted-foreground">Marketplace</p></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Wybierz rynek i podaj adres API, e-mail oraz hasło konta.</p>
-            {canCreate ? (
-              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setEmagConfigurationOpen(true)}><Plus aria-hidden="true" />Dodaj konto eMAG</Button>
-            ) : <p className="text-xs text-muted-foreground">Nie masz uprawnień do dodawania integracji.</p>}
-          </CardContent>
-        </Card>
-      </section>
+      <MarketplaceConfigurationCards canCreate={canCreate} canAuthorizeAllegro={canAuthorizeAllegro} />
       <Card className="gap-0 py-0">
         <CardContent className="p-0">
           <ListToolbar
@@ -167,7 +109,7 @@ export function MarketplaceIntegrationsPage() {
                                       render={<Link to={`/integrations/marketplace/${integration.id}`} />}>
                                       <MarketplaceLogo channel={integration.channel} className="h-8 w-16 shrink-0 object-contain" />
                                       <span className="min-w-0 flex-1 wrap-anywhere"><span className="block">{integration.name}</span><span className="block text-xs font-normal text-muted-foreground">{integration.externalUsername ?? integration.externalAccountId ?? 'Brak danych konta'}{integration.environment === INTEGRATION_ENVIRONMENTS.SANDBOX && ' · Sandbox'}</span></span>
-                                      {integration.channel === 'ALLEGRO' ? <AllegroPublicationDefaultsBadge accountId={integration.id} />
+                                      {integration.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO ? <AllegroPublicationDefaultsBadge accountId={integration.id} />
                                         : integration.publicationDefaultsConfigured === false && <MissingPublicationDefaultsBadge />}
                                       <span className={`shrink-0 rounded-md px-2 py-1 text-xs ${integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_CLASSES[integration.status] : 'bg-muted text-muted-foreground'}`}>{integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_LABELS[integration.status] : 'Wyłączona'}</span>
                                       <ChevronRight aria-hidden="true" className="shrink-0" />
@@ -192,10 +134,6 @@ export function MarketplaceIntegrationsPage() {
           )}
         </CardContent>
       </Card>
-      {allegroConfigurationOpen && canAuthorizeAllegro && <AllegroConfigurationDialog onClose={() => setAllegroConfigurationOpen(false)} />}
-      {erliConfigurationOpen && canCreate && <ErliConfigurationDialog onClose={() => setErliConfigurationOpen(false)} />}
-      {prestashopConfigurationOpen && canCreate && <PrestashopConfigurationDialog onClose={() => setPrestashopConfigurationOpen(false)} />}
-      {emagConfigurationOpen && canCreate && <EmagConfigurationDialog onClose={() => setEmagConfigurationOpen(false)} />}
       {deleting && canDelete && <MarketplaceAccountDeleteDialog integration={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )

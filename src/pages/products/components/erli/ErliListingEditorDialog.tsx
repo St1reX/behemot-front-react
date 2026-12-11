@@ -1,6 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -8,8 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { ErliListingEditOptions, MarketplaceListingDetails, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import type { ErliListingEditOptions, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { ProductImage } from '../ProductImage'
 import { ErliListingParametersEditor, getErliParameterChanges } from './ErliListingParametersEditor'
@@ -25,25 +23,8 @@ const fieldLabels = {
 }
 const noPlaceholders: ListingPlaceholder[] = []
 
-export function ErliListingEditorDialog({ listing, onClose, onSaved }: {
-  listing: ProductExternalListing
-  onClose: () => void
-  onSaved: (details: MarketplaceListingDetails) => void | Promise<void>
-}) {
-  const { integrationId, id } = listing
-  const options = useQuery({
-    queryKey: ['marketplace-listing-edit-options', integrationId, id],
-    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions<ErliListingEditOptions>(integrationId, id, signal),
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  })
-  const save = useMutation({
-    mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(integrationId, id, input),
-    onSuccess: onSaved,
-    retry: false,
-  })
+export function ErliListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
+  const { options, save } = useMarketplaceListingEditor<ErliListingEditOptions>(listing, onSaved)
   const [fields, setFields] = useState<{ title?: string; reference?: string; grossPrice?: string; quantity?: string }>({})
   const [description, setDescription] = useState<ErliListingEditOptions['description']>()
   const [gallery, setGallery] = useState<ErliListingEditOptions['images']>()

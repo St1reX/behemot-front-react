@@ -4,6 +4,7 @@ import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/acco
 import { FormActions } from '@/components/common/FormActions'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import { erliDispatchTimeSchema, type ErliDispatchTime } from '@/types/marketplaceIntegrations/accounts/publicationDefaults.schema'
 import { erliDispatchTimeUnitLabels } from '../../utils/erliPublicationDefaults'
@@ -19,7 +20,7 @@ export function ErliPublicationDefaultsEditor({ accountId, saved, onClose }: {
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (dispatchTime: ErliDispatchTime | null) =>
-      marketplaceAccountsApiClient.updatePublicationDefaults(accountId, { channel: 'ERLI', defaults: { dispatchTime } }),
+      marketplaceAccountsApiClient.updatePublicationDefaults(accountId, { channel: MARKETPLACE_INTEGRATION_CHANNELS.ERLI, defaults: { dispatchTime } }),
     retry: false,
     onSuccess: async (settings) => {
       const queryKey = ['marketplace-publication-defaults', accountId]

@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { Button } from '@/components/ui/button'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useAccess } from '@/hooks/useAccess'
 import type { MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
@@ -40,16 +40,7 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange }
     },
   })
   useEffect(() => { onPendingChange(sync.isPending) }, [sync.isPending, onPendingChange])
-  const blocker = useBlocker(sync.isPending)
-  useEffect(() => {
-    if (blocker.state === 'blocked') blocker.reset()
-  }, [blocker])
-  useEffect(() => {
-    if (!sync.isPending) return
-    const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
-    window.addEventListener('beforeunload', preventUnload)
-    return () => window.removeEventListener('beforeunload', preventUnload)
-  }, [sync.isPending])
+  useBlockNavigation(sync.isPending)
 
   return <section aria-label="Synchronizacja ofert" className="space-y-4 rounded-xl border p-4">
     <div className="space-y-1">

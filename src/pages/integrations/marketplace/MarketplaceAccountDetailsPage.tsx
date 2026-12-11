@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
-import { INTEGRATION_ENVIRONMENTS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_STATUS_LABELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS, INTEGRATION_ENVIRONMENTS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_STATUS_LABELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
@@ -41,7 +41,7 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
   const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
   const canUpdate = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const canReconnect = canUpdate && account.channel === 'ALLEGRO' && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`)
+  const canReconnect = canUpdate && account.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`)
   const connection = useMutation({
     mutationFn: () => marketplaceAccountsApiClient.checkConnection(account.id),
     retry: false,
@@ -61,9 +61,9 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
         actions={<MarketplaceLogo channel={account.channel} className="h-9 w-24 object-contain" />} />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
-          {account.channel === 'ERLI' && <ErliPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
-          {account.channel === 'ALLEGRO' && <AllegroPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
-          {(account.channel === 'EMAG' || account.channel === 'PRESTASHOP') && (
+          {account.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI && <ErliPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
+          {account.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <AllegroPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
+          {(account.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG || account.channel === MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) && (
             <VatPublicationDefaults accountId={account.id} canUpdate={canUpdate} channel={account.channel} />
           )}
           <MarketplaceOffersSync integration={account} disabled={connection.isPending} onPendingChange={setSynchronizing} />
@@ -77,7 +77,7 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
               <Detail label="Środowisko">{account.environment === INTEGRATION_ENVIRONMENTS.SANDBOX ? 'Testowe (Sandbox)' : 'Produkcyjne'}</Detail>
               <Detail label="Identyfikator konta">{account.externalAccountId}</Detail>
               <Detail label="Nazwa użytkownika">{account.externalUsername}</Detail>
-              <Detail label="Rynek">{account.channel === 'EMAG' ? <EmagMarketLabel market={account.market} /> : account.market}</Detail>
+              <Detail label="Rynek">{account.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? <EmagMarketLabel market={account.market} /> : account.market}</Detail>
               <Detail label="Integracja">{account.isEnabled ? 'Włączona' : 'Wyłączona'}</Detail>
               <Detail label="Status połączenia">{MARKETPLACE_INTEGRATION_STATUS_LABELS[account.status]}</Detail>
               <Detail label="Ważność tokenu dostępu">{formatDate(account.accessTokenExpiresAt)}</Detail>
@@ -87,8 +87,8 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
               <Detail label="Data dodania">{formatDate(account.createdAt)}</Detail>
               <Detail label="Ostatnia aktualizacja">{formatDate(account.updatedAt)}</Detail>
             </dl>
-            {account.channel === 'EMAG' && <p className="text-xs text-muted-foreground">eMAG potwierdza dostęp do API przez odczyt liczby ofert. Nazwa konfiguracji pochodzi z e-maila konta.</p>}
-            {account.channel === 'ALLEGRO' && <p className="text-xs text-muted-foreground">Token jest odświeżany automatycznie. Jeśli Allegro odrzuci token odświeżania, połącz konto ponownie.</p>}
+            {account.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG && <p className="text-xs text-muted-foreground">eMAG potwierdza dostęp do API przez odczyt liczby ofert. Nazwa konfiguracji pochodzi z e-maila konta.</p>}
+            {account.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && <p className="text-xs text-muted-foreground">Token jest odświeżany automatycznie. Jeśli Allegro odrzuci token odświeżania, połącz konto ponownie.</p>}
             {checkError && <p role="alert" className="text-sm text-destructive">{checkError}</p>}
             {canUpdate && <div className="flex flex-wrap gap-2">
               <Button type="button" className="h-auto min-h-9 whitespace-normal" disabled={busy} onClick={() => connection.mutate()}>

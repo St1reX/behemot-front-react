@@ -6,6 +6,7 @@ import { FormActions } from '@/components/common/FormActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import { emagConfigurationSchema, emagMarketSchema } from '@/types/marketplaceIntegrations/accounts/emag/emag.schema'
 import type { EmagConfigurationInput } from '@/types/marketplaceIntegrations/accounts/emag/emag.schema'
@@ -35,7 +36,7 @@ export function EmagConfigurationDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
-          <MarketplaceLogo channel="EMAG" className="h-16 w-40 object-contain" />
+          <MarketplaceLogo channel={MARKETPLACE_INTEGRATION_CHANNELS.EMAG} className="h-16 w-40 object-contain" />
           <DialogTitle>Połącz konto eMAG</DialogTitle>
           <DialogDescription>Wybierz rynek i podaj jego adres API oraz dane konta. Każdy rynek dodajesz jako osobną integrację.</DialogDescription>
         </DialogHeader>

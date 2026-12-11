@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -9,28 +9,16 @@ import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Spinner } from '@/components/ui/spinner'
 import type { AllegroListingEditOptions, AllegroParameterChange, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { AllegroListingParametersEditor } from './AllegroListingParametersEditor'
 import { normalizeAllegroParameter } from './allegroListingParameter.utils'
 import { ProductImage } from '../ProductImage'
 
-export function AllegroListingEditorDialog({ listing, onClose, onSaved }: {
-  listing: ProductExternalListing
-  onClose: () => void
-  onSaved: (details: MarketplaceListingDetails) => void | Promise<void>
-}) {
+export function AllegroListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
   const { integrationId, id } = listing
   const queryClient = useQueryClient()
-  const optionsKey = ['marketplace-listing-edit-options', integrationId, id]
-  const options = useQuery({
-    queryKey: optionsKey,
-    queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditOptions<AllegroListingEditOptions>(integrationId, id, signal),
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  })
+  const { options, optionsKey, save } = useMarketplaceListingEditor<AllegroListingEditOptions>(listing, onSaved)
   const [fields, setFields] = useState<{ title?: string; reference?: string; grossPrice?: string; quantity?: string }>({})
   const [description, setDescription] = useState<MarketplaceListingDetails['description']>()
   const [parameterChanges, setParameterChanges] = useState<Record<string, AllegroParameterChange>>({})
@@ -41,11 +29,6 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: {
   const [parameterSearch, setParameterSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>()
 
-  const save = useMutation({
-    mutationFn: (input: MarketplaceListingUpdate) => marketplaceOffersApiClient.updateListing(integrationId, id, input),
-    onSuccess: onSaved,
-    retry: false,
-  })
   const imageChange = useMutation({
     mutationFn: async (change: { file: File } | { imageId: string }) => 'file' in change
       ? marketplaceOffersApiClient.addListingImage(integrationId, id, change.file)

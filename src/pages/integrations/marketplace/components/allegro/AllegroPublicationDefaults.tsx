@@ -7,13 +7,14 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import type { MarketplacePublicationDefaults } from '@/types/marketplaceIntegrations/accounts/publicationDefaults.schema'
-import { useAllegroPublicationDefaults } from './useAllegroPublicationDefaults'
+import { useAllegroPublicationDefaults } from '../../hooks/useAllegroPublicationDefaults'
 
 type Draft = ReturnType<typeof useAllegroPublicationDefaults>['saved']
-type DefaultsUpdate = Pick<Extract<MarketplacePublicationDefaults, { channel: 'ALLEGRO' }>['defaults'], keyof Draft>
+type DefaultsUpdate = Pick<Extract<MarketplacePublicationDefaults, { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO }>['defaults'], keyof Draft>
 
 export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId: string; canUpdate: boolean }) {
   const fieldPrefix = useId()
@@ -29,7 +30,7 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
   }
   const changed = Object.keys(changes).length > 0
   const mutation = useMutation({
-    mutationFn: (defaults: DefaultsUpdate) => marketplaceAccountsApiClient.updatePublicationDefaults(accountId, { channel: 'ALLEGRO', defaults }),
+    mutationFn: (defaults: DefaultsUpdate) => marketplaceAccountsApiClient.updatePublicationDefaults(accountId, { channel: MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO, defaults }),
     retry: false,
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey })

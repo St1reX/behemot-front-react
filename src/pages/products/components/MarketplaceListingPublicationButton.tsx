@@ -1,8 +1,9 @@
 import { LoaderCircle, Power } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import type { useMarketplaceListingPublication } from '../composables/useMarketplaceListingPublication'
+import type { useMarketplaceListingPublication } from '../hooks/useMarketplaceListingPublication'
 
 export function MarketplaceListingPublicationButton({ listing, publicationChange }: {
   listing: ProductExternalListing
@@ -12,19 +13,19 @@ export function MarketplaceListingPublicationButton({ listing, publicationChange
   const data = publication.data
   const status = data?.publicationStatus ?? listing.publicationStatus
   const isErli = listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
-  const archived = isErli && status === 'ENDED'
+  const archived = isErli && status === LISTING_PUBLICATION_STATUSES.ENDED
   const error = mutation.error?.message ?? publication.error?.message ?? data?.error
-  const active = status === 'ACTIVE'
+  const active = status === LISTING_PUBLICATION_STATUSES.ACTIVE
   const needsRefresh = Boolean(publication.error || mutation.error ||
     (listing.channel !== MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && data?.error))
-  const canChange = active || status === 'INACTIVE' || (status === 'ENDED' && !archived)
+  const canChange = active || status === LISTING_PUBLICATION_STATUSES.INACTIVE || (status === LISTING_PUBLICATION_STATUSES.ENDED && !archived)
 
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="sm"
         disabled={pending || publication.isFetching || needsRefresh || !data || !canChange}
         aria-label={`${active ? 'Dezaktywuj' : 'Aktywuj'} ofertę ${listing.externalId} na koncie ${listing.integration.name}`}
-        onClick={() => { if (!pending) mutation.mutate(active ? 'ENDED' : 'ACTIVE') }}>
+        onClick={() => { if (!pending) mutation.mutate(active ? LISTING_PUBLICATION_STATUSES.ENDED : LISTING_PUBLICATION_STATUSES.ACTIVE) }}>
         {pending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Power aria-hidden="true" />}
         {pending ? 'Zmiana statusu…' : active ? 'Dezaktywuj' : 'Aktywuj'}
       </Button>

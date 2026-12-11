@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
+import type { LISTING_PUBLICATION_STATUSES, ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 
 export interface MarketplaceListingDetails {
   externalId: string
@@ -256,6 +256,9 @@ export const marketplaceListingsSyncEventSchema = z.discriminatedUnion('type', [
 type MarketplaceListingsSyncEvent = z.infer<typeof marketplaceListingsSyncEventSchema>
 export type MarketplaceListingsSyncProgress = Extract<MarketplaceListingsSyncEvent, { type: 'progress' }>
 export type MarketplaceListingsSyncCompletion = Extract<MarketplaceListingsSyncEvent, { type: 'complete' }>
+
+export type MarketplaceListingPublicationTarget =
+  typeof LISTING_PUBLICATION_STATUSES.ACTIVE | typeof LISTING_PUBLICATION_STATUSES.ENDED
 
 export interface MarketplaceListingPublication {
   publicationStatus: ListingPublicationStatus | null

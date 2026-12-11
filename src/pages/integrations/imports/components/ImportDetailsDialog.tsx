@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Database, Download, FileSpreadsheet, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useBlocker } from 'react-router'
 import { importsApiClient } from '@/api/imports/ImportsApiClient'
 import { saveDownloadedFile } from '@/api/files/download'
 import {
@@ -11,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
+import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useAccess } from '@/hooks/useAccess'
 import type { ProductImportProgress, ImportIntegration } from '@/types/imports/imports.types'
 import { getImportDialogContent } from './imports.content'
@@ -52,19 +52,7 @@ export function ImportDetailsDialog({ integration, onClose }: {
       }
     },
   })
-  const blocker = useBlocker(sync.isPending)
-  useEffect(() => {
-    if (blocker.state === 'blocked') blocker.reset()
-  }, [blocker])
-  useEffect(() => {
-    if (!sync.isPending) return
-    const preventUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', preventUnload)
-    return () => window.removeEventListener('beforeunload', preventUnload)
-  }, [sync.isPending])
+  useBlockNavigation(sync.isPending)
 
   const counts = sync.data?.summary.counts ?? progress?.counts
   const processed = sync.data?.processed ?? progress?.processed ?? 0

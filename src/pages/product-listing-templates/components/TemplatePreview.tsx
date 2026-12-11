@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { productListingTemplateApiClient } from '@/api/product-listing-templates/ProductListingTemplateApiClient'
 import { Button } from '@/components/ui/button'
 import type { ListingTemplateContent } from '@/types/product-listing-templates/productListingTemplate.types'
-import { escapeHtml } from '../listingTemplate.utils'
+import { escapeHtml } from '@/utils/escapeHtml'
 
 export function TemplatePreview({ content }: { content: ListingTemplateContent }) {
   const query = useQuery({
