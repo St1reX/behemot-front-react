@@ -29,7 +29,7 @@ export const generalRoutes: RouteObject[] = [
                 path: '/integrations',
                 children: [
                   { path: 'marketplace', lazy: async () => ({ Component: (await import('@/pages/integrations/marketplace/MarketplaceIntegrationsPage')).MarketplaceIntegrationsPage }) },
-                  { path: 'publication-defaults', lazy: async () => ({ Component: (await import('@/pages/integrations/publication-defaults/PublicationDefaultsPage')).PublicationDefaultsPage }) },
+                  { path: 'marketplace/:id', lazy: async () => ({ Component: (await import('@/pages/integrations/marketplace/MarketplaceAccountDetailsPage')).MarketplaceAccountDetailsPage }) },
                   { path: 'imports', lazy: async () => ({ Component: (await import('@/pages/integrations/imports/ImportsPage')).ImportsPage }) },
                 ],
               },

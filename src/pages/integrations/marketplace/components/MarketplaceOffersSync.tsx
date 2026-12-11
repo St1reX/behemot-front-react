@@ -11,11 +11,10 @@ import type { MarketplaceListingsSyncProgress } from '@/types/marketplaceIntegra
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { MarketplaceOffersSyncStats } from './MarketplaceOffersSyncStats'
 
-export function MarketplaceOffersSync({ integration, disabled, onPendingChange, onUpdated }: {
+export function MarketplaceOffersSync({ integration, disabled, onPendingChange }: {
   integration: MarketplaceIntegration
   disabled: boolean
   onPendingChange: (pending: boolean) => void
-  onUpdated: (integration: MarketplaceIntegration) => void
 }) {
   const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
@@ -38,8 +37,6 @@ export function MarketplaceOffersSync({ integration, disabled, onPendingChange, 
         queryClient.invalidateQueries({ queryKey: ['marketplaceIntegrations'] }),
         queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
       ])
-      const updated = queryClient.getQueryData<MarketplaceIntegration[]>(['marketplaceIntegrations'])?.find((item) => item.id === integration.id)
-      if (updated) onUpdated(updated)
     },
   })
   useEffect(() => { onPendingChange(sync.isPending) }, [sync.isPending, onPendingChange])

@@ -1,5 +1,5 @@
 import { apiHttp } from '@/api/http'
-import type { ConnectionCheckResponse, MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
+import type { ConnectionCheckResponse, MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplacePublicationDefaults } from '@/types/marketplaceIntegrations/accounts/publicationDefaults.schema'
 
 export const marketplaceAccountsApiClient = {
@@ -22,8 +22,8 @@ export const marketplaceAccountsApiClient = {
     await apiHttp.delete(`/marketplace-integrations/${id}`, { showErrorToast: false })
   },
 
-  async list(signal?: AbortSignal): Promise<MarketplaceIntegration[]> {
-    const { data } = await apiHttp.get<MarketplaceIntegration[]>('/marketplace-integrations', { signal, showErrorToast: false })
+  async list(signal?: AbortSignal): Promise<MarketplaceIntegrationListItem[]> {
+    const { data } = await apiHttp.get<MarketplaceIntegrationListItem[]>('/marketplace-integrations', { signal, showErrorToast: false })
     return data
   },
 }

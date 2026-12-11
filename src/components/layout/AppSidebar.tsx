@@ -1,4 +1,4 @@
-import { CarFront, ChevronRight, Factory, FileText, Handshake, History, LayoutDashboard, Network, Package, Plug, ShieldCheck, SlidersHorizontal, Users, Warehouse } from 'lucide-react'
+import { CarFront, ChevronRight, Factory, FileText, Handshake, History, LayoutDashboard, Network, Package, Plug, ShieldCheck, Users, Warehouse } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router'
 import behemotLogo from '@/assets/images/behemot-logo.jpeg'
@@ -51,7 +51,6 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
           { title: 'Importy', to: '/integrations/imports' },
         ],
       },
-      { title: 'Ustawienia publikacji', to: '/integrations/publication-defaults', icon: SlidersHorizontal, privilege: `${ENTITIES.INTEGRATION}:${ACTIONS.READ}` },
       { title: 'Szablony ogłoszeń', to: '/listing-templates', icon: FileText, privilege: `${ENTITIES.PRODUCT_LISTING_TEMPLATE}:${ACTIONS.READ}` },
       { title: 'Działy', to: '/departments', icon: Network, privilege: `${ENTITIES.DEPARTMENT}:${ACTIONS.READ}` },
       { title: 'Role i uprawnienia', to: '/roles', icon: ShieldCheck, privilege: `${ENTITIES.ROLE}:${ACTIONS.READ}` },

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, FolderOpen, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, CircleAlert, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import erliLogo from '@/assets/images/erli-logo.png'
 import prestashopLogo from '@/assets/images/presta-logo.png'
@@ -21,7 +22,6 @@ import {
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import type { MarketplaceIntegration } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import { MarketplaceAccountDetailsDialog } from './components/MarketplaceAccountDetailsDialog'
 import { ErliConfigurationDialog } from './components/erli/ErliConfigurationDialog'
 import { MarketplaceAccountDeleteDialog } from './components/MarketplaceAccountDeleteDialog'
 import { PrestashopConfigurationDialog } from './components/prestashop/PrestashopConfigurationDialog'
@@ -33,11 +33,10 @@ import { MarketplaceOffersBatchSync } from './components/MarketplaceOffersBatchS
 
 export function MarketplaceIntegrationsPage() {
   const { requirePrivilege } = useAccess()
-  const [selected, setSelected] = useState<MarketplaceIntegration | null>(null)
   const [erliConfigurationOpen, setErliConfigurationOpen] = useState(false)
   const [prestashopConfigurationOpen, setPrestashopConfigurationOpen] = useState(false)
   const [emagConfigurationOpen, setEmagConfigurationOpen] = useState(false)
-  const [allegroConfiguration, setAllegroConfiguration] = useState<{ integration?: MarketplaceIntegration } | null>(null)
+  const [allegroConfigurationOpen, setAllegroConfigurationOpen] = useState(false)
   const [deleting, setDeleting] = useState<MarketplaceIntegration | null>(null)
   const canCreate = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.CREATE}`)
   const canDelete = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.DELETE}`)
@@ -63,7 +62,7 @@ export function MarketplaceIntegrationsPage() {
             </div>
             <p className="text-sm text-muted-foreground">Połącz konto przez autoryzację na stronie Allegro.</p>
             {canAuthorizeAllegro ? (
-              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setAllegroConfiguration({})}><Plus aria-hidden="true" />Dodaj konto Allegro</Button>
+              <Button type="button" variant="outline" className="mt-auto h-auto min-h-9 w-full whitespace-normal" onClick={() => setAllegroConfigurationOpen(true)}><Plus aria-hidden="true" />Dodaj konto Allegro</Button>
             ) : <p className="text-xs text-muted-foreground">Nie masz uprawnień do dodawania integracji.</p>}
           </CardContent>
         </Card>
@@ -143,9 +142,16 @@ export function MarketplaceIntegrationsPage() {
                               <ul className="mt-1 ml-5 space-y-1 border-l pl-4">
                                 {integrations.map((integration) => (
                                   <li key={integration.id} className="flex items-center gap-1">
-                                    <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-3 py-3 text-left whitespace-normal" onClick={() => setSelected(integration)}>
+                                    <Button nativeButton={false} variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-3 py-3 text-left whitespace-normal"
+                                      render={<Link to={`/integrations/marketplace/${integration.id}`} />}>
                                       <MarketplaceLogo channel={integration.channel} className="h-8 w-16 shrink-0 object-contain" />
                                       <span className="min-w-0 flex-1 wrap-anywhere"><span className="block">{integration.name}</span><span className="block text-xs font-normal text-muted-foreground">{integration.externalUsername ?? integration.externalAccountId ?? 'Brak danych konta'}{integration.environment === INTEGRATION_ENVIRONMENTS.SANDBOX && ' · Sandbox'}</span></span>
+                                      {integration.publicationDefaultsConfigured === false && (
+                                        <span className="shrink-0 rounded-md bg-amber-500/10 p-1.5 text-amber-800 dark:text-amber-300" title="Brakuje domyślnych ustawień publikacji">
+                                          <CircleAlert aria-hidden="true" />
+                                          <span className="sr-only">Brakuje domyślnych ustawień publikacji</span>
+                                        </span>
+                                      )}
                                       <span className={`shrink-0 rounded-md px-2 py-1 text-xs ${integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_CLASSES[integration.status] : 'bg-muted text-muted-foreground'}`}>{integration.isEnabled ? MARKETPLACE_INTEGRATION_STATUS_LABELS[integration.status] : 'Wyłączona'}</span>
                                       <ChevronRight aria-hidden="true" className="shrink-0" />
                                     </Button>
@@ -169,9 +175,7 @@ export function MarketplaceIntegrationsPage() {
           )}
         </CardContent>
       </Card>
-      {selected && <MarketplaceAccountDetailsDialog integration={selected} onClose={() => setSelected(null)} onUpdated={(integration) => setSelected(integration)}
-        onReconnect={(integration) => { setSelected(null); setAllegroConfiguration({ integration }) }} />}
-      {allegroConfiguration && canAuthorizeAllegro && <AllegroConfigurationDialog integration={allegroConfiguration.integration} onClose={() => setAllegroConfiguration(null)} />}
+      {allegroConfigurationOpen && canAuthorizeAllegro && <AllegroConfigurationDialog onClose={() => setAllegroConfigurationOpen(false)} />}
       {erliConfigurationOpen && canCreate && <ErliConfigurationDialog onClose={() => setErliConfigurationOpen(false)} />}
       {prestashopConfigurationOpen && canCreate && <PrestashopConfigurationDialog onClose={() => setPrestashopConfigurationOpen(false)} />}
       {emagConfigurationOpen && canCreate && <EmagConfigurationDialog onClose={() => setEmagConfigurationOpen(false)} />}

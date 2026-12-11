@@ -2,6 +2,10 @@ import { z } from 'zod'
 
 const uuid = z.uuid('Podaj poprawny identyfikator UUID.')
 const prestashopId = z.string().regex(/^[1-9]\d{0,15}$/, 'Podaj dodatni identyfikator PrestaShop.')
+export const erliDispatchTimeSchema = z.strictObject({
+  period: z.number().int('Podaj pełną liczbę.').nonnegative('Podaj liczbę większą lub równą zero.'),
+  unit: z.enum(['hour', 'day', 'month']),
+})
 
 export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channel', [
   z.strictObject({ channel: z.literal('ALLEGRO'), defaults: z.strictObject({
@@ -13,7 +17,7 @@ export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channe
     handlingTimeDays: z.number().int('Podaj pełną liczbę dni.').min(0, 'Podaj co najmniej 0 dni.').max(255, 'Podaj maksymalnie 255 dni.').nullish(),
   }) }),
   z.strictObject({ channel: z.literal('ERLI'), defaults: z.strictObject({
-    dispatchTimeDays: z.number().int('Podaj pełną liczbę dni.').min(0, 'Podaj co najmniej 0 dni.').nullish(),
+    dispatchTime: erliDispatchTimeSchema.nullish(),
   }) }),
   z.strictObject({ channel: z.literal('PRESTASHOP'), defaults: z.strictObject({
     languageId: prestashopId.nullish(),
@@ -22,3 +26,4 @@ export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channe
 ])
 
 export type MarketplacePublicationDefaults = z.infer<typeof marketplacePublicationDefaultsSchema>
+export type ErliDispatchTime = z.infer<typeof erliDispatchTimeSchema>

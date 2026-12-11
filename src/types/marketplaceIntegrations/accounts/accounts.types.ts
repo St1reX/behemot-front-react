@@ -23,3 +23,7 @@ export interface ConnectionCheckResponse {
   integration: MarketplaceIntegration
   error: string | null
 }
+
+export interface MarketplaceIntegrationListItem extends MarketplaceIntegration {
+  publicationDefaultsConfigured: boolean | null
+}
