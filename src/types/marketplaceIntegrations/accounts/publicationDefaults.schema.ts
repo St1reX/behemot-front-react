@@ -1,0 +1,24 @@
+import { z } from 'zod'
+
+const uuid = z.uuid('Podaj poprawny identyfikator UUID.')
+const prestashopId = z.string().regex(/^[1-9]\d{0,15}$/, 'Podaj dodatni identyfikator PrestaShop.')
+
+export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channel', [
+  z.strictObject({ channel: z.literal('ALLEGRO'), defaults: z.strictObject({
+    shippingRateId: uuid.nullish(),
+    returnPolicyId: uuid.nullish(),
+  }) }),
+  z.strictObject({ channel: z.literal('EMAG'), defaults: z.strictObject({
+    vatId: z.string().regex(/^\d{1,15}$/, 'Podaj numeryczny identyfikator stawki VAT eMAG.').nullish(),
+    handlingTimeDays: z.number().int('Podaj pełną liczbę dni.').min(0, 'Podaj co najmniej 0 dni.').max(255, 'Podaj maksymalnie 255 dni.').nullish(),
+  }) }),
+  z.strictObject({ channel: z.literal('ERLI'), defaults: z.strictObject({
+    dispatchTimeDays: z.number().int('Podaj pełną liczbę dni.').min(0, 'Podaj co najmniej 0 dni.').nullish(),
+  }) }),
+  z.strictObject({ channel: z.literal('PRESTASHOP'), defaults: z.strictObject({
+    languageId: prestashopId.nullish(),
+    categoryId: prestashopId.nullish(),
+  }) }),
+])
+
+export type MarketplacePublicationDefaults = z.infer<typeof marketplacePublicationDefaultsSchema>
