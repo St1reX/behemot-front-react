@@ -22,6 +22,7 @@ export const marketplacePublicationDefaultsSchema = z.discriminatedUnion('channe
   z.strictObject({ channel: z.literal('PRESTASHOP'), defaults: z.strictObject({
     languageId: prestashopId.nullish(),
     categoryId: prestashopId.nullish(),
+    taxRulesGroupId: prestashopId.nullish(),
   }) }),
 ])
 
