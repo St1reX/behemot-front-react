@@ -19,7 +19,7 @@ import { MarketplaceOffersSync } from './components/MarketplaceOffersSync'
 import { AllegroConfigurationDialog } from './components/allegro/AllegroConfigurationDialog'
 import { EmagMarketLabel } from './components/emag/EmagMarketLabel'
 import { ErliPublicationDefaults } from './components/erli/ErliPublicationDefaults'
-import { PrestashopPublicationDefaults } from './components/prestashop/PrestashopPublicationDefaults'
+import { VatPublicationDefaults } from './components/VatPublicationDefaults'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -61,7 +61,9 @@ function MarketplaceAccountDetails({ account }: { account: MarketplaceIntegratio
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
           {account.channel === 'ERLI' && <ErliPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
-          {account.channel === 'PRESTASHOP' && <PrestashopPublicationDefaults accountId={account.id} canUpdate={canUpdate} />}
+          {(account.channel === 'EMAG' || account.channel === 'PRESTASHOP') && (
+            <VatPublicationDefaults accountId={account.id} canUpdate={canUpdate} channel={account.channel} />
+          )}
           <MarketplaceOffersSync integration={account} disabled={connection.isPending} onPendingChange={setSynchronizing} />
         </div>
         <Card className="min-w-0 xl:col-start-1 xl:row-start-1">
