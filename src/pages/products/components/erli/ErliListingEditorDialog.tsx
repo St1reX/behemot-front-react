@@ -25,7 +25,7 @@ const noPlaceholders: ListingPlaceholder[] = []
 
 export function ErliListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
   const { options, save } = useMarketplaceListingEditor<ErliListingEditOptions>(listing, onSaved)
-  const [fields, setFields] = useState<{ title?: string; reference?: string; grossPrice?: string; quantity?: string }>({})
+  const [fields, setFields] = useState<{ title?: string; grossPrice?: string; quantity?: string }>({})
   const [description, setDescription] = useState<ErliListingEditOptions['description']>()
   const [gallery, setGallery] = useState<ErliListingEditOptions['images']>()
   const [imageUrl, setImageUrl] = useState('')
@@ -42,7 +42,6 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
   if (data) {
     const price = fields.grossPrice?.trim().replace(',', '.')
     if (fields.title !== undefined && fields.title.trim() !== data.title) input.title = fields.title.trim()
-    if (fields.reference !== undefined && fields.reference.trim() !== data.reference) input.reference = fields.reference.trim()
     if (price !== undefined && (data.price === null || Number(price) !== Number(data.price.amount))) input.grossPrice = price
     if (fields.quantity !== undefined && Number(fields.quantity) !== data.quantity) input.quantity = Number(fields.quantity)
     const changedDescription = description !== undefined && JSON.stringify(description) !== JSON.stringify(data.description)
@@ -138,8 +137,9 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="erli-listing-reference" className="font-medium">{fieldLabels.reference}</label>
-                  <Input id="erli-listing-reference" value={fields.reference ?? data.reference} maxLength={100}
-                    disabled={isLocked('reference')} onChange={(event) => updateField('reference', event.target.value)} />
+                  <Input id="erli-listing-reference" value={data.reference} readOnly placeholder="Nie podano"
+                    aria-describedby="erli-listing-reference-hint" className="bg-muted/40" />
+                  <p id="erli-listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="erli-listing-price" className="font-medium">{fieldLabels.grossPrice} {data.price?.currency && '(' + data.price.currency + ')'}</label>

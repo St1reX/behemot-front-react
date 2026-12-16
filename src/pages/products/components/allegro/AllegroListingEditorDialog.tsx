@@ -19,7 +19,7 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: Market
   const { integrationId, id } = listing
   const queryClient = useQueryClient()
   const { options, optionsKey, save } = useMarketplaceListingEditor<AllegroListingEditOptions>(listing, onSaved)
-  const [fields, setFields] = useState<{ title?: string; reference?: string; grossPrice?: string; quantity?: string }>({})
+  const [fields, setFields] = useState<{ title?: string; grossPrice?: string; quantity?: string }>({})
   const [description, setDescription] = useState<MarketplaceListingDetails['description']>()
   const [parameterChanges, setParameterChanges] = useState<Record<string, AllegroParameterChange>>({})
   const [selectedCover, setSelectedCover] = useState<string>()
@@ -62,7 +62,6 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: Market
   const changes = Object.values(parameterChanges).map((change) => ({ ...change, value: normalizeAllegroParameter(change.value) }))
   if (data) {
     if (fields.title !== undefined && fields.title.trim() !== data.title) input.title = fields.title.trim()
-    if (fields.reference !== undefined && fields.reference.trim() !== data.reference) input.reference = fields.reference.trim()
     if (fields.grossPrice !== undefined && data.price && Number(fields.grossPrice.replace(',', '.')) !== Number(data.price.amount)) {
       input.grossPrice = fields.grossPrice.trim().replace(',', '.')
     }
@@ -117,8 +116,9 @@ export function AllegroListingEditorDialog({ listing, onClose, onSaved }: Market
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="allegro-listing-reference" className="font-medium">Sygnatura (SKU)</label>
-                  <Input id="allegro-listing-reference" value={fields.reference ?? data.reference} maxLength={100}
-                    onChange={(event) => updateField('reference', event.target.value)} />
+                  <Input id="allegro-listing-reference" value={data.reference} readOnly placeholder="Nie podano"
+                    aria-describedby="allegro-listing-reference-hint" className="bg-muted/40" />
+                  <p id="allegro-listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
                 </div>
                 <div className="space-y-1.5">
                   {data.categoryOptions.length > 0 ? (

@@ -66,7 +66,7 @@ export function MarketplaceListingDetailsDialog({
       queryKey,
       queryFn: ({ signal }) =>
          marketplaceOffersApiClient.getListingDetails(listing.integrationId, listing.id, signal),
-      enabled: !editing || !canEdit,
+      enabled: !editing || !canEdit || listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG,
       retry: false,
       gcTime: 0,
       refetchOnMount: 'always',
@@ -92,6 +92,7 @@ export function MarketplaceListingDetailsDialog({
       return (
          <ListingEditorDialog
             listing={listing}
+            externalReference={query.data?.externalReference}
             onClose={() => setEditing(false)}
             onSaved={async (details) => {
                await queryClient.cancelQueries({ queryKey, exact: true });

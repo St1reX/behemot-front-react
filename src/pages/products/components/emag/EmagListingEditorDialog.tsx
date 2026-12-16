@@ -17,7 +17,9 @@ const grossPricePattern = '[0-9]{1,10}([.,][0-9]{1,2})?'
 const maxStock = 65_535
 const noPlaceholders: ListingPlaceholder[] = []
 
-export function EmagListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
+export function EmagListingEditorDialog({ listing, onClose, onSaved, externalReference }: MarketplaceListingEditorProps & {
+  externalReference?: string | null
+}) {
   const { integrationId, id } = listing
   const { options, optionsKey, save } = useMarketplaceListingEditor<EmagListingEditOptions>(listing, onSaved)
   const data = options.data
@@ -102,6 +104,12 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved }: Marketpla
                       required={titleDraft !== undefined} onChange={(event) => setTitleDraft(event.target.value)} />
                   </div>
                 )}
+                <div className="space-y-1.5">
+                  <label htmlFor="emag-listing-reference" className="font-medium">Sygnatura (SKU)</label>
+                  <Input id="emag-listing-reference" value={externalReference ?? ''} readOnly placeholder="Nie podano"
+                    aria-describedby="emag-listing-reference-hint" className="bg-muted/40" />
+                  <p id="emag-listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
+                </div>
                 {data.price && (
                   <div className="space-y-1.5">
                     <label htmlFor="emag-listing-price" className="font-medium">Cena brutto ({data.price.currency})</label>

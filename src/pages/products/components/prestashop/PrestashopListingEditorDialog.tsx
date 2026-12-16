@@ -19,7 +19,6 @@ import { ProductImage } from '../ProductImage'
 const noPlaceholders: ListingPlaceholder[] = []
 const contentFields = [
   { name: 'title', label: 'Nazwa oferty', maxLength: 128 },
-  { name: 'reference', label: 'Sygnatura (SKU)', maxLength: 64 },
   { name: 'ean', label: 'EAN', maxLength: 13, pattern: '[0-9]{0,13}' },
 ] as const
 const descriptionFields = [
@@ -152,6 +151,12 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: Mar
                       onChange={(event) => updateValue(field.name, event.target.value)} />
                   </div>
                 ))}
+                <div className="space-y-1.5">
+                  <label className="font-medium" htmlFor="listing-reference">Sygnatura (SKU)</label>
+                  <Input id="listing-reference" value={data.reference} readOnly placeholder="Nie podano"
+                    aria-describedby="listing-reference-hint" className="bg-muted/40" />
+                  <p id="listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
+                </div>
                 <div className="space-y-1.5">
                   <label className="font-medium" htmlFor="listing-gross-price">Cena brutto</label>
                   <Input id="listing-gross-price" inputMode="decimal" pattern="[0-9]{1,10}([.,][0-9]{1,2})?"
