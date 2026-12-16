@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { EmagListingParameter } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { MarketplaceListingParameterField } from '../MarketplaceListingParameterField'
+import { MarketplaceListingParameterField } from '@/components/shared/MarketplaceListingParameterField'
 
 function getParameterKey({ id, tag }: EmagListingParameter) {
   return `${id}:${tag ?? ''}`

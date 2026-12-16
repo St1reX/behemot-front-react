@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, Eye, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, FlaskConical, X } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -28,16 +28,37 @@ const stockFields = [
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }: {
+function createExamplePhoto() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 480
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = '#e2e8f0'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#334155'
+    context.font = '32px sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText('Zdjęcie testowe', canvas.width / 2, canvas.height / 2)
+  }
+  const encoded = canvas.toDataURL('image/png').split(',')[1]
+  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
+  return new File([bytes], 'zdjecie-testowe.png', { type: 'image/png' })
+}
+
+export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   primaryId?: string
+  includePhotosInDescription: boolean
   onBack: () => void
+  onNext: () => void
 }) {
   const [preview, setPreview] = useState<ProductCreateDetails | null>(null)
   const { departments, producers, warehouses, templates, canReadDepartments, canReadProducers, canReadWarehouses, canReadTemplates } =
     useProductCreateOptions(active)
-  const { control, register, getValues, setValue, handleSubmit, formState: { errors } } = useForm<
+  const { control, register, getValues, setValue, reset, handleSubmit, formState: { errors } } = useForm<
     ProductCreateDetailsForm, unknown, ProductCreateDetails
   >({
     resolver: zodResolver(productCreateDetailsSchema),
@@ -47,7 +68,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }
       listingTemplateId: '', internalNote: '', photos: [],
     },
   })
-  const departmentId = useWatch({ control, name: 'departmentId' })
+  const [departmentId, listingTemplateId] = useWatch({ control, name: ['departmentId', 'listingTemplateId'] })
   const scopedTemplates = templates.data?.filter((template) => !template.department || template.department.id === departmentId) ?? []
   const relationFields = [
     { name: 'departmentId', label: 'Dział', query: departments, canRead: canReadDepartments },
@@ -55,6 +76,38 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }
     { name: 'warehouseId', label: 'Magazyn', query: warehouses, canRead: canReadWarehouses },
   ] as const
   const photoError = errors.photos?.message ?? (Array.isArray(errors.photos) ? errors.photos.find(Boolean)?.message : undefined)
+
+  function fillExample() {
+    const current = getValues()
+    const exampleDepartments = canReadDepartments ? departments.data ?? [] : []
+    const availableTemplates = canReadTemplates ? (templates.data ?? []).filter(({ department }) =>
+      !department || (current.departmentId ? department.id === current.departmentId : exampleDepartments.some(({ id }) => id === department.id)),
+    ) : []
+    const primaryFitment = fitments.find(({ id }) => id === primaryId) ?? fitments[0]
+    const compatibleTemplate = availableTemplates.find((template) => primaryFitment?.generation ||
+      ![template.titleTemplate, template.summaryTemplate, template.descriptionTemplate].some((content) => /{{\s*(?:carGeneration|productionYears)\s*}}/.test(content)),
+    ) ?? availableTemplates[0]
+    reset({
+      customName: current.customName || 'Reperaturka progu',
+      sku: current.sku || `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      ean: current.ean || '2000000000015',
+      oem: current.oem || 'TEST-OEM-001',
+      internalNote: current.internalNote || 'Produkt testowy z kreatora.',
+      side: current.side || PRODUCT_SIDES.LEFT,
+      price: current.price || '89,90',
+      quantity: current.quantity || '12',
+      weight: current.weight || '1,25',
+      length: current.length || '98',
+      width: current.width || '12',
+      height: current.height || '6',
+      warehouseLocation: current.warehouseLocation || 'TEST-A-01',
+      departmentId: current.departmentId || compatibleTemplate?.department?.id || exampleDepartments[0]?.id || '',
+      producerId: current.producerId || (canReadProducers ? producers.data?.[0]?.id ?? '' : ''),
+      warehouseId: current.warehouseId || (canReadWarehouses ? warehouses.data?.[0]?.id ?? '' : ''),
+      listingTemplateId: current.listingTemplateId || compatibleTemplate?.id || '',
+      photos: current.photos.length ? current.photos : [createExamplePhoto()],
+    })
+  }
 
   function renderTextField({ name, label, inputMode }: typeof identificationFields[number] | typeof stockFields[number]) {
     const error = errors[name]?.message
@@ -72,8 +125,14 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }
     <div hidden={!active}>
       <form className="space-y-6" noValidate onSubmit={handleSubmit(setPreview)}>
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>Krok 2. Dane produktu</CardTitle>
+            {import.meta.env.DEV && (
+              <Button type="button" variant="outline" size="sm" onClick={fillExample}
+                disabled={relationFields.some(({ query, canRead }) => canRead && query.isPending) || (canReadTemplates && templates.isPending)}>
+                <FlaskConical aria-hidden="true" /> Wypełnij danymi testowymi
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-5">
             <p className="text-sm text-muted-foreground">Uzupełnij dane i dodaj przynajmniej jedno zdjęcie. EAN i numery OEM możesz zostawić puste.</p>
@@ -163,6 +222,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }
                 Szablon określa, jak z danych produktu i dopasowania Behemot ułoży tytuł, skrót i opis. Wybierz szablon i sprawdź wynik w podglądzie.
               </p>
               <NativeSelect id="create-template" className="w-full" disabled={!canReadTemplates || templates.isPending}
+                value={listingTemplateId}
                 aria-invalid={Boolean(errors.listingTemplateId)}
                 aria-describedby={errors.listingTemplateId ? 'create-template-hint create-template-error' : 'create-template-hint'}
                 {...register('listingTemplateId')}>
@@ -182,10 +242,16 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, onBack }
         </Card>
         <div className="flex flex-wrap justify-between gap-2">
           <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do dopasowań</Button>
-          <Button type="submit" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="outline" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>
+            <Button type="button" disabled={fitments.length === 0} onClick={handleSubmit(onNext)}>
+              Dalej do ustawień ofert <ArrowRight aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </form>
-      {preview && <ProductCreateListingPreview product={preview} fitments={fitments} primaryId={primaryId} onClose={() => setPreview(null)} />}
+      {preview && <ProductCreateListingPreview product={preview} fitments={fitments} primaryId={primaryId}
+        includePhotosInDescription={includePhotosInDescription} onClose={() => setPreview(null)} />}
     </div>
   )
 }

@@ -9,10 +9,11 @@ import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
 import type { ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductCreateFitment } from '@/types/products/product.types'
 
-export function ProductCreateListingPreview({ product, fitments, primaryId, onClose }: {
+export function ProductCreateListingPreview({ product, fitments, primaryId, includePhotosInDescription, onClose }: {
   product: ProductCreateDetails
   fitments: ProductCreateFitment[]
   primaryId?: string
+  includePhotosInDescription: boolean
   onClose: () => void
 }) {
   const [fitmentId, setFitmentId] = useState(primaryId ?? fitments[0].id)
@@ -70,6 +71,19 @@ export function ProductCreateListingPreview({ product, fitments, primaryId, onCl
               ))}
             </div>
             <ListingPreviewFrame data={query.data} title="Treść ogłoszenia produktu" />
+            {includePhotosInDescription && photos.length > 0 && (
+              <section className="space-y-3 rounded-lg border p-3" aria-labelledby="preview-description-photos">
+                <h3 id="preview-description-photos" className="text-sm font-medium">Zdjęcia pod opisem na Allegro i ERLI</h3>
+                <ul className="space-y-3">
+                  {photos.map(({ url, name }, index) => (
+                    <li key={url}>
+                      <img src={url} alt={`Zdjęcie produktu ${index + 1} — ${name}`} loading="lazy"
+                        className="mx-auto max-h-96 max-w-full rounded-lg object-contain" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
         <DialogFooter showCloseButton />

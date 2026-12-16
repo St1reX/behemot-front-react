@@ -6,7 +6,10 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { AllegroListingParameter, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export function MarketplaceListingParameterField({ field, value, disabled, required, clearable = true, dependencyValues = [], onChange }: {
-  field: Pick<AllegroListingParameter, 'name' | 'unit' | 'type' | 'dictionary' | 'displayValue' | 'restrictions'> & { customValueId?: string | null }
+  field: Pick<AllegroListingParameter, 'name' | 'unit' | 'type' | 'dictionary' | 'restrictions'> & {
+    displayValue?: string
+    customValueId?: string | null
+  }
   value: MarketplaceListingParameterValue | null
   disabled: boolean
   required: boolean

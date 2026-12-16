@@ -202,6 +202,42 @@ export interface AllegroListingParameter {
   }
 }
 
+export interface MarketplaceListingCategory {
+  id: string
+  name: string
+  leaf: boolean
+  path?: string
+}
+
+export interface MarketplaceListingCategorySearch {
+  categories: MarketplaceListingCategory[]
+  indexing: boolean
+  error: string | null
+}
+
+export const marketplaceListingCategorySearchEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('category'),
+    category: z.object({ id: z.string(), name: z.string(), leaf: z.boolean(), path: z.string().optional() }),
+  }),
+  z.object({ type: z.literal('snapshot'), indexing: z.boolean(), error: z.string().nullable() }),
+  z.object({ type: z.literal('heartbeat') }),
+])
+
+export interface MarketplaceListingSetupParameter extends Pick<AllegroListingParameter,
+  'id' | 'name' | 'type' | 'unit' | 'required' | 'dictionary' | 'restrictions' | 'editable'> {
+  requiredIf?: AllegroListingParameter['requiredIf']
+  displayedIf?: AllegroListingParameter['displayedIf']
+  dependsOnParameterId?: string | null
+  customValueId?: string | null
+  scope?: 'product' | 'offer'
+}
+
+export interface MarketplaceListingSetupParameters {
+  parameters: MarketplaceListingSetupParameter[]
+  warnings: string[]
+}
+
 export interface AllegroListingEditOptions extends MarketplaceListingImages {
   title: string
   reference: string

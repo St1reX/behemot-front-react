@@ -3,6 +3,7 @@ import type { IntegrationSyncStatus } from '@/constants/integrationSyncStatuses'
 import type { ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 import type { ProductSide } from '@/constants/productSides'
 import type { CarGeneration, CarModel } from '@/types/vehicles/vehicle.types'
+import type { MarketplaceListingCategory, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export interface ProductFitment {
   id: string
@@ -16,6 +17,11 @@ export interface ProductCreateFitment {
   id: string
   model: CarModel
   generation: CarGeneration | null
+}
+
+export interface ProductCreateOfferSettings {
+  category?: MarketplaceListingCategory
+  parameterValues: ReadonlyMap<string, MarketplaceListingParameterValue>
 }
 export interface ProductExternalListing {
   id: string

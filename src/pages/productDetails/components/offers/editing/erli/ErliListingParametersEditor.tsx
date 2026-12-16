@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { ErliListingEditOptions, ErliListingParameter, ErliParameterChange, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { MarketplaceListingParameterField } from '../MarketplaceListingParameterField'
+import { MarketplaceListingParameterField } from '@/components/shared/MarketplaceListingParameterField'
 
 function normalizeValue(value: MarketplaceListingParameterValue | null, type: ErliListingParameter['type']): ErliParameterChange['value'] {
   if (value?.rangeValue) {
