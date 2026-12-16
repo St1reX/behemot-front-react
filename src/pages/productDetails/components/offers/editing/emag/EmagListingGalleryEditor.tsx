@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ProductImage } from '../ProductImage'
+import { ProductImage } from '@/pages/productDetails/components/ProductImage'
 
 export function EmagListingGalleryEditor({ images, onChange }: {
   images: string[]

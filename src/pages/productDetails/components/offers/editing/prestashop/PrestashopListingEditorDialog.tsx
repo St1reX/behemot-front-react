@@ -12,9 +12,9 @@ import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceI
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import '@/pages/product-listing-templates/listing-template.css'
 import type { MarketplaceListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { listingEditQueryOptions, useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
+import { listingEditQueryOptions, useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/productDetails/hooks/useMarketplaceListingEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
-import { ProductImage } from '../ProductImage'
+import { ProductImage } from '@/pages/productDetails/components/ProductImage'
 
 const noPlaceholders: ListingPlaceholder[] = []
 const contentFields = [

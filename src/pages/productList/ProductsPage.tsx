@@ -15,7 +15,7 @@ import { useAccess } from '@/hooks/useAccess'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ProductImage } from '@/pages/productDetails/components/ProductImage'
-import { ProductIntegrations } from '@/pages/productDetails/components/ProductIntegrations'
+import { ProductIntegrations } from '@/pages/productDetails/components/offers/ProductIntegrations'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { formatFitment, formatPrice } from '@/pages/productDetails/product.utils'
 

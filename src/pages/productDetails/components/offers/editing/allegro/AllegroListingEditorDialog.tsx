@@ -9,11 +9,11 @@ import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import { Spinner } from '@/components/ui/spinner'
 import type { AllegroListingEditOptions, AllegroParameterChange, MarketplaceListingDetails, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
+import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/productDetails/hooks/useMarketplaceListingEditor'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { AllegroListingParametersEditor } from './AllegroListingParametersEditor'
 import { normalizeAllegroParameter } from './allegroListingParameter.utils'
-import { ProductImage } from '../ProductImage'
+import { ProductImage } from '@/pages/productDetails/components/ProductImage'
 
 export function AllegroListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
   const { integrationId, id } = listing

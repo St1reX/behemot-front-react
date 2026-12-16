@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import type { useMarketplaceListingPublication } from '../hooks/useMarketplaceListingPublication'
+import type { useMarketplaceListingPublication } from '@/pages/productDetails/hooks/useMarketplaceListingPublication'
 
 export function MarketplaceListingPublicationButton({ listing, publicationChange }: {
   listing: ProductExternalListing

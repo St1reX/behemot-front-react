@@ -7,9 +7,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { ErliListingEditOptions, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '../../hooks/useMarketplaceListingEditor'
+import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/productDetails/hooks/useMarketplaceListingEditor'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
-import { ProductImage } from '../ProductImage'
+import { ProductImage } from '@/pages/productDetails/components/ProductImage'
 import { ErliListingParametersEditor, getErliParameterChanges } from './ErliListingParametersEditor'
 
 const fieldLabels = {

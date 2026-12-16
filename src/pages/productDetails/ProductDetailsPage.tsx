@@ -14,7 +14,7 @@ import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { ProductDetailsEditorDialog } from './components/ProductDetailsEditorDialog'
 import { ProductImage } from './components/ProductImage'
-import { ProductIntegrations } from './components/ProductIntegrations'
+import { ProductIntegrations } from './components/offers/ProductIntegrations'
 import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductDetailsPage() {

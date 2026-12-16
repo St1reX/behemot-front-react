@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { MarketplaceListingDetails, MarketplaceListingImages } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { ProductImage } from './ProductImage'
+import { ProductImage } from '../../ProductImage'
 import '@/pages/product-listing-templates/listing-template.css'
 
 type Description = MarketplaceListingDetails['description']

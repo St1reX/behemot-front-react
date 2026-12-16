@@ -22,11 +22,11 @@ import {
 import { toast } from '@/lib/toast';
 import { useAccess } from '@/hooks/useAccess';
 import type { ProductExternalListing } from '@/types/products/product.types';
-import { useMarketplaceListingPublication } from '../hooks/useMarketplaceListingPublication';
-import { PrestashopListingEditorDialog } from './prestashop/PrestashopListingEditorDialog';
-import { AllegroListingEditorDialog } from './allegro/AllegroListingEditorDialog';
-import { ErliListingEditorDialog } from './erli/ErliListingEditorDialog';
-import { EmagListingEditorDialog } from './emag/EmagListingEditorDialog';
+import { useMarketplaceListingPublication } from '@/pages/productDetails/hooks/useMarketplaceListingPublication';
+import { PrestashopListingEditorDialog } from '../editing/prestashop/PrestashopListingEditorDialog';
+import { AllegroListingEditorDialog } from '../editing/allegro/AllegroListingEditorDialog';
+import { ErliListingEditorDialog } from '../editing/erli/ErliListingEditorDialog';
+import { EmagListingEditorDialog } from '../editing/emag/EmagListingEditorDialog';
 import { MarketplaceListingDetailsContent } from './MarketplaceListingDetailsContent';
 import { MarketplaceListingPublicationButton } from './MarketplaceListingPublicationButton';
 

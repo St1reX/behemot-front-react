@@ -7,9 +7,9 @@ import {
 } from '@/constants/listingPublicationStatuses';
 import { cn } from '@/lib/utils';
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types';
-import { formatMarketplaceListingPrice } from '../product.utils';
+import { formatMarketplaceListingPrice } from '@/pages/productDetails/product.utils';
 import { MarketplaceListingDescriptionPreview } from './MarketplaceListingDescriptionPreview';
-import { ProductImage } from './ProductImage';
+import { ProductImage } from '../../ProductImage';
 
 function DetailFields({ fields }: { fields: { label: string; value: string }[] }) {
    return (

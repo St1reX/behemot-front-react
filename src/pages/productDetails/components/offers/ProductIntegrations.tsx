@@ -15,7 +15,7 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
 import { MarketplaceListingCreateDialog } from './MarketplaceListingCreateDialog'
-import { MarketplaceListingDetailsDialog } from './MarketplaceListingDetailsDialog'
+import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './MarketplaceListingsMergeDialog'
 
 const offerCountPluralRules = new Intl.PluralRules('pl')

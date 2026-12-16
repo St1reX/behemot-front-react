@@ -9,8 +9,8 @@ import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNEL
 import { cn } from '@/lib/utils'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
-import { formatMarketplaceListingPrice } from '../product.utils'
-import { ProductImage } from './ProductImage'
+import { formatMarketplaceListingPrice } from '../../product.utils'
+import { ProductImage } from '../ProductImage'
 
 export interface MarketplaceListingsMergeGroup {
   integrationId: string
