@@ -31,16 +31,12 @@ export function WarehousesPage() {
   })
   const warehouses = query.data ?? []
   const searchPhrase = search.trim().toLocaleLowerCase('pl-PL')
-  const filtered = warehouses.filter((warehouse) => (
-    [warehouse.name, warehouse.postalCode, warehouse.city, warehouse.street, warehouse.buildingNumber]
-      .join(' ').toLocaleLowerCase('pl-PL').includes(searchPhrase)
-  ))
+  const filtered = warehouses.filter((warehouse) => warehouse.name.toLocaleLowerCase('pl-PL').includes(searchPhrase))
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Magazyny"
-        description="Zarządzaj magazynami i ich adresami."
         actions={canCreate && (
           <Button type="button" onClick={() => setEditor({ warehouse: null })}>
             <Plus aria-hidden="true" />Dodaj magazyn
@@ -50,7 +46,7 @@ export function WarehousesPage() {
       <Card className="gap-0 py-0">
         <CardContent className="p-0">
           <ListToolbar
-            search={{ value: search, onChange: setSearch, label: 'Szukaj po nazwie lub adresie', placeholder: 'Szukaj po nazwie lub adresie…' }}
+            search={{ value: search, onChange: setSearch, label: 'Szukaj po nazwie', placeholder: 'Szukaj po nazwie…' }}
             summary={!query.isPending && !query.error && <span>Wyniki: {filtered.length} / {warehouses.length}</span>}
             isFetching={query.isFetching}
             onRefresh={() => { void query.refetch() }}
@@ -70,8 +66,6 @@ export function WarehousesPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-5">Nazwa</TableHead>
-                  <TableHead>Adres</TableHead>
-                  <TableHead className="hidden sm:table-cell">Dodano</TableHead>
                   {(canUpdate || canDelete) && <TableHead className="pr-5 text-right">Akcje</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -79,13 +73,6 @@ export function WarehousesPage() {
                 {filtered.map((warehouse) => (
                   <TableRow key={warehouse.id}>
                     <TableCell className="max-w-xs pl-5 whitespace-normal wrap-anywhere font-medium">{warehouse.name}</TableCell>
-                    <TableCell className="max-w-xs whitespace-normal wrap-anywhere">
-                      <div>{warehouse.street} {warehouse.buildingNumber}</div>
-                      <div className="text-muted-foreground">{warehouse.postalCode} {warehouse.city}</div>
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">
-                      {new Date(warehouse.createdAt).toLocaleDateString('pl-PL')}
-                    </TableCell>
                     {(canUpdate || canDelete) && (
                       <TableCell className="pr-5">
                         <div className="flex justify-end gap-1">

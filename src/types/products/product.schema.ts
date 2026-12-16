@@ -39,7 +39,6 @@ export const productCreateDetailsSchema = productDetailsSchema.required().extend
   customName: requiredText.max(255, 'Nazwa może mieć najwyżej 255 znaków.'),
   sku: requiredText,
   internalNote: requiredText,
-  ean: requiredText,
   warehouseLocation: requiredText,
   price: requiredNumber.pipe(decimal),
   quantity: requiredNumber.pipe(z.number().int('Podaj pełną liczbę sztuk.').min(0).max(2147483647)),

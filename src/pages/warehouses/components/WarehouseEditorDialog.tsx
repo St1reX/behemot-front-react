@@ -12,14 +12,6 @@ import { warehouseSchema } from '@/types/warehouses/warehouse.schema'
 import type { WarehouseInput } from '@/types/warehouses/warehouse.schema'
 import type { Warehouse } from '@/types/warehouses/warehouse.types'
 
-const fields = [
-  { name: 'name', label: 'Nazwa', maxLength: 100 },
-  { name: 'postalCode', label: 'Kod pocztowy', maxLength: 20 },
-  { name: 'city', label: 'Miejscowość', maxLength: 100 },
-  { name: 'street', label: 'Ulica', maxLength: 100 },
-  { name: 'buildingNumber', label: 'Numer budynku', maxLength: 20 },
-] as const
-
 export function WarehouseEditorDialog({ warehouse, onClose }: {
   warehouse: Warehouse | null
   onClose: () => void
@@ -27,13 +19,7 @@ export function WarehouseEditorDialog({ warehouse, onClose }: {
   const queryClient = useQueryClient()
   const { register, handleSubmit, formState: { errors } } = useForm<WarehouseInput>({
     resolver: zodResolver(warehouseSchema),
-    defaultValues: {
-      name: warehouse?.name ?? '',
-      postalCode: warehouse?.postalCode ?? '',
-      city: warehouse?.city ?? '',
-      street: warehouse?.street ?? '',
-      buildingNumber: warehouse?.buildingNumber ?? '',
-    },
+    defaultValues: { name: warehouse?.name ?? '' },
   })
   const mutation = useMutation({
     mutationFn: (values: WarehouseInput) => warehouse
@@ -52,25 +38,16 @@ export function WarehouseEditorDialog({ warehouse, onClose }: {
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!mutation.isPending}>
         <DialogHeader>
           <DialogTitle>{warehouse ? 'Edytuj magazyn' : 'Dodaj magazyn'}</DialogTitle>
-          <DialogDescription>Podaj nazwę i adres magazynu. Wszystkie pola są wymagane.</DialogDescription>
+          <DialogDescription>Podaj nazwę, która pomoże rozpoznać magazyn na liście.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))}>
-          {fields.map((field) => (
-            <div key={field.name} className="grid gap-2">
-              <label htmlFor={`warehouse-${field.name}`} className="text-sm font-medium">{field.label}</label>
-              <Input
-                id={`warehouse-${field.name}`}
-                maxLength={field.maxLength}
-                disabled={mutation.isPending}
-                aria-invalid={Boolean(errors[field.name])}
-                aria-describedby={errors[field.name] ? `warehouse-${field.name}-error` : undefined}
-                {...register(field.name)}
-              />
-              {errors[field.name] && (
-                <p id={`warehouse-${field.name}-error`} className="text-xs text-destructive">{errors[field.name]?.message}</p>
-              )}
-            </div>
-          ))}
+          <div className="grid gap-2">
+            <label htmlFor="warehouse-name" className="text-sm font-medium">Nazwa</label>
+            <Input id="warehouse-name" maxLength={100} disabled={mutation.isPending}
+              aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'warehouse-name-error' : undefined}
+              {...register('name')} />
+            {errors.name && <p id="warehouse-name-error" className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
           <FormActions isPending={mutation.isPending} error={mutation.error?.message} onCancel={onClose} />
         </form>
       </DialogContent>
