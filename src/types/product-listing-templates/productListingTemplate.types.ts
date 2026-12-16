@@ -4,7 +4,7 @@ export interface ProductListingTemplate {
   titleTemplate: string
   summaryTemplate: string
   descriptionTemplate: string
-  department: { id: string; name: string; shortcut: string }
+  department: { id: string; name: string; shortcut: string } | null
   createdAt: string
   updatedAt: string
 }

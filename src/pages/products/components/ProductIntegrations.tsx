@@ -1,33 +1,47 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import type { Product, ProductExternalListing } from '@/types/products/product.types'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
+import { MarketplaceListingCreateDialog } from './MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './MarketplaceListingsMergeDialog'
 
 const offerCountPluralRules = new Intl.PluralRules('pl')
 
-export function ProductIntegrations({ listings, compact = false, productId }: { listings: ProductExternalListing[]; compact?: boolean; productId?: string }) {
+export function ProductIntegrations({ listings, compact = false, product }: { listings: ProductExternalListing[]; compact?: boolean; product?: Product }) {
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
   const [showMergeNotice, setShowMergeNotice] = useState(true)
   const [mergeGroup, setMergeGroup] = useState<MarketplaceListingsMergeGroup | null>(null)
   const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
   const { requirePrivilege } = useAccess()
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  const canMerge = !compact && Boolean(productId) && canReadDetails
+  const canManageListings = !compact && Boolean(product) && canReadDetails
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const canPrepareOffer = canManageListings && product?.isLegacy === true
+  const accountsQuery = useQuery({
+    queryKey: ['marketplaceIntegrations'],
+    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
+    enabled: canPrepareOffer,
+    retry: false,
+  })
+  const linkedAccountIds = new Set(listings.map((listing) => listing.integrationId))
+  const accountsWithoutOffers = canPrepareOffer
+    ? accountsQuery.data?.filter((account) => account.isEnabled && !linkedAccountIds.has(account.id)) ?? []
+    : []
   const groupsByAccount = new Map<string, MarketplaceListingsMergeGroup>()
-  if (canMerge) {
+  if (canManageListings) {
     for (const listing of listings) {
       if (!listing.integration.isEnabled || !listing.externalId || listing.publicationStatus !== LISTING_PUBLICATION_STATUSES.ACTIVE
         || mergeOutcomes.has(listing.id)) continue
@@ -47,6 +61,15 @@ export function ProductIntegrations({ listings, compact = false, productId }: { 
   }
 
   return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-4 @2xl:grid-cols-2'}>
+    {canPrepareOffer && accountsQuery.isPending && (
+      <p role="status" className="col-span-full text-sm text-muted-foreground">Wczytywanie kont integracji…</p>
+    )}
+    {canPrepareOffer && accountsQuery.isError && (
+      <div className="col-span-full flex flex-wrap items-center gap-2">
+        <p role="alert" className="text-sm text-destructive">Nie udało się wczytać kont integracji.</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void accountsQuery.refetch() }}>Ponów</Button>
+      </div>
+    )}
     {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
@@ -133,6 +156,12 @@ export function ProductIntegrations({ listings, compact = false, productId }: { 
               })}
             </ul>
           )}
+          {product && accountsWithoutOffers.filter((account) => account.channel === channel).map((account) => (
+            <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 sm:px-5">
+              <p className="min-w-0 text-sm font-medium wrap-anywhere">{account.name}</p>
+              <MarketplaceListingCreateDialog account={account} product={product} />
+            </div>
+          ))}
         </div>
       )
     })}
@@ -177,8 +206,8 @@ export function ProductIntegrations({ listings, compact = false, productId }: { 
         </DialogContent>
       </Dialog>
     )}
-    {canMerge && productId && mergeGroup && (
-      <MarketplaceListingsMergeDialog group={mergeGroup} productId={productId} onClose={() => setMergeGroup(null)}
+    {canManageListings && product && mergeGroup && (
+      <MarketplaceListingsMergeDialog group={mergeGroup} productId={product.id} onClose={() => setMergeGroup(null)}
         onCompleted={(outcomes) => setMergeOutcomes((previous) => {
           const next = new Map(previous)
           for (const { listingId, status } of outcomes) {

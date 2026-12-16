@@ -31,12 +31,12 @@ export function ProductListingTemplatesPage() {
     retry: false,
   })
   const templates = query.data ?? []
-  const departments = [...new Map(templates.map((template) => [template.department.id, template.department])).values()]
+  const departments = [...new Map(templates.flatMap(({ department }) => department ? [[department.id, department] as const] : [])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
   const phrase = search.trim().toLocaleLowerCase('pl-PL')
-  const selectedDepartmentId = departments.some((department) => department.id === departmentId) ? departmentId : ''
-  const filtered = templates.filter((template) => (!selectedDepartmentId || template.department.id === selectedDepartmentId)
-    && `${template.name} ${template.titleTemplate} ${template.department.name}`.toLocaleLowerCase('pl-PL').includes(phrase))
+  const selectedDepartmentId = departmentId === 'global' || departments.some((department) => department.id === departmentId) ? departmentId : ''
+  const filtered = templates.filter((template) => (!selectedDepartmentId || (template.department?.id ?? 'global') === selectedDepartmentId)
+    && `${template.name} ${template.titleTemplate} ${template.department?.name ?? 'Globalny'}`.toLocaleLowerCase('pl-PL').includes(phrase))
 
   return (
     <div className="space-y-6">
@@ -52,7 +52,8 @@ export function ProductListingTemplatesPage() {
           >
             <NativeSelect aria-label="Filtruj szablony według działu" value={selectedDepartmentId}
               onChange={(event) => setDepartmentId(event.target.value)} className="w-full min-w-0 sm:w-auto sm:max-w-xs">
-              <NativeSelectOption value="">Wszystkie działy</NativeSelectOption>
+              <NativeSelectOption value="">Wszystkie szablony</NativeSelectOption>
+              <NativeSelectOption value="global">Szablony globalne</NativeSelectOption>
               {departments.map((department) => <NativeSelectOption key={department.id} value={department.id}>{department.name}</NativeSelectOption>)}
             </NativeSelect>
           </ListToolbar>
@@ -68,7 +69,7 @@ export function ProductListingTemplatesPage() {
                 <TableCell className="max-w-xs pl-5">
                   <Link to={`/listing-templates/${template.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{template.name}</Link>
                 </TableCell>
-                <TableCell>{template.department.name}</TableCell>
+                <TableCell>{template.department?.name ?? 'Globalny'}</TableCell>
                 <TableCell className="hidden text-muted-foreground lg:table-cell">{new Date(template.updatedAt).toLocaleDateString('pl-PL')}</TableCell>
                 <TableCell className="pr-5"><div className="flex justify-end gap-1">
                   <Button variant="ghost" size="icon" render={<Link to={`/listing-templates/${template.id}`} />} nativeButton={false}

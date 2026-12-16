@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type { Editor } from '@tiptap/core'
 import { ArrowLeft, Eye, Save } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -33,7 +33,7 @@ import './listing-template.css'
 
 function getTemplateValues(template?: ProductListingTemplate): ProductListingTemplateInput {
   return template ? {
-    name: template.name, departmentId: template.department.id,
+    name: template.name, departmentId: template.department?.id ?? '',
     titleTemplate: template.titleTemplate, summaryTemplate: template.summaryTemplate, descriptionTemplate: template.descriptionTemplate,
   } : {
     name: '', departmentId: '',
@@ -72,9 +72,7 @@ export function ProductListingTemplateEditorPage() {
   })
   const error = (id ? template.error : null)
     ?? (!placeholders.data ? placeholders.error : null)
-    ?? (canEdit && canReadDepartments && !departments.data ? departments.error : null)
   const loading = (Boolean(id) && (template.isPending || !template.isFetchedAfterMount)) || placeholders.isPending
-    || (canEdit && canReadDepartments && departments.isPending)
 
   if (!validId) return <p role="alert">Niepoprawny identyfikator szablonu.</p>
   if (error) return (
@@ -83,7 +81,6 @@ export function ProductListingTemplateEditorPage() {
       <Button type="button" variant="outline" onClick={() => {
         if (id) void template.refetch()
         void placeholders.refetch()
-        if (canEdit && canReadDepartments) void departments.refetch()
       }}>Ponów odczyt</Button>
     </div>
   )
@@ -95,15 +92,14 @@ export function ProductListingTemplateEditorPage() {
   )
 
   return <TemplateForm key={id ?? 'new'} template={template.data} placeholders={placeholders.data}
-    departments={departments.data ?? []} canEdit={canEdit} canReadDepartments={canReadDepartments} />
+    departments={departments} canEdit={canEdit} />
 }
 
-function TemplateForm({ template, placeholders, departments, canEdit, canReadDepartments }: {
+function TemplateForm({ template, placeholders, departments, canEdit }: {
   template?: ProductListingTemplate
   placeholders: ListingPlaceholder[]
-  departments: Department[]
+  departments: Pick<UseQueryResult<Department[]>, 'data' | 'isError' | 'refetch'>
   canEdit: boolean
-  canReadDepartments: boolean
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -148,9 +144,10 @@ function TemplateForm({ template, placeholders, departments, canEdit, canReadDep
       && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search)
   })
   const disabled = !canEdit || mutation.isPending
-  const departmentOptions = template && !departments.some((department) => department.id === template.department.id)
-    ? [template.department, ...departments] : departments
-  const noDepartmentAvailable = !template && (!canReadDepartments || departments.length === 0)
+  const currentDepartment = template?.department
+  const departmentList = departments.data ?? []
+  const departmentOptions = currentDepartment && !departmentList.some((department) => department.id === currentDepartment.id)
+    ? [currentDepartment, ...departmentList] : departmentList
 
   function insertPlaceholder(name: string) {
     const editor = activeEditor.current
@@ -166,7 +163,7 @@ function TemplateForm({ template, placeholders, departments, canEdit, canReadDep
         actions={<FormActions layout="inline" isPending={mutation.isPending}
           onCancel={() => { void navigate('/listing-templates') }}
           cancelLabel={<><ArrowLeft aria-hidden="true" />Wróć do listy</>}
-          showSubmit={canEdit} submitDisabled={noDepartmentAvailable}
+          showSubmit={canEdit}
           submitLabel={<><Save aria-hidden="true" />Zapisz szablon</>}
           pendingLabel={<><Save aria-hidden="true" />Zapisywanie…</>}
           submitProps={{ form: 'listing-template-form' }}>
@@ -198,23 +195,20 @@ function TemplateForm({ template, placeholders, departments, canEdit, canReadDep
               {errors.name && <p id="template-name-error" className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="template-department" className="text-sm font-medium">Dział</label>
-              {canReadDepartments && canEdit ? (
-                <NativeSelect id="template-department" {...register('departmentId')}
-                  aria-invalid={Boolean(errors.departmentId)} aria-describedby={errors.departmentId ? 'template-department-error' : undefined}
-                  className="w-full">
-                  <NativeSelectOption value="">Wybierz dział</NativeSelectOption>
-                  {departmentOptions.map((department) => <NativeSelectOption key={department.id} value={department.id}>{department.name} ({department.shortcut})</NativeSelectOption>)}
-                </NativeSelect>
-              ) : (
-                <>
-                  <Input id="template-department" readOnly value={template?.department.name ?? 'Brak dostępu do działów'} />
-                  <input type="hidden" {...register('departmentId')} />
-                </>
-              )}
+              <label htmlFor="template-department" className="text-sm font-medium">Dział (opcjonalnie)</label>
+              <NativeSelect id="template-department" {...register('departmentId')}
+                aria-invalid={Boolean(errors.departmentId)} aria-describedby={errors.departmentId ? 'template-department-error' : undefined}
+                className="w-full">
+                <NativeSelectOption value="">Wszystkie działy (szablon globalny)</NativeSelectOption>
+                {departmentOptions.map((department) => <NativeSelectOption key={department.id} value={department.id}>{department.name} ({department.shortcut})</NativeSelectOption>)}
+              </NativeSelect>
               {errors.departmentId && <p id="template-department-error" className="text-xs text-destructive">{errors.departmentId.message}</p>}
-              {canEdit && !canReadDepartments && <p className="text-xs text-muted-foreground">Brak uprawnień do listy działów.{template ? ' Zachowano obecny dział.' : ' Do utworzenia szablonu potrzebujesz odczytu działów.'}</p>}
-              {canEdit && canReadDepartments && departments.length === 0 && <p className="text-xs text-muted-foreground">Brak działów. Przed utworzeniem szablonu dodaj dział.</p>}
+              {departments.isError && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-xs text-destructive">Nie udało się wczytać listy działów.</p>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { void departments.refetch() }}>Ponów</Button>
+                </div>
+              )}
             </div>
           </fieldset>
           {(Object.keys(LISTING_FIELD_LABELS) as ListingTemplateField[]).map((name) => (

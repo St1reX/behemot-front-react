@@ -14,11 +14,13 @@ export const productListingTemplateApiClient = {
     return data
   },
   async create(input: ProductListingTemplateInput): Promise<ProductListingTemplate> {
-    const { data } = await apiHttp.post<ProductListingTemplate>('/product-listing-template', input, { showErrorToast: false })
+    const { data } = await apiHttp.post<ProductListingTemplate>('/product-listing-template',
+      { ...input, departmentId: input.departmentId || null }, { showErrorToast: false })
     return data
   },
   async update(id: string, input: ProductListingTemplateInput): Promise<ProductListingTemplate> {
-    const { data } = await apiHttp.put<ProductListingTemplate>(`/product-listing-template/${id}`, input, { showErrorToast: false })
+    const { data } = await apiHttp.put<ProductListingTemplate>(`/product-listing-template/${id}`,
+      { ...input, departmentId: input.departmentId || null }, { showErrorToast: false })
     return data
   },
   async remove(id: string): Promise<void> {
