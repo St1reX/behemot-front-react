@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingSetupParameter, MarketplaceListingSetupParameters } from '@/types/marketplaceIntegrations/offers/offers.types'
 
@@ -25,10 +26,11 @@ function getSharedParameters(results: MarketplaceListingSetupParameters[]): Mark
       accountField?.dictionary.some((item) => item.id === choice.id
         && JSON.stringify([...(item.dependsOnValueIds ?? [])].sort()) === JSON.stringify([...(choice.dependsOnValueIds ?? [])].sort())),
     ))
-    const editable = sameRules && accountFields.every((accountField) => accountField?.editable)
+    const availableOnAllAccounts = accountFields.every((accountField) => accountField?.editable)
+    const editable = sameRules && availableOnAllAccounts
       && (field.type !== 'dictionary' || dictionary.length > 0)
-    if (!editable && accountFields.some((accountField) => accountField?.editable)) {
-      warnings.add('Niektóre pola mają inne opcje na różnych kontach. Odznacz „Ustaw kategorię i parametry tylko raz”, żeby wypełnić je osobno.')
+    if (!availableOnAllAccounts && accountFields.some((accountField) => accountField?.editable)) {
+      warnings.add('Niektóre parametry są dostępne do uzupełnienia tylko na części kont. Odznacz „Ustaw kategorię i parametry tylko raz”, żeby wypełnić je osobno.')
     }
     return { ...field, required: accountFields.some((accountField) => accountField?.required), dictionary, editable }
   })
@@ -38,14 +40,35 @@ function getSharedParameters(results: MarketplaceListingSetupParameters[]): Mark
 
 export function useProductCreateListingParameters(integrations: MarketplaceIntegrationListItem[], categoryId: string | undefined, active: boolean) {
   const integrationIds = integrations.map(({ id }) => id)
+  const sharedEmag = integrations.length > 1 && integrations[0].channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG
   return useQuery({
     queryKey: ['marketplace-listing-creation', integrationIds, 'parameters', categoryId],
     queryFn: async ({ signal }) => {
       if (!categoryId) throw new Error('Najpierw wybierz kategorię.')
       const results = await Promise.all(integrationIds.map((id) =>
-        marketplaceOffersApiClient.getListingCreationParameters(id, categoryId, signal),
+        marketplaceOffersApiClient.getListingCreationParameters(id, categoryId, signal, sharedEmag ? { includeOptional: true } : undefined),
       ))
-      return results.length === 1 ? results[0] : getSharedParameters(results)
+      if (!sharedEmag) return results.length === 1 ? results[0] : getSharedParameters(results)
+
+      const requiredIds = new Set(results.flatMap(({ parameters }) =>
+        parameters.filter(({ required }) => required).map(({ id }) => id),
+      ))
+      const sharedResults = await Promise.all(results.map(async ({ parameters, warnings }, index) => {
+        const relevantFields = parameters.filter(({ id }) => requiredIds.has(id))
+        const optionalDictionaryIds = relevantFields.filter(({ required, editable, type }) => !required && editable && type === 'dictionary')
+          .map(({ id }) => id)
+        if (!optionalDictionaryIds.length) return { parameters: relevantFields, warnings }
+
+        const extra = await marketplaceOffersApiClient.getListingCreationParameters(integrationIds[index], categoryId, signal, {
+          parameterIds: optionalDictionaryIds.join(','),
+        })
+        const extraFields = new Map(extra.parameters.map((field) => [field.id, field]))
+        return {
+          parameters: relevantFields.map((field) => extraFields.get(field.id) ?? field),
+          warnings: [...warnings, ...extra.warnings],
+        }
+      }))
+      return getSharedParameters(sharedResults)
     },
     enabled: active && integrationIds.length > 0 && Boolean(categoryId),
     staleTime: 5 * 60_000,

@@ -215,15 +215,6 @@ export interface MarketplaceListingCategorySearch {
   error: string | null
 }
 
-export const marketplaceListingCategorySearchEventSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('category'),
-    category: z.object({ id: z.string(), name: z.string(), leaf: z.boolean(), path: z.string().optional() }),
-  }),
-  z.object({ type: z.literal('snapshot'), indexing: z.boolean(), error: z.string().nullable() }),
-  z.object({ type: z.literal('heartbeat') }),
-])
-
 export interface MarketplaceListingSetupParameter extends Pick<AllegroListingParameter,
   'id' | 'name' | 'type' | 'unit' | 'required' | 'dictionary' | 'restrictions' | 'editable'> {
   requiredIf?: AllegroListingParameter['requiredIf']
@@ -267,6 +258,12 @@ const progressFields = {
   processed: z.number().int().nonnegative(),
   total: z.number().int().nonnegative().nullable(),
   counts: countsSchema,
+  categories: z.object({
+    processed: z.number().int().nonnegative(),
+    pages: z.number().int().nonnegative(),
+    remainingBranches: z.number().int().nonnegative().optional(),
+    reused: z.boolean().optional(),
+  }).optional(),
 }
 
 export const marketplaceListingsSyncEventSchema = z.discriminatedUnion('type', [

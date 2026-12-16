@@ -1,10 +1,7 @@
 import { apiHttp } from '@/api/http'
-import { ApiError } from '@/api/errors'
 import { createMultipartFormData } from '@/api/files/multipart'
-import { readNdjsonStream } from '@/api/streams/readNdjsonStream'
-import { marketplaceListingCategorySearchEventSchema } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type {
-  MarketplaceListingCategory, MarketplaceListingCategorySearch, MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions,
+  MarketplaceListingCategorySearch, MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions,
   MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview,
   MarketplaceListingPublication, MarketplaceListingPublicationTarget, MarketplaceListingSetupParameters, MarketplaceListingUpdate,
   MarketplaceListingsSyncProgress,
@@ -13,34 +10,18 @@ import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
   async searchListingCreationCategories(integrationId: string,
-    params: { search?: string; parentId?: string; root?: boolean; retry?: boolean },
-    onSnapshot: (snapshot: MarketplaceListingCategorySearch) => void, signal: AbortSignal) {
-    const { data } = await apiHttp.get<ReadableStream<Uint8Array>>(
+    params: { search?: string; parentId?: string; root?: boolean }, signal: AbortSignal) {
+    const { data } = await apiHttp.get<MarketplaceListingCategorySearch>(
       `/marketplace-integrations/${encodeURIComponent(integrationId)}/listing-options/categories/search`,
-      {
-        params, signal, adapter: 'fetch', responseType: 'stream', timeout: 0, showErrorToast: false,
-        headers: { Accept: 'application/x-ndjson' },
-      },
+      { params, signal, showErrorToast: false },
     )
-    let categories: MarketplaceListingCategory[] = []
-    let complete = false
-    await readNdjsonStream(data, (message) => {
-      const event = marketplaceListingCategorySearchEventSchema.safeParse(message)
-      if (!event.success) throw new ApiError('Serwer zwrócił nieprawidłowe dane katalogu kategorii.')
-      if (event.data.type === 'category') categories.push(event.data.category)
-      if (event.data.type === 'snapshot') {
-        const { indexing, error } = event.data
-        onSnapshot({ categories, indexing, error })
-        categories = []
-        complete = !indexing
-      }
-    })
-    if (!complete) throw new ApiError('Połączenie przerwano w trakcie pobierania kategorii.')
+    return data
   },
-  async getListingCreationParameters(integrationId: string, categoryId: string, signal?: AbortSignal) {
+  async getListingCreationParameters(integrationId: string, categoryId: string, signal?: AbortSignal,
+    params?: { includeOptional?: true; parameterIds?: string }) {
     const { data } = await apiHttp.get<MarketplaceListingSetupParameters>(
       `/marketplace-integrations/${encodeURIComponent(integrationId)}/listing-options/categories/${encodeURIComponent(categoryId)}/parameters`,
-      { signal, showErrorToast: false, timeout: 30_000 },
+      { params, signal, showErrorToast: false, timeout: 120_000 },
     )
     return data
   },
@@ -97,13 +78,13 @@ export const marketplaceOffersApiClient = {
   },
   async getListingEditFeatures<Features = MarketplaceListingEditFeatures>(integrationId: string, listingId: string, signal?: AbortSignal): Promise<Features> {
     const { data } = await apiHttp.get<Features>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}/edit-options/features`, {
-      signal, showErrorToast: false, timeout: 60_000,
+      signal, showErrorToast: false, timeout: 120_000,
     })
     return data
   },
   async updateListing(integrationId: string, listingId: string, input: MarketplaceListingUpdate): Promise<MarketplaceListingDetails> {
     const { data } = await apiHttp.patch<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, input, {
-      showErrorToast: false, timeout: 120_000,
+      showErrorToast: false, timeout: input.emag?.parameters ? 240_000 : 120_000,
     })
     return data
   },

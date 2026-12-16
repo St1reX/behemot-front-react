@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingCategorySearch } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -8,7 +8,6 @@ export function useProductCreateCategorySearch(
 ) {
   const accountIds = integrations.map(({ id }) => id).join(',')
   const [attempt, setAttempt] = useState(0)
-  const retryRequested = useRef(false)
   const requestKey = JSON.stringify([accountIds, search, parentId, root, attempt])
   const [state, setState] = useState<{ key: string; snapshots: Map<string, MarketplaceListingCategorySearch> }>()
 
@@ -16,8 +15,6 @@ export function useProductCreateCategorySearch(
     if (!enabled || !accountIds) return
     const controller = new AbortController()
     const snapshots = new Map<string, MarketplaceListingCategorySearch>()
-    const retry = retryRequested.current
-    retryRequested.current = false
     const updateSnapshot = (id: string, snapshot: MarketplaceListingCategorySearch) => {
       if (controller.signal.aborted) return
       snapshots.set(id, snapshot)
@@ -26,11 +23,10 @@ export function useProductCreateCategorySearch(
 
     for (const id of accountIds.split(',')) {
       void marketplaceOffersApiClient.searchListingCreationCategories(id,
-        { search: search || undefined, parentId, root: root || undefined, retry: retry || undefined },
-        (snapshot) => updateSnapshot(id, snapshot), controller.signal,
-      ).catch((error: unknown) => {
+        { search: search || undefined, parentId, root: root || undefined }, controller.signal,
+      ).then((snapshot) => updateSnapshot(id, snapshot)).catch((error: unknown) => {
         updateSnapshot(id, {
-          categories: snapshots.get(id)?.categories ?? [],
+          categories: [],
           indexing: false,
           error: error instanceof Error ? error.message : 'Nie udało się połączyć z katalogiem kategorii.',
         })
@@ -55,11 +51,8 @@ export function useProductCreateCategorySearch(
 
   return {
     categories,
-    loading: pending || results.some(({ indexing }) => indexing),
+    loading: pending,
     errors: results.flatMap(({ name, error }) => error ? [integrations.length > 1 ? `${name}: ${error}` : error] : []),
-    retry: () => {
-      retryRequested.current = true
-      setAttempt((current) => current + 1)
-    },
+    retry: () => setAttempt((current) => current + 1),
   }
 }

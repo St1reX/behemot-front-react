@@ -98,7 +98,7 @@ export function ProductCreateCategoryPicker({ active, integrations, selected, on
           )}
           {loading && (
             <p role="status" className="text-xs text-muted-foreground">
-              {categories.length ? 'Katalog jest jeszcze wczytywany. Wyniki będą się uzupełniać.' : 'Przeszukujemy katalog kategorii…'}
+              Przeszukujemy katalog kategorii…
             </p>
           )}
           {errors.length > 0 && (
