@@ -1,6 +1,6 @@
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, SearchX } from 'lucide-react'
+import { ArrowRight, Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -9,14 +9,19 @@ import { ListToolbar } from '@/components/common/ListToolbar'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ACTIONS } from '@/constants/actions'
+import { ENTITIES } from '@/constants/entities'
+import { useAccess } from '@/hooks/useAccess'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ProductImage } from './components/ProductImage'
-import { ProductIntegrations } from './components/ProductIntegrations'
+import { ProductImage } from '@/pages/productDetails/components/ProductImage'
+import { ProductIntegrations } from '@/pages/productDetails/components/ProductIntegrations'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
-import { formatFitment, formatPrice } from './product.utils'
+import { formatFitment, formatPrice } from '@/pages/productDetails/product.utils'
 
 export function ProductsPage() {
+  const { requirePrivilege } = useAccess()
+  const canCreate = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`)
   const [search, setSearch] = useState('')
   const [channel, setChannel] = useState('')
   const [stock, setStock] = useState('')
@@ -33,7 +38,8 @@ export function ProductsPage() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   return <div className="space-y-6">
-    <PageHeader title="Produkty" description="Jeden katalog produktów. Wszystkie dopasowania i kanały sprzedaży w jednym miejscu." />
+    <PageHeader title="Produkty" description="Jeden katalog produktów. Wszystkie dopasowania i kanały sprzedaży w jednym miejscu."
+      actions={canCreate && <Button nativeButton={false} render={<Link to="/products/new" />}><Plus aria-hidden="true" /> Dodaj produkt</Button>} />
     <div className="grid gap-3 sm:grid-cols-3">
       {[
         ['Produkty w katalogu', products.length, 'Unikalne numery SKU'],

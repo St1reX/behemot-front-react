@@ -14,13 +14,17 @@ export const generalRoutes: RouteObject[] = [
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.READ}`} />,
             children: [
-              { path: '/products', lazy: async () => ({ Component: (await import('@/pages/products/ProductsPage')).ProductsPage }) },
+              { path: '/products', lazy: async () => ({ Component: (await import('@/pages/productList/ProductsPage')).ProductsPage }) },
               {
                 path: '/products/:id',
                 handle: { fullWidth: true },
-                lazy: async () => ({ Component: (await import('@/pages/products/ProductDetailsPage')).ProductDetailsPage }),
+                lazy: async () => ({ Component: (await import('@/pages/productDetails/ProductDetailsPage')).ProductDetailsPage }),
               },
             ],
+          },
+          {
+            element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`} />,
+            children: [{ path: '/products/new', lazy: async () => ({ Component: (await import('@/pages/productCreate/ProductCreatePage')).ProductCreatePage }) }],
           },
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`} />,

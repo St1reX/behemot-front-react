@@ -1,0 +1,189 @@
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { PageHeader } from '@/components/common/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ACTIONS } from '@/constants/actions'
+import { ENTITIES } from '@/constants/entities'
+import { useAccess } from '@/hooks/useAccess'
+import { VehicleEditorDialog } from '@/pages/vehicles/components/VehicleEditorDialog'
+import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
+import type { CarGeneration, CarModel, VehicleEditorState, VehicleRecord } from '@/types/vehicles/vehicle.types'
+import { useProductFitmentCatalog } from './hooks/useProductFitmentCatalog'
+
+export function ProductCreatePage() {
+  const { requirePrivilege } = useAccess()
+  const [brandId, setBrandId] = useState('')
+  const [modelId, setModelId] = useState('')
+  const [production, setProduction] = useState('')
+  const [editor, setEditor] = useState<VehicleEditorState | null>(null)
+  const [fitments, setFitments] = useState<{ id: string; model: CarModel; generation: CarGeneration | null }[]>([])
+  const [primaryId, setPrimaryId] = useState<string>()
+  const { brands, models, generations, canReadModels, canReadGenerations } = useProductFitmentCatalog(brandId, modelId)
+
+  const brand = brands.data?.find(({ id }) => id === brandId)
+  const model = models.data?.find(({ id }) => id === modelId)
+  const generation = generations.data?.find(({ id }) => id === production)
+  const mainFitmentId = fitments.find(({ id }) => id === primaryId)?.id ?? fitments[0]?.id
+  const modelFitments = fitments.filter((fitment) => fitment.model.id === modelId)
+  const overlap = modelFitments.some((fitment) => !fitment.generation || production === 'all' || fitment.generation.id === production)
+  const failedQuery = (brands.isError && brands) || (brandId && models.isError && models)
+    || (modelId && canReadGenerations && generations.isError && generations)
+
+  function chooseBrand(id: string) {
+    setBrandId(id)
+    chooseModel('')
+  }
+
+  function chooseModel(id: string) {
+    setModelId(id)
+    setProduction('')
+  }
+
+  function selectSavedVehicle(record: VehicleRecord) {
+    switch (record.type) {
+      case 'brand':
+        chooseBrand(record.item.id)
+        break
+      case 'model':
+        chooseModel(record.item.id)
+        break
+      case 'generation':
+        setProduction(record.item.id)
+        break
+    }
+  }
+
+  function addFitment() {
+    if (!model || (production !== 'all' && !generation) || overlap) return
+    setFitments((current) => [...current, { id: generation?.id ?? model.id, model, generation: generation ?? null }])
+    setProduction('')
+  }
+
+  return (
+    <div className="space-y-6">
+      <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
+        <ArrowLeft aria-hidden="true" /> Wróć do produktów
+      </Button>
+      <PageHeader title="Dodaj produkt" />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Krok 1. Do jakich samochodów pasuje produkt?</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Dodaj wszystkie modele samochodów, do których pasuje ten produkt. Dla każdego modelu przygotujesz osobną ofertę.
+            Jeśli modelu brakuje na liście, wybierz jego markę i kliknij „Dodaj brakujący model”.
+          </p>
+          {!canReadModels ? (
+            <p role="alert" className="text-sm text-destructive">Do wyboru dopasowań potrzebujesz dostępu do listy marek i modeli.</p>
+          ) : (
+            <>
+              <div className="grid items-start gap-4 md:grid-cols-3">
+                <div className="space-y-2">
+                  <label htmlFor="fitment-brand" className="text-sm font-medium">Marka samochodu</label>
+                  <SearchableSelect id="fitment-brand" value={brandId} clearable
+                    placeholder={brands.isPending ? 'Wczytywanie marek…' : 'Wpisz nazwę marki'}
+                    disabled={brands.isPending || (brands.isError && !brands.data)} onChange={chooseBrand}
+                    options={(brands.data ?? []).map(({ id, name }) => ({ id, label: name }))} />
+                  {brands.isSuccess && requirePrivilege(`${ENTITIES.CAR_BRAND}:${ACTIONS.CREATE}`) && (
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0"
+                      onClick={() => setEditor({ type: 'brand' })}>Dodaj brakującą markę</Button>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="fitment-model" className="text-sm font-medium">Model samochodu</label>
+                  <SearchableSelect id="fitment-model" value={modelId} clearable
+                    placeholder={brand ? models.isPending ? 'Wczytywanie modeli…' : 'Wpisz nazwę modelu' : 'Najpierw wybierz markę'}
+                    disabled={!brand || models.isPending || (models.isError && !models.data)} onChange={chooseModel}
+                    options={(models.data ?? []).map(({ id, name }) => ({ id, label: name }))} />
+                  {brand && models.isSuccess && requirePrivilege(`${ENTITIES.CAR_MODEL}:${ACTIONS.CREATE}`) && (
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0"
+                      onClick={() => setEditor({ type: 'model', carBrand: brand })}>Dodaj brakujący model</Button>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="fitment-production" className="text-sm font-medium">Roczniki, do których pasuje</label>
+                  <NativeSelect id="fitment-production" className="w-full" disabled={!model} value={production}
+                    onChange={(event) => setProduction(event.target.value)}>
+                    <NativeSelectOption value="">{model ? 'Wybierz roczniki' : 'Najpierw wybierz model'}</NativeSelectOption>
+                    <NativeSelectOption value="all">Wszystkie roczniki tego modelu</NativeSelectOption>
+                    {canReadGenerations && generations.data?.map((item) => (
+                      <NativeSelectOption key={item.id} value={item.id}>{getVehicleLabel({ type: 'generation', item })}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  {model && canReadGenerations && generations.isPending && (
+                    <p role="status" className="text-xs text-muted-foreground">Wczytywanie roczników…</p>
+                  )}
+                  {model && canReadGenerations && generations.isSuccess && requirePrivilege(`${ENTITIES.CAR_GENERATION}:${ACTIONS.CREATE}`) && (
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0"
+                      onClick={() => setEditor({ type: 'generation', carModel: model })}>Dodaj brakujące roczniki</Button>
+                  )}
+                </div>
+              </div>
+              {failedQuery && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-sm text-destructive">{failedQuery.error?.message}</p>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { void failedQuery.refetch() }}>Ponów pobieranie</Button>
+                </div>
+              )}
+              {production && overlap && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {production === 'all' && modelFitments.every((fitment) => fitment.generation)
+                    ? 'Na liście są już wybrane roczniki tego modelu. Usuń je, jeśli chcesz wskazać wszystkie roczniki.'
+                    : 'To dopasowanie jest już uwzględnione na liście.'}
+                </p>
+              )}
+              <Button type="button" disabled={!model || (production !== 'all' && !generation) || overlap} onClick={addFitment}>
+                <Plus aria-hidden="true" /> Dodaj dopasowanie
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Wybrane dopasowania</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {fitments.length === 0 ? <p className="text-sm text-muted-foreground">Dodane modele i roczniki pojawią się tutaj.</p> : (
+            <ul className="divide-y border-t" aria-label="Wybrane dopasowania">
+              {fitments.map(({ id, model, generation }) => {
+                const name = `${model.carBrand.name} ${model.name}`
+                const years = generation ? getVehicleLabel({ type: 'generation', item: generation }) : 'Wszystkie roczniki'
+                return (
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="min-w-0 wrap-anywhere">
+                      <p className="font-medium">{name}</p>
+                      <p className="text-sm text-muted-foreground">{years}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="radio" name="primary-fitment" checked={id === mainFitmentId} onChange={() => setPrimaryId(id)}
+                          aria-label={`Ustaw jako główne dopasowanie: ${name}, ${years}`} className="accent-primary" />
+                        Główne dopasowanie
+                      </label>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń dopasowanie: ${name}, ${years}`}
+                        onClick={() => {
+                          setFitments((current) => current.filter((fitment) => fitment.id !== id))
+                          if (id === primaryId) setPrimaryId(undefined)
+                        }}>
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+      {editor && <VehicleEditorDialog editor={editor} onClose={() => setEditor(null)} onSaved={selectSavedVehicle} />}
+    </div>
+  )
+}

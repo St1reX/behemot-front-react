@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
 import { generationYearsSchema, vehicleNameSchema } from '@/types/vehicles/vehicle.schema'
 import type { GenerationYearsInput, VehicleNameInput } from '@/types/vehicles/vehicle.schema'
-import type { CarGenerationInput, CarModelInput, VehicleEditorState } from '@/types/vehicles/vehicle.types'
+import type { CarGenerationInput, CarModelInput, VehicleEditorState, VehicleRecord } from '@/types/vehicles/vehicle.types'
 
 type SaveRequest =
   | { type: 'brand'; id?: string; data: VehicleNameInput }
@@ -91,31 +91,34 @@ function GenerationForm({ initialValues, onSubmit, ...actions }: FormActionsProp
   )
 }
 
-export function VehicleEditorDialog({ editor, onClose }: {
+export function VehicleEditorDialog({ editor, onClose, onSaved }: {
   editor: VehicleEditorState
   onClose: () => void
+  onSaved?: (record: VehicleRecord) => void
 }) {
   const queryClient = useQueryClient()
   const [currentYear] = useState(() => new Date().getFullYear())
   const mutation = useMutation({
-    mutationFn: async (request: SaveRequest): Promise<void> => {
+    mutationFn: async (request: SaveRequest): Promise<VehicleRecord> => {
       switch (request.type) {
         case 'brand':
-          if (request.id) await vehicleApiClient.brands.update(request.id, request.data)
-          else await vehicleApiClient.brands.create(request.data)
-          break
+          return { type: 'brand', item: request.id
+            ? await vehicleApiClient.brands.update(request.id, request.data)
+            : await vehicleApiClient.brands.create(request.data) }
         case 'model':
-          if (request.id) await vehicleApiClient.models.update(request.id, request.data)
-          else await vehicleApiClient.models.create(request.data)
-          break
+          return { type: 'model', item: request.id
+            ? await vehicleApiClient.models.update(request.id, request.data)
+            : await vehicleApiClient.models.create(request.data) }
         case 'generation':
-          if (request.id) await vehicleApiClient.generations.update(request.id, request.data)
-          else await vehicleApiClient.generations.create(request.data)
+          return { type: 'generation', item: request.id
+            ? await vehicleApiClient.generations.update(request.id, request.data)
+            : await vehicleApiClient.generations.create(request.data) }
       }
     },
     retry: false,
-    onSuccess: async () => {
+    onSuccess: async (record) => {
       await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+      onSaved?.(record)
       toast.add({ type: 'success', title: 'Zmiany zostały zapisane.' })
       onClose()
     },
