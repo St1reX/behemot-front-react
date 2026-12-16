@@ -38,11 +38,15 @@ function getSharedParameters(results: MarketplaceListingSetupParameters[]): Mark
   return { parameters, warnings: [...warnings] }
 }
 
+export function productCreateListingParametersKey(integrationIds: string[], categoryId: string | undefined) {
+  return ['marketplace-listing-creation', integrationIds, 'parameters', categoryId]
+}
+
 export function useProductCreateListingParameters(integrations: MarketplaceIntegrationListItem[], categoryId: string | undefined, active: boolean) {
   const integrationIds = integrations.map(({ id }) => id)
   const sharedEmag = integrations.length > 1 && integrations[0].channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG
   return useQuery({
-    queryKey: ['marketplace-listing-creation', integrationIds, 'parameters', categoryId],
+    queryKey: productCreateListingParametersKey(integrationIds, categoryId),
     queryFn: async ({ signal }) => {
       if (!categoryId) throw new Error('Najpierw wybierz kategorię.')
       const results = await Promise.all(integrationIds.map((id) =>

@@ -4,6 +4,7 @@ import type { ListingPublicationStatus } from '@/constants/listingPublicationSta
 import type { ProductSide } from '@/constants/productSides'
 import type { CarGeneration, CarModel } from '@/types/vehicles/vehicle.types'
 import type { MarketplaceListingCategory, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { ProductCreateDetails } from './product.schema'
 
 export interface ProductFitment {
   id: string
@@ -23,9 +24,25 @@ export interface ProductCreateOfferSettings {
   category?: MarketplaceListingCategory
   parameterValues: ReadonlyMap<string, MarketplaceListingParameterValue>
 }
+export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
+  productFitments: { carBrandId: string; carModelId: string; carGenerationId: string | null; isPrimary: boolean }[]
+  listingCreation?: {
+    includePhotosInDescription: boolean
+    integrations: ProductCreateListingInput[]
+  }
+}
+
+export interface ProductCreateListingInput {
+  integrationId: string
+  categoryId: string
+  shippingRateId?: string
+  parameters: { id: string; value: MarketplaceListingParameterValue }[]
+}
+
 export interface ProductExternalListing {
   id: string
   integrationId: string
+  fitmentIds: string[]
   integration: { id: string; name: string; isEnabled: boolean }
   lastSyncedContentVersion: number | null
   channel: MarketplaceIntegrationChannel

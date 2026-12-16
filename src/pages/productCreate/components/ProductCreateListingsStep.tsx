@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
@@ -10,7 +10,10 @@ import { ENTITIES } from '@/constants/entities'
 import { MARKETPLACE_INTEGRATION_CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import type { ProductCreateOfferSettings } from '@/types/products/product.types'
+import type { ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
+import type { MarketplaceListingSetupParameters } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/pages/productDetails/components/offers/editing/allegro/allegroListingParameter.utils'
+import { productCreateListingParametersKey } from '../hooks/useProductCreateListingParameters'
 import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 
 const availableChannels = new Set<MarketplaceIntegrationChannel>([
@@ -20,24 +23,30 @@ const availableChannels = new Set<MarketplaceIntegrationChannel>([
 ])
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
 
-export function ProductCreateListingsStep({ active, includePhotosInDescription, onPhotosSettingChange, onBack }: {
+export function ProductCreateListingsStep({ active, includePhotosInDescription, onPhotosSettingChange, onBack, onSave, saving, saveError }: {
   active: boolean
   includePhotosInDescription: boolean
   onPhotosSettingChange: (value: boolean) => void
   onBack: () => void
+  onSave: (integrations: ProductCreateListingInput[]) => void
+  saving: boolean
+  saveError?: string
 }) {
+  const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
   const [shareWithinChannel, setShareWithinChannel] = useState(true)
   const [drafts, setDrafts] = useState(new Map<string, ProductCreateOfferSettings>())
   const [shippingRates, setShippingRates] = useState(new Map<string, string>())
+  const [settingsError, setSettingsError] = useState<string>()
   const canRead = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
+  const canCreateDrafts = canRead && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   const accounts = useQuery({
     queryKey: ['marketplaceIntegrations'],
     queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
     enabled: active && canRead,
     retry: false,
   })
-  const integrations = canRead ? (accounts.data ?? []).filter(({ isEnabled, channel }) =>
+  const integrations = canCreateDrafts ? (accounts.data ?? []).filter(({ isEnabled, channel }) =>
     isEnabled && availableChannels.has(channel),
   ) : []
   const byChannel = new Map<MarketplaceIntegrationChannel, MarketplaceIntegrationListItem[]>()
@@ -70,6 +79,44 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
     setShareWithinChannel(checked)
   }
 
+  function save() {
+    setSettingsError(undefined)
+    const offers: ProductCreateListingInput[] = []
+    for (const group of groups) {
+      const { category, parameterValues } = drafts.get(group.key) ?? emptySettings
+      const accountNames = group.integrations.map(({ name }) => name).join(', ')
+      if (!category) {
+        setSettingsError(`Wybierz kategorię oferty dla konta: ${accountNames}.`)
+        return
+      }
+      const integrationIds = group.integrations.map(({ id }) => id)
+      const options = queryClient.getQueryData<MarketplaceListingSetupParameters>(productCreateListingParametersKey(integrationIds, category.id))
+      if (!options) {
+        setSettingsError(`Przed zapisaniem wczytaj parametry kategorii dla konta: ${accountNames}.`)
+        return
+      }
+      const getValue = (id: string) => parameterValues.get(id) ?? null
+      const fields = options.parameters.filter((field) =>
+        !field.displayedIf || matchesAllegroParameterCondition(field.displayedIf, getValue),
+      )
+      const missing = fields.find((field) => field.editable
+        && (field.required || (field.requiredIf && matchesAllegroParameterCondition(field.requiredIf, getValue)))
+        && !normalizeAllegroParameter(getValue(field.id)))
+      if (missing) {
+        setSettingsError(`Uzupełnij wymagany parametr „${missing.name}” dla konta: ${accountNames}.`)
+        return
+      }
+      const parameters = fields.flatMap(({ id, editable }) => {
+        const value = editable ? normalizeAllegroParameter(getValue(id)) : null
+        return value ? [{ id, value }] : []
+      })
+      offers.push(...integrationIds.map((integrationId) => ({
+        integrationId, categoryId: category.id, parameters, shippingRateId: shippingRates.get(integrationId) || undefined,
+      })))
+    }
+    onSave(offers)
+  }
+
   return (
     <div hidden={!active} className="space-y-6">
       <Card>
@@ -97,15 +144,15 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
           </div>
         </CardContent>
       </Card>
-      {!canRead && <p role="alert" className="text-sm text-destructive">Brak uprawnienia do odczytu integracji.</p>}
-      {canRead && accounts.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie kont integracji…</p>}
-      {canRead && accounts.isError && (
+      {!canCreateDrafts && <p className="text-sm text-muted-foreground">Masz możliwość zapisania produktu w Behemocie. Tworzenie szkiców wymaga uprawnień do integracji.</p>}
+      {canCreateDrafts && accounts.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie kont integracji…</p>}
+      {canCreateDrafts && accounts.isError && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-destructive">{accounts.error.message}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => { void accounts.refetch() }}>Ponów pobieranie</Button>
         </div>
       )}
-      {canRead && accounts.isSuccess && integrations.length === 0 && (
+      {canCreateDrafts && accounts.isSuccess && integrations.length === 0 && (
         <p className="text-sm text-muted-foreground">Brak włączonych kont Allegro, ERLI lub eMAG.</p>
       )}
       {groups.map((group) => (
@@ -113,7 +160,13 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
           settings={drafts.get(group.key) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(group.key, value))}
           shippingRates={shippingRates} onShippingRateChange={(id, value) => setShippingRates((current) => new Map(current).set(id, value))} />
       ))}
-      <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do danych produktu</Button>
+      {(settingsError || saveError) && <p role="alert" className="text-sm text-destructive">{settingsError ?? saveError}</p>}
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> Wróć do danych produktu</Button>
+        <Button type="button" onClick={save} disabled={saving || (canCreateDrafts && !accounts.isSuccess)}>
+          {saving ? 'Zapisywanie produktu…' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}
+        </Button>
+      </div>
     </div>
   )
 }

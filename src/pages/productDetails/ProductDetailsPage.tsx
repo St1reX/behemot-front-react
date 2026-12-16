@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { ProductDetailsEditorDialog } from './components/ProductDetailsEditorDialog'
@@ -23,7 +24,13 @@ export function ProductDetailsPage() {
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const validId = z.uuid().safeParse(id).success
-  const query = useQuery({ queryKey: ['products', id], queryFn: ({ signal }) => productApiClient.get(id!, signal), enabled: validId, retry: false })
+  const query = useQuery({
+    queryKey: ['products', id],
+    queryFn: ({ signal }) => productApiClient.get(id!, signal),
+    enabled: validId,
+    retry: false,
+    refetchInterval: ({ state }) => state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
+  })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
   if (query.error) return <div className="space-y-3">
     <p role="alert" className="text-destructive">

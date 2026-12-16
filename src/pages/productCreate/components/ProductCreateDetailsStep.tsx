@@ -53,7 +53,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
   primaryId?: string
   includePhotosInDescription: boolean
   onBack: () => void
-  onNext: () => void
+  onNext: (details: ProductCreateDetails) => void
 }) {
   const [preview, setPreview] = useState<ProductCreateDetails | null>(null)
   const { departments, producers, warehouses, templates, canReadDepartments, canReadProducers, canReadWarehouses, canReadTemplates } =

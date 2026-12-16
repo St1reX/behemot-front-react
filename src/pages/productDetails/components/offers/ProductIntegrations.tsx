@@ -14,6 +14,7 @@ import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
+import { formatFitment } from '../../product.utils'
 import { MarketplaceListingCreateDialog } from './MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './MarketplaceListingsMergeDialog'
@@ -78,7 +79,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
       const imported = synced && offers.every((listing) => listing.lastSyncedContentVersion === null && listing.lastImportedAt !== null)
       const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
-      const label = failed ? 'Błąd synchronizacji' : pending ? 'Oczekuje na synchronizację' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
+      const label = failed ? 'Błąd synchronizacji' : pending ? 'Szkice w przygotowaniu' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
       const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
 
       if (compact) {
@@ -124,16 +125,20 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
               {offers.map((listing) => {
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
+                const fitments = product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
 
                 return (
                   <li key={listing.id} className="space-y-3 px-4 py-4 sm:px-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
                         <p className="font-medium wrap-anywhere"><span className="text-muted-foreground">Konto:</span> {listing.integration.name}</p>
+                        {fitments && <p className="text-sm text-muted-foreground wrap-anywhere">{fitments}</p>}
                         <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
                       </div>
                       <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[listing.publicationStatus])}>
-                        {awaitingDeactivation ? 'Zlecono dezaktywację' : LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
+                        {listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING ? 'Szkic w przygotowaniu'
+                          : listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED && !listing.externalId ? 'Błąd utworzenia szkicu'
+                            : awaitingDeactivation ? 'Zlecono dezaktywację' : LISTING_PUBLICATION_STATUS_LABELS[listing.publicationStatus]}
                       </span>
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
