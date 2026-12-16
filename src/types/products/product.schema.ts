@@ -30,3 +30,37 @@ export const productDetailsSchema = z.object({
 
 export type ProductDetailsFormValues = Required<z.input<typeof productDetailsSchema>>
 export type ProductDetailsUpdate = z.output<typeof productDetailsSchema>
+
+const requiredText = z.string().trim().min(1, 'Uzupełnij to pole.')
+const requiredId = z.uuid('Wybierz pozycję z listy.')
+const requiredNumber = requiredText.pipe(decimalInput)
+
+export const productCreateDetailsSchema = productDetailsSchema.required().extend({
+  customName: requiredText.max(255, 'Nazwa może mieć najwyżej 255 znaków.'),
+  sku: requiredText,
+  internalNote: requiredText,
+  ean: requiredText,
+  warehouseLocation: requiredText,
+  price: requiredNumber.pipe(decimal),
+  quantity: requiredNumber.pipe(z.number().int('Podaj pełną liczbę sztuk.').min(0).max(2147483647)),
+  side: z.string().pipe(z.enum(PRODUCT_SIDES, 'Wybierz stronę produktu.')),
+  weight: requiredNumber.pipe(z.number().positive().max(9999.999).multipleOf(0.001)),
+  length: requiredNumber.pipe(dimension),
+  width: requiredNumber.pipe(dimension),
+  height: requiredNumber.pipe(dimension),
+  warehouseId: requiredId,
+  departmentId: requiredId,
+  producerId: requiredId,
+  listingTemplateId: requiredId,
+  photos: z.array(z.file().min(1, 'Plik zdjęcia jest pusty.').max(10 * 1024 * 1024, 'Zdjęcie może mieć najwyżej 10 MB.')
+    .mime(['image/jpeg', 'image/png', 'image/webp'], 'Wybierz zdjęcie w formacie JPG, PNG lub WebP.')
+    .refine((file) => /\.(jpe?g|png|webp)$/i.test(file.name), 'Wybierz plik z rozszerzeniem JPG, PNG lub WebP.'))
+    .min(1, 'Dodaj co najmniej jedno zdjęcie produktu.').max(20, 'Dodaj najwyżej 20 zdjęć.'),
+})
+
+export type ProductCreateDetailsForm = z.input<typeof productCreateDetailsSchema>
+export type ProductCreateDetails = z.output<typeof productCreateDetailsSchema>
+export type ProductCreateListingPreviewInput = Omit<ProductCreateDetails, 'internalNote' | 'warehouseId' | 'photos'> & {
+  carModelId: string
+  carGenerationId: string | null
+}

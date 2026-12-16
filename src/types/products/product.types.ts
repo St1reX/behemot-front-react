@@ -11,6 +11,12 @@ export interface ProductFitment {
   carModel: Pick<CarModel, 'id' | 'name' | 'carBrand'> | null
   carGeneration: Omit<CarGeneration, 'createdAt' | 'updatedAt'> | null
 }
+
+export interface ProductCreateFitment {
+  id: string
+  model: CarModel
+  generation: CarGeneration | null
+}
 export interface ProductExternalListing {
   id: string
   integrationId: string

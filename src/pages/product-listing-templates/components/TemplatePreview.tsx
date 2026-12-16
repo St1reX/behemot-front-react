@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { productListingTemplateApiClient } from '@/api/product-listing-templates/ProductListingTemplateApiClient'
 import { Button } from '@/components/ui/button'
-import type { ListingTemplateContent } from '@/types/product-listing-templates/productListingTemplate.types'
+import type { ListingTemplateContent, ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
 import { escapeHtml } from '@/utils/escapeHtml'
 
 export function TemplatePreview({ content }: { content: ListingTemplateContent }) {
@@ -12,13 +12,6 @@ export function TemplatePreview({ content }: { content: ListingTemplateContent }
     gcTime: 0,
     staleTime: 30_000,
   })
-  const data = query.data
-  const document = data ? `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
-    body{font:14px/1.6 system-ui,sans-serif;color:#1e293b;background:white;margin:0;padding:20px;overflow-wrap:anywhere}
-    h1{font-size:22px;line-height:1.3}h2{font-size:20px}h3{font-size:17px}p{margin:0 0 12px}ul,ol{padding-left:24px}
-    blockquote{border-left:3px solid #cbd5e1;margin:12px 0;padding-left:12px}section{border-top:1px solid #e2e8f0;margin-top:20px;padding-top:16px}
-    .label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:12px}
-    </style></head><body><div class="label">Tytuł</div><h1>${escapeHtml(data.title) || 'Brak tytułu'}</h1><section><div class="label">Skrót</div>${data.summary}</section><section><div class="label">Opis</div>${data.description}</section></body></html>` : undefined
 
   return (
     <div className="space-y-3">
@@ -28,9 +21,19 @@ export function TemplatePreview({ content }: { content: ListingTemplateContent }
           <p className="whitespace-pre-wrap">{query.error.message}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => { void query.refetch() }}>Ponów podgląd</Button>
         </div>
-      ) : document ? (
-        <iframe title="Podgląd ogłoszenia na przykładowych danych" sandbox="" referrerPolicy="no-referrer" srcDoc={document} className="h-[65dvh] min-h-64 w-full rounded-lg border bg-white" />
+      ) : query.data ? (
+        <ListingPreviewFrame data={query.data} title="Podgląd ogłoszenia na przykładowych danych" />
       ) : null}
     </div>
   )
+}
+
+export function ListingPreviewFrame({ data, title }: { data: ListingTemplatePreview; title: string }) {
+  const document = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
+    body{font:14px/1.6 system-ui,sans-serif;color:#1e293b;background:white;margin:0;padding:20px;overflow-wrap:anywhere}
+    h1{font-size:22px;line-height:1.3}h2{font-size:20px}h3{font-size:17px}p{margin:0 0 12px}ul,ol{padding-left:24px}
+    blockquote{border-left:3px solid #cbd5e1;margin:12px 0;padding-left:12px}section{border-top:1px solid #e2e8f0;margin-top:20px;padding-top:16px}
+    .label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:12px}
+    </style></head><body><div class="label">Tytuł</div><h1>${escapeHtml(data.title) || 'Brak tytułu'}</h1><section><div class="label">Skrót</div>${data.summary}</section><section><div class="label">Opis</div>${data.description}</section></body></html>`
+  return <iframe title={title} sandbox="" referrerPolicy="no-referrer" srcDoc={document} className="h-[65dvh] min-h-64 w-full rounded-lg border bg-white" />
 }
