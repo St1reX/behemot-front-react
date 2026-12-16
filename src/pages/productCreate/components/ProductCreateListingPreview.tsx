@@ -19,7 +19,7 @@ export function ProductCreateListingPreview({ product, fitments, primaryId, incl
   const [fitmentId, setFitmentId] = useState(primaryId ?? fitments[0].id)
   const [photos, setPhotos] = useState<{ url: string; name: string }[]>([])
   const fitment = fitments.find(({ id }) => id === fitmentId) ?? fitments[0]
-  const { photos: files, internalNote: _note, warehouseId: _warehouse, ...details } = product
+  const { photos: productPhotos, internalNote: _note, warehouseId: _warehouse, ...details } = product
   const input = {
     ...details,
     carModelId: fitment.model.id,
@@ -34,10 +34,14 @@ export function ProductCreateListingPreview({ product, fitments, primaryId, incl
   })
 
   useEffect(() => {
-    const images = files.map((file) => ({ url: URL.createObjectURL(file), name: file.name }))
+    const images = productPhotos.map((photo) => typeof photo === 'string'
+      ? { url: photo, name: 'Gepard (Wikimedia Commons)' }
+      : { url: URL.createObjectURL(photo), name: photo.name })
     setPhotos(images)
-    return () => { images.forEach(({ url }) => URL.revokeObjectURL(url)) }
-  }, [files])
+    return () => {
+      for (const { url } of images) if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+  }, [productPhotos])
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>

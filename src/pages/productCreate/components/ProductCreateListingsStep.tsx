@@ -89,6 +89,14 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
         setSettingsError(`Wybierz kategorię oferty dla konta: ${accountNames}.`)
         return
       }
+      const missingShippingRate = group.integrations.find(({ channel, id }) =>
+        (channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO || channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI)
+        && !shippingRates.get(id),
+      )
+      if (missingShippingRate) {
+        setSettingsError(`Wybierz cennik dostawy dla konta „${missingShippingRate.name}”.`)
+        return
+      }
       const integrationIds = group.integrations.map(({ id }) => id)
       const options = queryClient.getQueryData<MarketplaceListingSetupParameters>(productCreateListingParametersKey(integrationIds, category.id))
       if (!options) {
@@ -110,6 +118,12 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
         const value = editable ? normalizeAllegroParameter(getValue(id)) : null
         return value ? [{ id, value }] : []
       })
+      const incompleteRange = parameters.find(({ value: { rangeValue } }) => rangeValue && (!rangeValue.from || !rangeValue.to))
+      if (incompleteRange) {
+        const parameter = fields.find(({ id }) => id === incompleteRange.id)
+        setSettingsError(`Uzupełnij obie granice parametru „${parameter?.name ?? incompleteRange.id}” dla konta: ${accountNames}.`)
+        return
+      }
       offers.push(...integrationIds.map((integrationId) => ({
         integrationId, categoryId: category.id, parameters, shippingRateId: shippingRates.get(integrationId) || undefined,
       })))

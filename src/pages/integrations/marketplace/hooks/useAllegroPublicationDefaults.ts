@@ -23,7 +23,11 @@ export function useAllegroPublicationDefaults(accountId: string) {
     staleTime: 60_000,
     retry: false,
   })
-  const saved = { returnPolicyId: defaults?.returnPolicyId ?? '', impliedWarrantyId: defaults?.impliedWarrantyId ?? '' }
+  const saved = {
+    returnPolicyId: defaults?.returnPolicyId ?? '',
+    impliedWarrantyId: defaults?.impliedWarrantyId ?? '',
+    safetyInformation: defaults?.safetyInformation ?? '',
+  }
   const fieldValues = fields.map((field) => {
     const choices = options.data?.[field.options]
     const automatic = choices?.length === 1 ? choices[0] : choices?.find(({ name }) => name === 'default')

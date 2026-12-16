@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, TriangleAlert } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Pencil, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
+import { toast } from '@/lib/toast'
 import { ProductDetailsEditorDialog } from './components/ProductDetailsEditorDialog'
 import { ProductImage } from './components/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
@@ -20,9 +22,13 @@ import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [editingProductId, setEditingProductId] = useState<string | null>(null)
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null)
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({
     queryKey: ['products', id],
@@ -31,8 +37,18 @@ export function ProductDetailsPage() {
     retry: false,
     refetchInterval: ({ state }) => state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
   })
+  const deletion = useMutation({
+    mutationFn: productApiClient.remove,
+    retry: false,
+    onSuccess: (_, productId) => {
+      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+      void queryClient.invalidateQueries({ queryKey: ['products', productId], exact: true, refetchType: 'none' })
+      toast.add({ type: 'success', title: 'Usunięto produkt.' })
+      void navigate('/products', { replace: true })
+    },
+  })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
-  if (query.error) return <div className="space-y-3">
+  if (query.error && !(query.data && deletingProductId === id)) return <div className="space-y-3">
     <p role="alert" className="text-destructive">
       {query.error.message}
     </p>
@@ -73,7 +89,14 @@ export function ProductDetailsPage() {
         <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
           {product.imagesUrls[0] && <ProductImage src={product.imagesUrls[0]} alt={productName} className="aspect-square w-36 shrink-0 sm:w-44" />}
           <div className="min-w-0 flex-1 space-y-5">
-            <PageHeader title={productName} description={productSubtitle} />
+            <PageHeader title={productName} description={productSubtitle} actions={canDelete && (
+              <Button type="button" variant="destructive" size="sm" onClick={() => {
+                deletion.reset()
+                setDeletingProductId(product.id)
+              }}>
+                <Trash2 aria-hidden="true" /> Usuń produkt
+              </Button>
+            )} />
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 md:grid-cols-4">
               {overviewFields.map(({ label, value }) => (
                 <div key={label} className="min-w-0">
@@ -171,6 +194,22 @@ export function ProductDetailsPage() {
       </div>
       {canEdit && editingProductId === product.id && (
         <ProductDetailsEditorDialog key={product.id} product={product} onClose={() => setEditingProductId(null)} />
+      )}
+      {canDelete && deletingProductId === product.id && (
+        <ConfirmDialog
+          open
+          variant="destructive"
+          title={`Usunąć produkt „${productName}”?`}
+          description={product.externalListings.length > 0
+            ? 'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach. Produkt zostanie usunięty po potwierdzeniu, że żadna z tych ofert już nie istnieje.'
+            : 'Produkt zostanie usunięty z Behemota.'}
+          confirmLabel="Usuń produkt"
+          pendingLabel="Usuwanie…"
+          isPending={deletion.isPending}
+          error={deletion.error?.message}
+          onOpenChange={(open) => { if (!open) setDeletingProductId(null) }}
+          onConfirm={() => { if (!deletion.isPending) deletion.mutate(product.id) }}
+        />
       )}
     </div>
   )

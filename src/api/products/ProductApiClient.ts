@@ -1,14 +1,15 @@
 import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
-import type { ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
+import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { Product, ProductCreateInput } from '@/types/products/product.types'
 
 export const productApiClient = {
-  async create(input: ProductCreateInput, photos: File[]): Promise<Product> {
+  async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
+    const imagesUrls = photos.filter((photo) => typeof photo === 'string')
     const formData = createMultipartFormData({
-      data: { ...input, imagesUrls: [], descriptionImagesUrls: [] },
-      productPhotoes: photos,
+      data: { ...input, imagesUrls, descriptionImagesUrls: [] },
+      productPhotoes: photos.filter((photo) => typeof photo !== 'string'),
     }, { jsonFields: ['data'] })
     const { data } = await apiHttp.post<Product>('/product', formData, { showErrorToast: false, timeout: 120_000 })
     return data
@@ -20,6 +21,9 @@ export const productApiClient = {
   async get(id: string, signal?: AbortSignal): Promise<Product> {
     const { data } = await apiHttp.get<Product>(`/product/${id}`, { signal, showErrorToast: false })
     return data
+  },
+  async remove(id: string): Promise<void> {
+    await apiHttp.delete(`/product/${id}`, { showErrorToast: false, timeout: 0 })
   },
   async updateDetails(id: string, input: ProductDetailsUpdate): Promise<Product> {
     const { data } = await apiHttp.patch<Product>(`/product/${id}`, input, { showErrorToast: false })

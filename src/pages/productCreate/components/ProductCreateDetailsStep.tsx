@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { PRODUCT_SIDE_LABELS, PRODUCT_SIDES } from '@/constants/productSides'
-import { productCreateDetailsSchema, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
+import { productCreateDetailsSchema, productCreateExamplePhotoUrl, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductCreateFitment } from '@/types/products/product.types'
 import { useProductCreateOptions } from '../hooks/useProductCreateOptions'
 import { ProductCreateListingPreview } from './ProductCreateListingPreview'
@@ -27,25 +27,6 @@ const stockFields = [
   { name: 'width', label: 'Szerokość (cm)', inputMode: 'decimal' },
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
-
-function createExamplePhoto() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 480
-  const context = canvas.getContext('2d')
-  if (context) {
-    context.fillStyle = '#e2e8f0'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    context.fillStyle = '#334155'
-    context.font = '32px sans-serif'
-    context.textAlign = 'center'
-    context.textBaseline = 'middle'
-    context.fillText('Zdjęcie testowe', canvas.width / 2, canvas.height / 2)
-  }
-  const encoded = canvas.toDataURL('image/png').split(',')[1]
-  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
-  return new File([bytes], 'zdjecie-testowe.png', { type: 'image/png' })
-}
 
 export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, onBack, onNext }: {
   active: boolean
@@ -105,7 +86,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
       producerId: current.producerId || (canReadProducers ? producers.data?.[0]?.id ?? '' : ''),
       warehouseId: current.warehouseId || (canReadWarehouses ? warehouses.data?.[0]?.id ?? '' : ''),
       listingTemplateId: current.listingTemplateId || compatibleTemplate?.id || '',
-      photos: current.photos.length ? current.photos : [createExamplePhoto()],
+      photos: current.photos.length ? current.photos : [productCreateExamplePhotoUrl],
     })
   }
 
@@ -203,15 +184,18 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                 {photoError && <p id="create-photos-error" className="text-xs text-destructive">{photoError}</p>}
                 {field.value.length > 0 && (
                   <ul className="divide-y border-t">
-                    {field.value.map((file, index) => (
-                      <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-2 py-1 text-sm">
-                        <span className="wrap-anywhere">{file.name}</span>
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń zdjęcie ${file.name}`}
-                          onClick={() => field.onChange(field.value.filter((_, position) => position !== index))}>
-                          <X aria-hidden="true" />
-                        </Button>
-                      </li>
-                    ))}
+                    {field.value.map((photo, index) => {
+                      const name = typeof photo === 'string' ? 'Gepard (Wikimedia Commons)' : photo.name
+                      return (
+                        <li key={`${name}-${index}`} className="flex items-center justify-between gap-2 py-1 text-sm">
+                          <span className="wrap-anywhere">{name}</span>
+                          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń zdjęcie ${name}`}
+                            onClick={() => field.onChange(field.value.filter((_, position) => position !== index))}>
+                            <X aria-hidden="true" />
+                          </Button>
+                        </li>
+                      )
+                    })}
                   </ul>
                 )}
               </div>

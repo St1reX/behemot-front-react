@@ -35,6 +35,11 @@ const requiredText = z.string().trim().min(1, 'Uzupełnij to pole.')
 const requiredId = z.uuid('Wybierz pozycję z listy.')
 const requiredNumber = requiredText.pipe(decimalInput)
 
+export const productCreateExamplePhotoUrl = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Cheetah_Umfolozi_SouthAfrica_MWegmann.jpg/1280px-Cheetah_Umfolozi_SouthAfrica_MWegmann.jpg?utm_source=pl.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail'
+const productCreatePhotoFileSchema = z.file().min(1, 'Plik zdjęcia jest pusty.').max(10 * 1024 * 1024, 'Zdjęcie może mieć najwyżej 10 MB.')
+  .mime(['image/jpeg', 'image/png', 'image/webp'], 'Wybierz zdjęcie w formacie JPG, PNG lub WebP.')
+  .refine((file) => /\.(jpe?g|png|webp)$/i.test(file.name), 'Wybierz plik z rozszerzeniem JPG, PNG lub WebP.')
+
 export const productCreateDetailsSchema = productDetailsSchema.required().extend({
   customName: requiredText.max(255, 'Nazwa może mieć najwyżej 255 znaków.'),
   sku: requiredText,
@@ -51,9 +56,7 @@ export const productCreateDetailsSchema = productDetailsSchema.required().extend
   departmentId: requiredId,
   producerId: requiredId,
   listingTemplateId: requiredId,
-  photos: z.array(z.file().min(1, 'Plik zdjęcia jest pusty.').max(10 * 1024 * 1024, 'Zdjęcie może mieć najwyżej 10 MB.')
-    .mime(['image/jpeg', 'image/png', 'image/webp'], 'Wybierz zdjęcie w formacie JPG, PNG lub WebP.')
-    .refine((file) => /\.(jpe?g|png|webp)$/i.test(file.name), 'Wybierz plik z rozszerzeniem JPG, PNG lub WebP.'))
+  photos: z.array(z.union([productCreatePhotoFileSchema, z.literal(productCreateExamplePhotoUrl)]))
     .min(1, 'Dodaj co najmniej jedno zdjęcie produktu.').max(20, 'Dodaj najwyżej 20 zdjęć.'),
 })
 

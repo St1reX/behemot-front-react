@@ -22,11 +22,14 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
   const queryClient = useQueryClient()
   const { queryKey, settings, defaults, options, saved, fieldValues, missing } = useAllegroPublicationDefaults(accountId)
   const editing = canUpdate && draft !== null
+  const safetyInformationId = `${fieldPrefix}-safety-information`
   const changes: DefaultsUpdate = {}
   if (editing) {
     for (const { key } of fieldValues) {
       if (draft[key] !== saved[key]) changes[key] = draft[key] || null
     }
+    const safetyInformation = draft.safetyInformation.trim()
+    if (safetyInformation !== saved.safetyInformation) changes.safetyInformation = safetyInformation || null
   }
   const changed = Object.keys(changes).length > 0
   const mutation = useMutation({
@@ -87,6 +90,16 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
                 </div>
               )
             })}
+            <div className="space-y-2">
+              <label htmlFor={safetyInformationId} className="block text-sm font-medium">Informacje o bezpieczeństwie produktu (GPSR)</label>
+              <textarea id={safetyInformationId} rows={4} maxLength={5000} value={draft.safetyInformation}
+                aria-describedby={`${safetyInformationId}-hint`} disabled={mutation.isPending}
+                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                onChange={(event) => setDraft({ ...draft, safetyInformation: event.currentTarget.value })} />
+              <p id={`${safetyInformationId}-hint`} className="text-sm text-muted-foreground">
+                Podaj informacje o bezpieczeństwie produktu wymagane przez rozporządzenie GPSR. Tekst trafi do nowych szkiców na tym koncie.
+              </p>
+            </div>
             <FormActions layout="inline" submitLabel="Zapisz ustawienia" isPending={mutation.isPending}
               submitDisabled={!changed} error={mutation.error?.message} onCancel={() => setDraft(null)} />
           </form>
@@ -104,6 +117,10 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
                 )}
               </div>
             ))}
+            <div className="rounded-lg border p-3 sm:col-span-2">
+              <dt className="text-xs text-muted-foreground">Informacje o bezpieczeństwie produktu (GPSR)</dt>
+              <dd className="mt-1 whitespace-pre-wrap text-sm wrap-anywhere">{saved.safetyInformation || 'Brak ustawienia'}</dd>
+            </div>
           </dl>
         )}
         {defaults && options.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie list z Allegro…</p>}
