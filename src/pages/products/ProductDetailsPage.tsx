@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Pencil, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -7,14 +8,20 @@ import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ACTIONS } from '@/constants/actions'
+import { ENTITIES } from '@/constants/entities'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
-import { escapeHtml } from '@/utils/escapeHtml'
+import { useAccess } from '@/hooks/useAccess'
+import { ProductDetailsEditorDialog } from './components/ProductDetailsEditorDialog'
 import { ProductImage } from './components/ProductImage'
 import { ProductIntegrations } from './components/ProductIntegrations'
 import { formatFitment, formatPrice } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
+  const [editingProductId, setEditingProductId] = useState<string | null>(null)
+  const { requirePrivilege } = useAccess()
+  const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({ queryKey: ['products', id], queryFn: ({ signal }) => productApiClient.get(id!, signal), enabled: validId, retry: false })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
@@ -48,7 +55,6 @@ export function ProductDetailsPage() {
     { label: 'Dodano', value: new Date(product.createdAt).toLocaleString('pl-PL') },
     { label: 'Zaktualizowano', value: new Date(product.updatedAt).toLocaleString('pl-PL') },
   ]
-  const listingDocument = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font:14px/1.7 system-ui;color:#1e293b;background:white;padding:20px;margin:0;overflow-wrap:anywhere}h1{font-size:23px;line-height:1.3}section{margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px}</style></head><body><h1>${escapeHtml(product.title ?? '')}</h1>${product.summary ?? ''}<section>${product.description ?? ''}</section></body></html>`
 
   return (
     <div className="space-y-6">
@@ -76,14 +82,20 @@ export function ProductDetailsPage() {
       <Card>
         <CardContent className="space-y-2">
           <CardTitle>Edycja ofert</CardTitle>
-          <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz osobno w jej szczegółach.</p>
-          <p className="text-xs text-muted-foreground">
-            {product.isLegacy ? 'Dane produktu przeniesiono z innego systemu.' : 'Produkt dodano w Behemocie.'}
-          </p>
+          {product.isLegacy ? (
+            <div className="relative flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-amber-400/40 motion-safe:animate-[pulse_2s_ease-in-out_3]" />
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1">
+                <p className="font-medium">Produkt zaimportowany z innego systemu</p>
+                <p className="text-sm text-muted-foreground">Każdą powiązaną ofertę edytujesz osobno w jej szczegółach. Uzupełnienie danych katalogowych w Behemocie nie zmienia wystawionych ofert.</p>
+              </div>
+            </div>
+          ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz osobno w jej szczegółach.</p>}
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.44fr)] xl:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.44fr)]">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Oferty w integracjach</CardTitle>
@@ -93,10 +105,13 @@ export function ProductDetailsPage() {
           </CardContent>
         </Card>
 
-        <aside className="min-w-0 space-y-6 xl:col-start-2 xl:row-span-2 xl:row-start-1" aria-label="Dane katalogowe produktu">
+        <aside className="min-w-0 space-y-6" aria-label="Dane katalogowe produktu">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle>Dane produktu</CardTitle>
+              {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => setEditingProductId(product.id)}>
+                <Pencil aria-hidden="true" /> Edytuj dane
+              </Button>}
             </CardHeader>
             <CardContent>
               <dl className="divide-y border-t">
@@ -146,32 +161,10 @@ export function ProductDetailsPage() {
             </Card>
           )}
         </aside>
-
-        <Card className="min-w-0 xl:col-start-1 xl:row-start-2">
-          <CardHeader>
-            <CardTitle>Treść ogłoszenia</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {product.listingContentError ? (
-              <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-                Szablon „{product.listingTemplate?.name ?? 'Nie podano'}” nie może wygenerować pełnej treści dla tych danych. {product.listingContentError}
-              </p>
-            ) : (
-              <iframe title="Podgląd treści ogłoszenia produktu" sandbox="" referrerPolicy="no-referrer" srcDoc={listingDocument} className="block h-128 w-full rounded-lg border bg-white" />
-            )}
-            {product.descriptionImagesUrls.length > 0 && (
-              <section className="space-y-3">
-                <h3 className="font-medium">Zdjęcia do opisu</h3>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {product.descriptionImagesUrls.map((url, index) => (
-                    <ProductImage key={`${url}-${index}`} src={url} alt={`Zdjęcie do opisu ${index + 1}`} className="aspect-square" lazy />
-                  ))}
-                </div>
-              </section>
-            )}
-          </CardContent>
-        </Card>
       </div>
+      {canEdit && editingProductId === product.id && (
+        <ProductDetailsEditorDialog key={product.id} product={product} onClose={() => setEditingProductId(null)} />
+      )}
     </div>
   )
 }
