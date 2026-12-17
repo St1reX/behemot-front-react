@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
@@ -59,6 +60,17 @@ export function ProductDetailsPage() {
 
   const product = query.data
   const productName = product.customName ?? product.title ?? product.sku
+  const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
+  const deleteDescription = listingChannels.size > 0
+    ? [
+      'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
+      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
+      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'Aktywne oferty eMAG wyłączy.',
+      (listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO)
+        || listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP)) && 'Oferty Allegro i PrestaShop usunie.',
+      'Produkt zostanie usunięty po potwierdzeniu operacji przez integracje.',
+    ].filter(Boolean).join(' ')
+    : 'Produkt zostanie usunięty z Behemota.'
   const productSubtitle = [product.producer?.name, product.department?.name].filter(Boolean).join(' · ')
   const dimensions = [product.length, product.width, product.height]
   const overviewFields = [
@@ -200,9 +212,7 @@ export function ProductDetailsPage() {
           open
           variant="destructive"
           title={`Usunąć produkt „${productName}”?`}
-          description={product.externalListings.length > 0
-            ? 'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach. Produkt zostanie usunięty po potwierdzeniu, że żadna z tych ofert już nie istnieje.'
-            : 'Produkt zostanie usunięty z Behemota.'}
+          description={deleteDescription}
           confirmLabel="Usuń produkt"
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
