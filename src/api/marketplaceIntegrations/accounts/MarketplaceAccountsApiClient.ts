@@ -1,8 +1,22 @@
 import { apiHttp } from '@/api/http'
-import type { ConnectionCheckResponse, MarketplaceIntegrationListItem, MarketplacePublicationOptions } from '@/types/marketplaceIntegrations/accounts/accounts.types'
+import type {
+  ConnectionCheckResponse,
+  MarketplaceConfigurationInputByChannel,
+  MarketplaceIntegration,
+  MarketplaceIntegrationListItem,
+  MarketplacePublicationOptions,
+} from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplacePublicationDefaults } from '@/types/marketplaceIntegrations/accounts/publicationDefaults.schema'
 
 export const marketplaceAccountsApiClient = {
+  async createConfiguration<Channel extends keyof MarketplaceConfigurationInputByChannel>(
+    channel: Channel,
+    input: MarketplaceConfigurationInputByChannel[Channel],
+  ): Promise<MarketplaceIntegration> {
+    const { data } = await apiHttp.post<MarketplaceIntegration>(`/marketplace-integrations/${channel}`, input, { showErrorToast: false })
+    return data
+  },
+
   async getPublicationOptions(id: string, signal?: AbortSignal): Promise<MarketplacePublicationOptions> {
     const { data } = await apiHttp.get<MarketplacePublicationOptions>(`/marketplace-integrations/${id}/publication-options`, { signal, showErrorToast: false })
     return data

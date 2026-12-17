@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { erliAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/erli/ErliAccountsApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ export function ErliConfigurationDialog({ onClose }: { onClose: () => void }) {
     defaultValues: { baseUrl: '', token: '' },
   })
   const mutation = useMutation({
-    mutationFn: (input: ErliConfigurationInput) => erliAccountsApiClient.createConfiguration(input),
+    mutationFn: (input: ErliConfigurationInput) => marketplaceAccountsApiClient.createConfiguration(MARKETPLACE_INTEGRATION_CHANNELS.ERLI, input),
     gcTime: 0,
     retry: false,
     onSuccess: async () => {

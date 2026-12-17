@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { prestashopAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/prestashop/PrestashopAccountsApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ export function PrestashopConfigurationDialog({ onClose }: { onClose: () => void
     defaultValues: { baseUrl: '', apiKey: '' },
   })
   const mutation = useMutation({
-    mutationFn: (input: PrestashopConfigurationInput) => prestashopAccountsApiClient.createConfiguration(input),
+    mutationFn: (input: PrestashopConfigurationInput) => marketplaceAccountsApiClient.createConfiguration(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP, input),
     gcTime: 0,
     retry: false,
     onSuccess: async () => {

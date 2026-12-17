@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { emagAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/emag/EmagAccountsApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -21,7 +21,7 @@ export function EmagConfigurationDialog({ onClose }: { onClose: () => void }) {
   })
   const selectedMarket = watch('market')
   const mutation = useMutation({
-    mutationFn: (input: EmagConfigurationInput) => emagAccountsApiClient.createConfiguration(input),
+    mutationFn: (input: EmagConfigurationInput) => marketplaceAccountsApiClient.createConfiguration(MARKETPLACE_INTEGRATION_CHANNELS.EMAG, input),
     gcTime: 0,
     retry: false,
     onSuccess: async () => {

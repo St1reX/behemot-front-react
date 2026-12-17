@@ -1,4 +1,13 @@
 import type { IntegrationEnvironment, MARKETPLACE_INTEGRATION_CHANNELS, MarketplaceIntegrationChannel, MarketplaceIntegrationStatus } from '@/constants/marketplaceIntegrations'
+import type { EmagConfigurationInput } from './emag/emag.schema'
+import type { ErliConfigurationInput } from './erli/erli.schema'
+import type { PrestashopConfigurationInput } from './prestashop/prestashop.schema'
+
+export type MarketplaceConfigurationInputByChannel = {
+  [MARKETPLACE_INTEGRATION_CHANNELS.EMAG]: EmagConfigurationInput
+  [MARKETPLACE_INTEGRATION_CHANNELS.ERLI]: ErliConfigurationInput
+  [MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]: PrestashopConfigurationInput
+}
 
 export interface MarketplaceIntegration {
   id: string
