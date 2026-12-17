@@ -7,9 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import type { MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
-import type { MarketplaceListingSetupParameters } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/pages/productDetails/components/offers/editing/allegro/allegroListingParameter.utils'
-import { productCreateListingParametersKey } from '../hooks/useProductCreateListingParameters'
+import { getCachedProductCreateListingParameters } from '../hooks/useProductCreateListingParameters'
 import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
@@ -78,7 +77,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
         return
       }
       const integrationIds = group.integrations.map(({ id }) => id)
-      const options = queryClient.getQueryData<MarketplaceListingSetupParameters>(productCreateListingParametersKey(integrationIds, category.id))
+      const options = getCachedProductCreateListingParameters(queryClient, integrationIds, category.id)
       if (!options) {
         setSettingsError(`Przed zapisaniem wczytaj parametry kategorii dla konta: ${accountNames}.`)
         return

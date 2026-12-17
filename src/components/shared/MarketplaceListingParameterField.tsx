@@ -1,11 +1,11 @@
 import { X } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { AllegroListingParameter, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 
-export function MarketplaceListingParameterField({ field, value, disabled, required, clearable = true, dependencyValues = [], onChange }: {
+export function MarketplaceListingParameterField({ field, value, disabled, required, clearable = true, dependencyValues = [], loadMore, onChange }: {
   field: Pick<AllegroListingParameter, 'name' | 'unit' | 'type' | 'dictionary' | 'restrictions'> & {
     displayValue?: string
     customValueId?: string | null
@@ -15,6 +15,7 @@ export function MarketplaceListingParameterField({ field, value, disabled, requi
   required: boolean
   clearable?: boolean
   dependencyValues?: string[]
+  loadMore?: ComponentProps<typeof SearchableSelect>['loadMore']
   onChange: (value: MarketplaceListingParameterValue | null) => void
 }) {
   const id = useId()
@@ -52,7 +53,7 @@ export function MarketplaceListingParameterField({ field, value, disabled, requi
           id={id} label={label} placeholder={multiple ? 'Dodaj wartość' : 'Wybierz wartość'}
           options={multiple ? options.filter(({ id }) => !selected.includes(id)) : options}
           value={multiple ? '' : selected[0] ?? ''}
-          disabled={disabled} clearable={clearable && !multiple && selected.length > 0}
+          disabled={disabled} clearable={clearable && !multiple && selected.length > 0} loadMore={loadMore}
           onChange={(choice) => {
             if (!multiple && choice === selected[0]) return
             select(multiple ? [...selected, choice] : choice ? [choice] : [])

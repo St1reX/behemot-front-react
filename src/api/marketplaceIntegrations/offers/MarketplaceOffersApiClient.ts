@@ -18,10 +18,10 @@ export const marketplaceOffersApiClient = {
     return data
   },
   async getListingCreationParameters(integrationId: string, categoryId: string, signal?: AbortSignal,
-    params?: { includeOptional?: true; parameterIds?: string }) {
+    params?: { valuesPage: number; translate?: 'names' | 'values' }) {
     const { data } = await apiHttp.get<MarketplaceListingSetupParameters>(
       `/marketplace-integrations/${encodeURIComponent(integrationId)}/listing-options/categories/${encodeURIComponent(categoryId)}/parameters`,
-      { params, signal, showErrorToast: false, timeout: 120_000 },
+      { params, signal, showErrorToast: false, timeout: params?.translate ? 40_000 : params ? 16_000 : 120_000 },
     )
     return data
   },

@@ -3,7 +3,8 @@ import { MarketplaceListingParameterField } from '@/components/shared/Marketplac
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
+import { Switch } from '@/components/ui/switch'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { matchesAllegroParameterCondition } from '@/pages/productDetails/components/offers/editing/allegro/allegroListingParameter.utils'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingCategory } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -22,11 +23,13 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
 }) {
   const fieldId = useId()
   const [parameterSearch, setParameterSearch] = useState('')
+  const [translateParameters, setTranslateParameters] = useState(false)
   const { category, parameterValues } = settings
   const [firstAccount] = integrations
   const shared = integrations.length > 1
+  const isEmag = firstAccount.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG
   const accountsRequiringShippingRates = integrations.filter(({ requiresListingShippingRate }) => requiresListingShippingRate)
-  const parameters = useProductCreateListingParameters(integrations, category?.id, active)
+  const parameters = useProductCreateListingParameters(integrations, category?.id, active, translateParameters)
 
   const getParameterValue = (id: string) => parameterValues.get(id) ?? null
   const parameterPhrase = parameterSearch.trim().toLocaleLowerCase('pl-PL')
@@ -34,6 +37,7 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
     (!field.displayedIf || matchesAllegroParameterCondition(field.displayedIf, getParameterValue))
     && field.name.toLocaleLowerCase('pl-PL').includes(parameterPhrase),
   ) ?? []
+  if (isEmag) visibleParameters.sort((a, b) => Number(b.required) - Number(a.required))
 
   function chooseCategory(option: MarketplaceListingCategory) {
     if (category?.id === option.id) return
@@ -70,15 +74,29 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
                   value={parameterSearch} onChange={(event) => setParameterSearch(event.target.value)} />
               )}
             </div>
+            {isEmag && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Switch id={`${fieldId}-translate`} checked={translateParameters} onCheckedChange={setTranslateParameters}
+                    aria-describedby={`${fieldId}-translation-warning`} />
+                  <label htmlFor={`${fieldId}-translate`} className="text-sm font-medium">Tłumacz parametry na polski</label>
+                </div>
+                <p id={`${fieldId}-translation-warning`} className="text-sm text-muted-foreground">
+                  Automatyczne tłumaczenia nazw i wartości mogą być niedokładne.
+                </p>
+                {parameters.translatingNames && <p role="status" className="text-sm text-muted-foreground">Tłumaczenie nazw parametrów…</p>}
+                {parameters.translatingValues && <p role="status" className="text-sm text-muted-foreground">Tłumaczenie wartości…</p>}
+              </div>
+            )}
             {parameters.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie parametrów…</p>}
-            {parameters.isError && (
+            {parameters.isError && !parameters.data && (
               <div className="space-y-2">
                 <p role="alert" className="text-sm text-destructive">{parameters.error.message}</p>
                 <Button type="button" size="sm" variant="outline" onClick={() => { void parameters.refetch() }}>Ponów pobieranie parametrów</Button>
               </div>
             )}
             {parameters.data?.warnings.map((warning) => <p role="status" key={warning} className="text-sm text-muted-foreground">{warning}</p>)}
-            {parameters.isSuccess && visibleParameters.length === 0 && (
+            {parameters.data && visibleParameters.length === 0 && (
               <p role="status" className="text-sm text-muted-foreground">
                 {parameterPhrase ? 'Brak parametrów pasujących do wyszukiwania.' : 'Brak parametrów do uzupełnienia w tej kategorii.'}
               </p>
@@ -91,6 +109,11 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
                       required={field.required || Boolean(field.requiredIf && matchesAllegroParameterCondition(field.requiredIf, getParameterValue))}
                       dependencyValues={field.dependsOnParameterId ? getParameterValue(field.dependsOnParameterId)?.valuesIds : undefined}
                       value={getParameterValue(field.id)}
+                      loadMore={field.hasMoreValues && parameters.hasNextPage ? {
+                        loading: parameters.isFetchingNextPage,
+                        failed: parameters.isFetchNextPageError,
+                        onClick: () => { void parameters.fetchNextPage({ cancelRefetch: false }) },
+                      } : undefined}
                       onChange={(value) => {
                         const next = new Map(parameterValues)
                         if (value) next.set(field.id, value)
