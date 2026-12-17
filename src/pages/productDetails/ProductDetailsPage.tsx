@@ -61,6 +61,7 @@ export function ProductDetailsPage() {
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
 
   const product = query.data
+  const managed = product.isManagedByBehemot && !product.isLegacy
   const canDelete = !product.isLegacy && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
@@ -106,14 +107,19 @@ export function ProductDetailsPage() {
         <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
           {product.imagesUrls[0] && <ProductImage src={product.imagesUrls[0]} alt={productName} className="aspect-square w-36 shrink-0 sm:w-44" />}
           <div className="min-w-0 flex-1 space-y-5">
-            <PageHeader title={productName} description={productSubtitle} actions={canDelete && (
-              <Button type="button" variant="destructive" size="sm" onClick={() => {
-                deletion.reset()
-                setDeletingProductId(product.id)
-              }}>
-                <Trash2 aria-hidden="true" /> Usuń produkt
-              </Button>
-            )} />
+            <PageHeader title={productName} description={productSubtitle} actions={<div className="flex flex-wrap gap-2">
+              {managed && canEdit && <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
+                <Pencil aria-hidden="true" /> Edytuj produkt i oferty
+              </Button>}
+              {canDelete && (
+                <Button type="button" variant="destructive" size="sm" onClick={() => {
+                  deletion.reset()
+                  setDeletingProductId(product.id)
+                }}>
+                  <Trash2 aria-hidden="true" /> Usuń produkt
+                </Button>
+              )}
+            </div>} />
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 md:grid-cols-4">
               {overviewFields.map(({ label, value }) => (
                 <div key={label} className="min-w-0">
@@ -129,7 +135,7 @@ export function ProductDetailsPage() {
       <Card>
         <CardContent className="space-y-2">
           <CardTitle>Edycja ofert</CardTitle>
-          {product.isManagedByBehemot ? (
+          {managed ? (
             <div className="space-y-1">
               <p className="font-medium">Produkt zarządzany przez Behemota</p>
               <p className="text-sm text-muted-foreground">W tym trybie powiązanymi ofertami zarządzasz z poziomu produktu w Behemocie. Pojedyncza edycja ofert jest niedostępna.</p>
@@ -161,7 +167,7 @@ export function ProductDetailsPage() {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle>Dane produktu</CardTitle>
-              {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => setEditingProductId(product.id)}>
+              {canEdit && !managed && <Button type="button" variant="outline" size="sm" onClick={() => setEditingProductId(product.id)}>
                 <Pencil aria-hidden="true" /> Edytuj dane
               </Button>}
             </CardHeader>

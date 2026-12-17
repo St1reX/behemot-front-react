@@ -34,8 +34,8 @@ export function ProductCreateListingPreview({ product, fitments, primaryId, incl
   })
 
   useEffect(() => {
-    const images = productPhotos.map((photo) => typeof photo === 'string'
-      ? { url: photo, name: 'Gepard (Wikimedia Commons)' }
+    const images = productPhotos.map((photo, index) => typeof photo === 'string'
+      ? { url: photo, name: `Zdjęcie ${index + 1}` }
       : { url: URL.createObjectURL(photo), name: photo.name })
     setPhotos(images)
     return () => {

@@ -23,6 +23,13 @@ export const generalRoutes: RouteObject[] = [
             ],
           },
           {
+            element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`} />,
+            children: [{
+              path: '/products/:id/edit',
+              lazy: async () => ({ Component: (await import('@/pages/productDetails/ProductEditPage')).ProductEditPage }),
+            }],
+          },
+          {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`} />,
             children: [{ path: '/products/new', lazy: async () => ({ Component: (await import('@/pages/productCreate/ProductCreatePage')).ProductCreatePage }) }],
           },

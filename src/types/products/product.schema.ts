@@ -39,6 +39,8 @@ export const productCreateExamplePhotoUrl = 'https://thumb.wikimedia.org/wikiped
 const productCreatePhotoFileSchema = z.file().min(1, 'Plik zdjęcia jest pusty.').max(10 * 1024 * 1024, 'Zdjęcie może mieć najwyżej 10 MB.')
   .mime(['image/jpeg', 'image/png', 'image/webp'], 'Wybierz zdjęcie w formacie JPG, PNG lub WebP.')
   .refine((file) => /\.(jpe?g|png|webp)$/i.test(file.name), 'Wybierz plik z rozszerzeniem JPG, PNG lub WebP.')
+const productPhotosSchema = z.array(z.union([productCreatePhotoFileSchema, z.url({ protocol: /^https?$/ })]))
+  .min(1, 'Dodaj co najmniej jedno zdjęcie produktu.').max(20, 'Dodaj najwyżej 20 zdjęć.')
 
 export const productCreateDetailsSchema = productDetailsSchema.required().extend({
   customName: requiredText.max(255, 'Nazwa może mieć najwyżej 255 znaków.'),
@@ -56,9 +58,11 @@ export const productCreateDetailsSchema = productDetailsSchema.required().extend
   departmentId: requiredId,
   producerId: requiredId,
   listingTemplateId: requiredId,
-  photos: z.array(z.union([productCreatePhotoFileSchema, z.literal(productCreateExamplePhotoUrl)]))
-    .min(1, 'Dodaj co najmniej jedno zdjęcie produktu.').max(20, 'Dodaj najwyżej 20 zdjęć.'),
+  photos: productPhotosSchema.refine((photos): boolean => photos.every((photo) => typeof photo !== 'string' || photo === productCreateExamplePhotoUrl),
+    'Wybierz pliki zdjęć produktu.'),
 })
+
+export const productEditDetailsSchema = productCreateDetailsSchema.extend({ photos: productPhotosSchema })
 
 export type ProductCreateDetailsForm = z.input<typeof productCreateDetailsSchema>
 export type ProductCreateDetails = z.output<typeof productCreateDetailsSchema>

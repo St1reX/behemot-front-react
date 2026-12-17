@@ -16,8 +16,8 @@ export interface ProductFitment {
 
 export interface ProductCreateFitment {
   id: string
-  model: CarModel
-  generation: CarGeneration | null
+  model: NonNullable<ProductFitment['carModel']>
+  generation: ProductFitment['carGeneration']
 }
 
 export interface ProductCreateOfferSettings {
@@ -40,6 +40,15 @@ export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
     integrations: ProductCreateListingInput[]
     emagTranslations?: ProductCreateEmagTranslation[]
   }
+}
+
+export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'listingCreation' | 'productFitments'> & {
+  descriptionImagesUrls: string[]
+  productFitments?: (Omit<ProductCreateInput['productFitments'][number], 'carBrandId' | 'carModelId'> & {
+    id?: string
+    carBrandId: string | null
+    carModelId: string | null
+  })[]
 }
 
 export interface ProductCreateListingInput {

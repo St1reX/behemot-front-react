@@ -221,6 +221,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
           return next
         })} />
     )}
-    {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing} onClose={() => setSelectedListing(null)} />}
+    {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
+      allowEdit={!product?.isManagedByBehemot || product.isLegacy} onClose={() => setSelectedListing(null)} />}
   </>
 }

@@ -40,9 +40,11 @@ const listingEditors = {
 
 export function MarketplaceListingDetailsDialog({
    listing,
+   allowEdit,
    onClose,
 }: {
    listing: ProductExternalListing;
+   allowEdit: boolean;
    onClose: () => void;
 }) {
    const { requirePrivilege } = useAccess();
@@ -64,7 +66,7 @@ export function MarketplaceListingDetailsDialog({
    const publicationChange = useMarketplaceListingPublication(listing, canChangePublication);
    const publicationPending = publicationChange.pending;
    const editor = listingEditors[listing.channel];
-   const canEdit = canUpdateListing && Boolean(editor);
+   const canEdit = allowEdit && canUpdateListing && Boolean(editor);
    const originalQueryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
    const translatedQueryKey = [...originalQueryKey, 'pl'];
    const queryKey = showTranslation ? translatedQueryKey : originalQueryKey;

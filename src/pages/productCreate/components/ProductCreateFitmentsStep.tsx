@@ -9,16 +9,18 @@ import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
 import { VehicleEditorDialog } from '@/pages/vehicles/components/VehicleEditorDialog'
 import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
-import type { ProductCreateFitment } from '@/types/products/product.types'
+import type { ProductCreateFitment, ProductFitment } from '@/types/products/product.types'
 import type { VehicleEditorState, VehicleRecord } from '@/types/vehicles/vehicle.types'
 import { useProductFitmentCatalog } from '../hooks/useProductFitmentCatalog'
 
-export function ProductCreateFitmentsStep({ active, fitments, setFitments, primaryId, setPrimaryId, onNext }: {
+export function ProductCreateFitmentsStep({ active, fitments, setFitments, primaryId, setPrimaryId, lockedIds, brandFitments = [], onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   setFitments: Dispatch<SetStateAction<ProductCreateFitment[]>>
   primaryId?: string
   setPrimaryId: (id: string | undefined) => void
+  lockedIds?: ReadonlySet<string>
+  brandFitments?: ProductFitment[]
   onNext: () => void
 }) {
   const { requirePrivilege } = useAccess()
@@ -77,6 +79,11 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
             Dodaj wszystkie modele samochodów, do których pasuje ten produkt. Dla każdego modelu przygotujesz osobną ofertę.
             Jeśli modelu brakuje na liście, wybierz jego markę i kliknij „Dodaj brakujący model”.
           </p>
+          {lockedIds && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm font-medium">
+              Możesz dodać nowe dopasowania. Zapisane dopasowania są zablokowane, ponieważ ich usunięcie wymagałoby usunięcia powiązanych ofert.
+            </p>
+          )}
           {!canReadModels ? (
             <p role="alert" className="text-sm text-destructive">Do wyboru dopasowań potrzebujesz dostępu do listy marek i modeli.</p>
           ) : (
@@ -132,7 +139,9 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
               {production && overlap && (
                 <p role="status" className="text-sm text-muted-foreground">
                   {production === 'all' && modelFitments.every((fitment) => fitment.generation)
-                    ? 'Na liście są już wybrane roczniki tego modelu. Usuń je, jeśli chcesz wskazać wszystkie roczniki.'
+                    ? lockedIds
+                      ? 'Na liście są już wybrane roczniki tego modelu. Wybierz inny zakres.'
+                      : 'Na liście są już wybrane roczniki tego modelu. Usuń je, jeśli chcesz wskazać wszystkie roczniki.'
                     : 'To dopasowanie jest już uwzględnione na liście.'}
                 </p>
               )}
@@ -149,8 +158,18 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
           <CardTitle>Wybrane dopasowania</CardTitle>
         </CardHeader>
         <CardContent>
-          {fitments.length === 0 ? <p className="text-sm text-muted-foreground">Dodane modele i roczniki pojawią się tutaj.</p> : (
+          {fitments.length === 0 && brandFitments.length === 0 ? <p className="text-sm text-muted-foreground">Dodane modele i roczniki pojawią się tutaj.</p> : (
             <ul className="divide-y border-t" aria-label="Wybrane dopasowania">
+              {brandFitments.map(({ id, carBrand }) => (
+                <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <p className="font-medium">{carBrand?.name ?? 'Dopasowanie bez modelu'}</p>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="radio" name="primary-fitment" checked={id === primaryId} onChange={() => setPrimaryId(id)}
+                      aria-label={`Ustaw jako główne dopasowanie: ${carBrand?.name ?? 'bez modelu'}`} className="accent-primary" />
+                    Główne dopasowanie
+                  </label>
+                </li>
+              ))}
               {fitments.map(({ id, model, generation }) => {
                 const name = `${model.carBrand.name} ${model.name}`
                 const years = generation ? getVehicleLabel({ type: 'generation', item: generation }) : 'Wszystkie roczniki'
@@ -166,13 +185,13 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                           aria-label={`Ustaw jako główne dopasowanie: ${name}, ${years}`} className="accent-primary" />
                         Główne dopasowanie
                       </label>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń dopasowanie: ${name}, ${years}`}
+                      {!lockedIds?.has(id) && <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń dopasowanie: ${name}, ${years}`}
                         onClick={() => {
                           setFitments((current) => current.filter((fitment) => fitment.id !== id))
                           if (id === primaryId) setPrimaryId(undefined)
                         }}>
                         <Trash2 aria-hidden="true" />
-                      </Button>
+                      </Button>}
                     </div>
                   </li>
                 )
@@ -182,7 +201,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
         </CardContent>
       </Card>
       <div className="flex justify-end">
-        <Button type="button" disabled={fitments.length === 0} onClick={onNext}>
+        <Button type="button" disabled={!lockedIds && fitments.length === 0} onClick={onNext}>
           Dalej do danych produktu <ArrowRight aria-hidden="true" />
         </Button>
       </div>

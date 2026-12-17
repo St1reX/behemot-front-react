@@ -2,7 +2,7 @@ import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
 import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { EmagListingTranslations, Product, ProductCreateInput } from '@/types/products/product.types'
+import type { EmagListingTranslations, Product, ProductCreateInput, ProductUpdateInput } from '@/types/products/product.types'
 
 export const productApiClient = {
   async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
@@ -12,6 +12,14 @@ export const productApiClient = {
       productPhotoes: photos.filter((photo) => typeof photo !== 'string'),
     }, { jsonFields: ['data'] })
     const { data } = await apiHttp.post<Product>('/product', formData, { showErrorToast: false, timeout: 120_000 })
+    return data
+  },
+  async update(id: string, input: ProductUpdateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
+    const formData = createMultipartFormData({
+      data: { ...input, imagesUrls: photos.filter((photo) => typeof photo === 'string') },
+      productPhotoes: photos.filter((photo) => typeof photo !== 'string'),
+    }, { jsonFields: ['data'] })
+    const { data } = await apiHttp.put<Product>(`/product/${id}`, formData, { showErrorToast: false, timeout: 120_000 })
     return data
   },
   async list(signal?: AbortSignal): Promise<Product[]> {

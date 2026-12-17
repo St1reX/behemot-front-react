@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { PRODUCT_SIDE_LABELS, PRODUCT_SIDES } from '@/constants/productSides'
-import { productCreateDetailsSchema, productCreateExamplePhotoUrl, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
+import { productCreateDetailsSchema, productCreateExamplePhotoUrl, productEditDetailsSchema, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductCreateEmagTranslation, ProductCreateFitment } from '@/types/products/product.types'
 import { useProductCreateOptions } from '../hooks/useProductCreateOptions'
 import { ProductCreateEmagPreview } from './ProductCreateEmagPreview'
@@ -33,12 +33,13 @@ const stockFields = [
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, hasEmagIntegrations, onBack, onNext }: {
+export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, hasEmagIntegrations, initialValues, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   primaryId?: string
   includePhotosInDescription: boolean
   hasEmagIntegrations: boolean
+  initialValues?: ProductCreateDetailsForm
   onBack: () => void
   onNext: (details: ProductCreateDetails, emagTranslations?: ProductCreateEmagTranslation[]) => void
 }) {
@@ -49,8 +50,8 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
   const { control, register, getValues, setValue, reset, handleSubmit, formState: { errors } } = useForm<
     ProductCreateDetailsForm, unknown, ProductCreateDetails
   >({
-    resolver: zodResolver(productCreateDetailsSchema),
-    defaultValues: {
+    resolver: zodResolver(initialValues ? productEditDetailsSchema : productCreateDetailsSchema),
+    defaultValues: initialValues ?? {
       customName: '', sku: '', ean: '', oem: '', producerId: '', departmentId: '', side: '',
       price: '', quantity: '', warehouseId: '', warehouseLocation: '', weight: '', length: '', width: '', height: '',
       listingTemplateId: '', internalNote: '', photos: [],
@@ -126,7 +127,8 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     return (
       <div key={name} className="space-y-1.5">
         <label htmlFor={`create-${name}`} className="text-sm font-medium">{label}</label>
-        <Input id={`create-${name}`} inputMode={inputMode} aria-required={name === 'ean' || undefined} aria-invalid={Boolean(error)}
+        <Input id={`create-${name}`} inputMode={inputMode} readOnly={Boolean(initialValues) && name === 'quantity'}
+          aria-required={name === 'ean' || undefined} aria-invalid={Boolean(error)}
           aria-describedby={error ? `create-${name}-error` : undefined} {...register(name)} />
         {error && <p id={`create-${name}-error`} className="text-xs text-destructive">{error}</p>}
       </div>
@@ -139,7 +141,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle>Krok 2. Dane produktu</CardTitle>
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && !initialValues && (
               <Button type="button" variant="outline" size="sm" onClick={fillExample}
                 disabled={relationFields.some(({ query, canRead }) => canRead && query.isPending) || (canReadTemplates && templates.isPending)}>
                 <FlaskConical aria-hidden="true" /> Wypełnij danymi testowymi
@@ -216,7 +218,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                 {field.value.length > 0 && (
                   <ul className="divide-y border-t">
                     {field.value.map((photo, index) => {
-                      const name = typeof photo === 'string' ? 'Gepard (Wikimedia Commons)' : photo.name
+                      const name = typeof photo === 'string' ? `Zdjęcie ${index + 1}` : photo.name
                       return (
                         <li key={`${name}-${index}`} className="flex items-center justify-between gap-2 py-1 text-sm">
                           <span className="wrap-anywhere">{name}</span>
@@ -295,7 +297,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
           <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do dopasowań</Button>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="outline" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>
-            <Button type="button" disabled={fitments.length === 0 || (hasEmagIntegrations && !preparedTranslations)}
+            <Button type="button" disabled={(!initialValues && fitments.length === 0) || (hasEmagIntegrations && !preparedTranslations)}
               onClick={handleSubmit((details) => onNext(details, hasEmagIntegrations ? preparedTranslations : undefined))}>
               Dalej do ustawień ofert <ArrowRight aria-hidden="true" />
             </Button>
