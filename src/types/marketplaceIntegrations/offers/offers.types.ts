@@ -73,6 +73,7 @@ export interface MarketplaceListingUpdate {
   }
   emag?: {
     version: string
+    contentInPolish?: boolean
     title?: string
     description?: string
     gallery?: string[]
@@ -107,6 +108,7 @@ export interface EmagListingEditOptions {
     description: string
     images: string[] | null
     canLoadParameters: boolean
+    contentInPolish?: boolean
   } | null
   warnings: string[]
 }
@@ -126,6 +128,7 @@ export interface EmagListingParameter {
   editable: boolean
   values: string[]
   dictionary: string[]
+  valueLabels?: Record<string, string>
   allowCustomValues: boolean
   multiple: boolean
   numeric: boolean

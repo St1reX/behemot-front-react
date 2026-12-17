@@ -52,9 +52,9 @@ export const marketplaceOffersApiClient = {
     })
     return data
   },
-  async getListingDetails(integrationId: string, listingId: string, signal?: AbortSignal): Promise<MarketplaceListingDetails> {
+  async getListingDetails(integrationId: string, listingId: string, signal?: AbortSignal, translate = false): Promise<MarketplaceListingDetails> {
     const { data } = await apiHttp.get<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, {
-      signal, showErrorToast: false, timeout: 120_000,
+      signal, params: translate ? { translate: true } : undefined, showErrorToast: false, timeout: 120_000,
     })
     return data
   },
@@ -84,7 +84,7 @@ export const marketplaceOffersApiClient = {
   },
   async updateListing(integrationId: string, listingId: string, input: MarketplaceListingUpdate): Promise<MarketplaceListingDetails> {
     const { data } = await apiHttp.patch<MarketplaceListingDetails>(`/marketplace-integrations/${encodeURIComponent(integrationId)}/listings/${encodeURIComponent(listingId)}`, input, {
-      showErrorToast: false, timeout: input.emag?.parameters ? 240_000 : 120_000,
+      showErrorToast: false, timeout: input.emag?.parameters || input.emag?.contentInPolish ? 240_000 : 120_000,
     })
     return data
   },

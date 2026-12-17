@@ -29,7 +29,6 @@ export function ProductDetailsPage() {
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null)
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({
     queryKey: ['products', id],
@@ -62,6 +61,7 @@ export function ProductDetailsPage() {
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
 
   const product = query.data
+  const canDelete = !product.isLegacy && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
   const permanentDeletionChannels = [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO, MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]

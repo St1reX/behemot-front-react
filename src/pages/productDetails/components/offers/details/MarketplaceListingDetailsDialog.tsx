@@ -13,6 +13,7 @@ import {
    DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
 import { ACTIONS } from '@/constants/actions';
 import { ENTITIES } from '@/constants/entities';
 import {
@@ -47,6 +48,9 @@ export function MarketplaceListingDetailsDialog({
    const { requirePrivilege } = useAccess();
    const queryClient = useQueryClient();
    const [editing, setEditing] = useState(false);
+   const [translate, setTranslate] = useState(false);
+   const isEmag = listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG;
+   const showTranslation = isEmag && translate;
    const canUpdateListing =
       Boolean(listing.externalId) &&
       requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) &&
@@ -61,12 +65,14 @@ export function MarketplaceListingDetailsDialog({
    const publicationPending = publicationChange.pending;
    const editor = listingEditors[listing.channel];
    const canEdit = canUpdateListing && Boolean(editor);
-   const queryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
+   const originalQueryKey = ['marketplace-listing-details', listing.integrationId, listing.id];
+   const translatedQueryKey = [...originalQueryKey, 'pl'];
+   const queryKey = showTranslation ? translatedQueryKey : originalQueryKey;
    const query = useQuery({
       queryKey,
       queryFn: ({ signal }) =>
-         marketplaceOffersApiClient.getListingDetails(listing.integrationId, listing.id, signal),
-      enabled: !editing || !canEdit || listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG,
+         marketplaceOffersApiClient.getListingDetails(listing.integrationId, listing.id, signal, showTranslation),
+      enabled: !editing || !canEdit || (isEmag && !showTranslation),
       retry: false,
       gcTime: 0,
       refetchOnMount: 'always',
@@ -95,8 +101,11 @@ export function MarketplaceListingDetailsDialog({
             externalReference={query.data?.externalReference}
             onClose={() => setEditing(false)}
             onSaved={async (details) => {
-               await queryClient.cancelQueries({ queryKey, exact: true });
-               queryClient.setQueryData(queryKey, details);
+               await queryClient.cancelQueries({ queryKey: originalQueryKey });
+               queryClient.setQueryData(originalQueryKey, details);
+               if (isEmag) {
+                  await queryClient.invalidateQueries({ queryKey: translatedQueryKey, exact: true, refetchType: 'none' });
+               }
                toast.add({
                   type: 'success',
                   title: savedMessage,
@@ -130,6 +139,20 @@ export function MarketplaceListingDetailsDialog({
                   {listing.integration.name}
                </DialogDescription>
             </DialogHeader>
+            {isEmag && (
+               <div className="shrink-0 space-y-2 border-b bg-popover px-4 py-3 sm:px-6">
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                     <Switch id="emag-translation" checked={showTranslation} onCheckedChange={setTranslate}
+                        aria-labelledby="emag-translation-label" aria-describedby={showTranslation ? 'emag-translation-note' : undefined} />
+                     <label id="emag-translation-label" htmlFor="emag-translation">Pokaż tłumaczenie po polsku</label>
+                  </div>
+                  {showTranslation && (
+                     <p id="emag-translation-note" role="status" className="text-sm text-muted-foreground">
+                        Tłumaczenie automatyczne może zawierać niedokładności.
+                     </p>
+                  )}
+               </div>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/25 p-4 sm:p-6">
                {query.data && !query.error ? (
                   <MarketplaceListingDetailsContent
@@ -147,7 +170,7 @@ export function MarketplaceListingDetailsDialog({
                            <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                               <Spinner aria-hidden="true" className="size-6" />
                            </span>
-                           <p className="text-sm font-medium">Pobieramy szczegóły oferty…</p>
+                           <p className="text-sm font-medium">{showTranslation ? 'Tłumaczymy szczegóły oferty…' : 'Pobieramy szczegóły oferty…'}</p>
                         </div>
                      )}
                      {query.error && (

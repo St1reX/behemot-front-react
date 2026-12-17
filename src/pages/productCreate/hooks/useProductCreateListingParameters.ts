@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ApiError } from '@/api/errors'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
@@ -76,6 +77,7 @@ export function useProductCreateListingParameters(integrations: MarketplaceInteg
     },
     enabled: active && integrationIds.length > 0 && Boolean(categoryId),
     staleTime: 5 * 60_000,
-    retry: false,
+    retry: (failureCount, error) => failureCount < 3 && error instanceof ApiError
+      && error.status === 502 && !error.code,
   })
 }

@@ -59,6 +59,7 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved, externalRef
     const changes: NonNullable<MarketplaceListingUpdate['emag']> = { version: documentation.version }
     if (title !== undefined && title !== documentation.title) changes.title = title
     if (description !== undefined && description !== documentation.description) changes.description = description
+    if (documentation.contentInPolish && (changes.title !== undefined || changes.description !== undefined)) changes.contentInPolish = true
     if (gallery) changes.gallery = gallery
     if (parameters.length > 0) changes.parameters = parameters
     if (Object.keys(changes).length > 1) input.emag = changes
@@ -129,6 +130,9 @@ export function EmagListingEditorDialog({ listing, onClose, onSaved, externalRef
               </div>
               {documentation && (
                 <>
+                  {documentation.contentInPolish && (
+                    <p className="text-sm text-muted-foreground">Tytuł i opis edytujesz po polsku. Zmiany zostaną przetłumaczone na język rynku eMAG przy zapisie.</p>
+                  )}
                   <TemplateFieldEditor id="emag-listing-description" label="Opis produktu" richText allowImages
                     placeholders={noPlaceholders} disabled={save.isPending}
                     value={descriptionDraft ?? documentation.description} onChange={setDescriptionDraft} />
