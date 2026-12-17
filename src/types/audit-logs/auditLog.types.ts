@@ -1,5 +1,5 @@
 import type { Action } from '@/constants/actions'
-import type { Entity } from '@/constants/entities'
+import type { ENTITIES, Entity } from '@/constants/entities'
 import type { OperationStatus } from '@/constants/operationStatuses'
 
 export interface AuditLog {
@@ -22,7 +22,7 @@ export type AuditLogDetails = AuditLog & { dataBefore: unknown; dataAfter: unkno
 
 export interface AuditLogFilters {
   search?: string
-  entityName?: Entity
+  entityName?: Exclude<Entity, typeof ENTITIES.AUDIT_LOG>
   action?: Action
   operationStatus?: OperationStatus
   from?: string

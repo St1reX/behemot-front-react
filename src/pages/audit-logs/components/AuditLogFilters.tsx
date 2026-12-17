@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { AuditLogFilters as Filters } from '@/types/audit-logs/auditLog.types'
 import { ACTION_LABELS } from '@/constants/actions'
-import { ENTITY_LABELS } from '@/constants/entities'
+import { ENTITIES, ENTITY_LABELS } from '@/constants/entities'
 import { OPERATION_STATUS_LABELS } from '@/constants/operationStatuses'
 
 const emptyFilters = { search: '', entityName: '', action: '', operationStatus: '', from: '', to: '' }
+const auditEntities = Object.values(ENTITIES).filter((entity) => entity !== ENTITIES.AUDIT_LOG)
 
 export function AuditLogFilters({ onApply }: { onApply: (filters: Filters) => void }) {
   const [draft, setDraft] = useState(emptyFilters)
@@ -26,7 +27,7 @@ export function AuditLogFilters({ onApply }: { onApply: (filters: Filters) => vo
           event.preventDefault()
           onApply({
             search: draft.search.trim() || undefined,
-            entityName: (draft.entityName || undefined) as Filters['entityName'],
+            entityName: auditEntities.find((entity) => entity === draft.entityName),
             action: (draft.action || undefined) as Filters['action'],
             operationStatus: (draft.operationStatus || undefined) as Filters['operationStatus'],
             from: draft.from ? new Date(`${draft.from}T00:00:00`).toISOString() : undefined,
@@ -42,7 +43,7 @@ export function AuditLogFilters({ onApply }: { onApply: (filters: Filters) => vo
               <label htmlFor="audit-entity" className="text-xs font-medium">Obszar systemu</label>
               <NativeSelect id="audit-entity" className="w-full" value={draft.entityName} onChange={(event) => setDraft({ ...draft, entityName: event.target.value })}>
                 <NativeSelectOption value="">Wszystkie obszary</NativeSelectOption>
-                {Object.entries(ENTITY_LABELS).map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+                {auditEntities.map((entity) => <NativeSelectOption key={entity} value={entity}>{ENTITY_LABELS[entity]}</NativeSelectOption>)}
               </NativeSelect>
             </div>
             <div className="grid gap-2">

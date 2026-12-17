@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
@@ -41,6 +41,9 @@ export function ProductDetailsPage() {
   const deletion = useMutation({
     mutationFn: productApiClient.remove,
     retry: false,
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+    },
     onSuccess: (_, productId) => {
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       void queryClient.invalidateQueries({ queryKey: ['products', productId], exact: true, refetchType: 'none' })
@@ -61,13 +64,15 @@ export function ProductDetailsPage() {
   const product = query.data
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
+  const permanentDeletionChannels = [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO, MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]
+    .filter((channel) => listingChannels.has(channel))
+    .map((channel) => MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel])
   const deleteDescription = listingChannels.size > 0
     ? [
       'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'Aktywne oferty eMAG wyłączy.',
-      (listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO)
-        || listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP)) && 'Oferty Allegro i PrestaShop usunie.',
+      permanentDeletionChannels.length > 0 && `Oferty ${permanentDeletionChannels.join(' i ')} usunie.`,
       'Produkt zostanie usunięty po potwierdzeniu operacji przez integracje.',
     ].filter(Boolean).join(' ')
     : 'Produkt zostanie usunięty z Behemota.'
@@ -213,7 +218,7 @@ export function ProductDetailsPage() {
           variant="destructive"
           title={`Usunąć produkt „${productName}”?`}
           description={deleteDescription}
-          confirmLabel="Usuń produkt"
+          confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
           error={deletion.error?.message}

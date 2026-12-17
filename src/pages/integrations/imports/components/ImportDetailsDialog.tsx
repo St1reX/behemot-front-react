@@ -10,6 +10,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
+import { ACTIONS } from '@/constants/actions'
+import { ENTITIES } from '@/constants/entities'
+import type { Privilege } from '@/constants/privileges'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useAccess } from '@/hooks/useAccess'
 import type { ProductImportProgress, ImportIntegration } from '@/types/imports/imports.types'
@@ -21,8 +24,21 @@ export function ImportDetailsDialog({ integration, onClose }: {
 }) {
   const content = getImportDialogContent(integration)
   const queryClient = useQueryClient()
-  const { requireRole } = useAccess()
-  const canImport = requireRole(['admin', 'superadmin'])
+  const { requirePrivilege } = useAccess()
+  const requiredPrivileges: Privilege[] = [
+    `${ENTITIES.INTEGRATION}:${ACTIONS.READ}`,
+    `${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`,
+    `${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`,
+  ]
+  if (integration.id === 'bolma') {
+    requiredPrivileges.push(
+      `${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`,
+      `${ENTITIES.CAR_BRAND}:${ACTIONS.CREATE}`,
+      `${ENTITIES.CAR_MODEL}:${ACTIONS.CREATE}`,
+      `${ENTITIES.CAR_GENERATION}:${ACTIONS.CREATE}`,
+    )
+  }
+  const canImport = requiredPrivileges.every(requirePrivilege)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [progress, setProgress] = useState<ProductImportProgress | null>(null)
   const abortController = useRef<AbortController | null>(null)
@@ -134,7 +150,7 @@ export function ImportDetailsDialog({ integration, onClose }: {
               </Button>
               {download.error && <p role="alert" className="text-sm text-destructive">Nie udało się pobrać raportu: {download.error.message}</p>}
             </section>
-            {!canImport && <p className="text-xs text-muted-foreground">Synchronizacja jest dostępna dla administratorów.</p>}
+            {!canImport && <p className="text-xs text-muted-foreground">Nie masz wszystkich uprawnień wymaganych do uruchomienia tego importu.</p>}
           </div>
           <DialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 sm:px-6">
             <Button variant="outline" disabled={sync.isPending} onClick={onClose}>Zamknij</Button>
@@ -164,7 +180,9 @@ export function ImportDetailsDialog({ integration, onClose }: {
           </div>
           <AlertDialogFooter className="mx-0 mb-0 shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 sm:px-6">
             <AlertDialogCancel>Wróć</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setConfirmOpen(false); sync.mutate() }}>Rozpocznij synchronizację</AlertDialogAction>
+            <AlertDialogAction disabled={!canImport} onClick={() => { setConfirmOpen(false); sync.mutate() }}>
+              Rozpocznij synchronizację
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
