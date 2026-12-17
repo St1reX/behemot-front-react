@@ -1,15 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, ArrowRight, Eye, FlaskConical, X } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { ArrowLeft, ArrowRight, Check, Eye, FlaskConical, Languages, X } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
+import { productApiClient } from '@/api/products/ProductApiClient'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { PRODUCT_SIDE_LABELS, PRODUCT_SIDES } from '@/constants/productSides'
 import { productCreateDetailsSchema, productCreateExamplePhotoUrl, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
-import type { ProductCreateFitment } from '@/types/products/product.types'
+import type { ProductCreateEmagTranslation, ProductCreateFitment } from '@/types/products/product.types'
 import { useProductCreateOptions } from '../hooks/useProductCreateOptions'
+import { ProductCreateEmagPreview } from './ProductCreateEmagPreview'
 import { ProductCreateListingPreview } from './ProductCreateListingPreview'
 
 const identificationFields = [
@@ -28,15 +33,17 @@ const stockFields = [
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, onBack, onNext }: {
+export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, hasEmagIntegrations, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   primaryId?: string
   includePhotosInDescription: boolean
+  hasEmagIntegrations: boolean
   onBack: () => void
-  onNext: (details: ProductCreateDetails) => void
+  onNext: (details: ProductCreateDetails, emagTranslations?: ProductCreateEmagTranslation[]) => void
 }) {
   const [preview, setPreview] = useState<ProductCreateDetails | null>(null)
+  const [showEmagPreview, setShowEmagPreview] = useState(false)
   const { departments, producers, warehouses, templates, canReadDepartments, canReadProducers, canReadWarehouses, canReadTemplates } =
     useProductCreateOptions(active)
   const { control, register, getValues, setValue, reset, handleSubmit, formState: { errors } } = useForm<
@@ -50,6 +57,30 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     },
   })
   const [departmentId, listingTemplateId] = useWatch({ control, name: ['departmentId', 'listingTemplateId'] })
+  const translationSource = useWatch({
+    control,
+    compute: ({ photos: _photos, internalNote: _note, warehouseId: _warehouse, ...source }) => JSON.stringify(source),
+  })
+  const translationFitments = fitments.map(({ model, generation }) => ({
+    carModelId: model.id, carGenerationId: generation?.id ?? null,
+  }))
+  const translationKey = JSON.stringify([translationSource, translationFitments])
+  const translation = useMutation({
+    mutationFn: async ({ details, fitments }: {
+      details: ProductCreateDetails
+      fitments: typeof translationFitments
+      key: string
+    }) => {
+      const { photos: _photos, internalNote: _note, warehouseId: _warehouse, ...source } = details
+      const translations: ProductCreateEmagTranslation[] = []
+      for (const fitment of fitments) {
+        const content = await productApiClient.prepareEmagTranslations({ ...source, ...fitment })
+        translations.push({ ...fitment, translations: content })
+      }
+      return translations
+    },
+  })
+  const preparedTranslations = translation.variables?.key === translationKey ? translation.data : undefined
   const scopedTemplates = templates.data?.filter((template) => !template.department || template.department.id === departmentId) ?? []
   const relationFields = [
     { name: 'departmentId', label: 'Dział', query: departments, canRead: canReadDepartments },
@@ -224,11 +255,48 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
             </div>
           </CardContent>
         </Card>
+        {hasEmagIntegrations && (
+          <Card>
+            <CardHeader><CardTitle>Tłumaczenia ofert eMAG</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Przygotuj tytuł i opis z wybranego szablonu dla każdego dopasowania na rynki RO, HU i BG.
+              </p>
+              <Button type="button" variant="outline" disabled={!fitments.length || translation.isPending || Boolean(preparedTranslations)}
+                onClick={handleSubmit((details) => translation.mutate({ details, fitments: translationFitments, key: translationKey }))}>
+                {translation.isPending ? <Spinner aria-hidden="true" /> : <Languages aria-hidden="true" />}
+                {translation.isPending ? 'Tłumaczenie tytułu i opisu…' : 'Przygotuj tłumaczenia dla eMAG'}
+              </Button>
+              {translation.isPending && (
+                <div role="status" className="space-y-2 rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">LibreTranslate przygotowuje treść ofert. Może to chwilę potrwać.</p>
+                  <Skeleton className="h-4 w-2/5" aria-hidden="true" />
+                  <Skeleton className="h-4 w-full" aria-hidden="true" />
+                </div>
+              )}
+              {translation.variables?.key === translationKey && translation.error && (
+                <p role="alert" className="text-sm text-destructive">{translation.error.message}</p>
+              )}
+              {preparedTranslations && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p role="status" className="flex items-center gap-2 text-sm"><Check className="size-4" aria-hidden="true" /> Tłumaczenia gotowe dla wszystkich dopasowań.</p>
+                  <Button type="button" variant="outline" onClick={() => setShowEmagPreview(true)}>
+                    <Eye aria-hidden="true" /> Pokaż tłumaczenia eMAG
+                  </Button>
+                </div>
+              )}
+              {!translation.isPending && translation.isSuccess && !preparedTranslations && (
+                <p role="status" className="text-sm text-muted-foreground">Dane oferty się zmieniły. Przygotuj tłumaczenia ponownie.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
         <div className="flex flex-wrap justify-between gap-2">
           <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do dopasowań</Button>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="outline" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>
-            <Button type="button" disabled={fitments.length === 0} onClick={handleSubmit(onNext)}>
+            <Button type="button" disabled={fitments.length === 0 || (hasEmagIntegrations && !preparedTranslations)}
+              onClick={handleSubmit((details) => onNext(details, hasEmagIntegrations ? preparedTranslations : undefined))}>
               Dalej do ustawień ofert <ArrowRight aria-hidden="true" />
             </Button>
           </div>
@@ -236,6 +304,10 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
       </form>
       {preview && <ProductCreateListingPreview product={preview} fitments={fitments} primaryId={primaryId}
         includePhotosInDescription={includePhotosInDescription} onClose={() => setPreview(null)} />}
+      {active && hasEmagIntegrations && showEmagPreview && preparedTranslations && (
+        <ProductCreateEmagPreview translations={preparedTranslations} fitments={fitments}
+          primaryId={primaryId} onClose={() => setShowEmagPreview(false)} />
+      )}
     </div>
   )
 }

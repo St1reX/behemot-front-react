@@ -24,11 +24,21 @@ export interface ProductCreateOfferSettings {
   category?: MarketplaceListingCategory
   parameterValues: ReadonlyMap<string, MarketplaceListingParameterValue>
 }
+
+export type EmagListingTranslations = Record<'RO' | 'HU' | 'BG', { title: string; description: string }>
+
+export interface ProductCreateEmagTranslation {
+  carModelId: string
+  carGenerationId: string | null
+  translations: EmagListingTranslations
+}
+
 export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
   productFitments: { carBrandId: string; carModelId: string; carGenerationId: string | null; isPrimary: boolean }[]
   listingCreation?: {
     includePhotosInDescription: boolean
     integrations: ProductCreateListingInput[]
+    emagTranslations?: ProductCreateEmagTranslation[]
   }
 }
 

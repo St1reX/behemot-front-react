@@ -11,7 +11,7 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MARKETPLACE_INTEGRATION_CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
-import type { ProductCreateFitment, ProductCreateListingInput } from '@/types/products/product.types'
+import type { ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput } from '@/types/products/product.types'
 import type { ProductCreateDetails } from '@/types/products/product.schema'
 import { ProductCreateDetailsStep } from './components/ProductCreateDetailsStep'
 import { ProductCreateFitmentsStep } from './components/ProductCreateFitmentsStep'
@@ -33,7 +33,7 @@ export function ProductCreatePage() {
   const [step, setStep] = useState<'fitments' | 'details' | 'listings'>('fitments')
   const [fitments, setFitments] = useState<ProductCreateFitment[]>([])
   const [primaryId, setPrimaryId] = useState<string>()
-  const [details, setDetails] = useState<ProductCreateDetails>()
+  const [draft, setDraft] = useState<{ details: ProductCreateDetails; emagTranslations?: ProductCreateEmagTranslation[] }>()
   const [includePhotosInDescription, setIncludePhotosInDescription] = useState(false)
   const mainFitmentId = fitments.find(({ id }) => id === primaryId)?.id ?? fitments[0]?.id
   const accounts = useQuery({
@@ -46,13 +46,17 @@ export function ProductCreatePage() {
     isEnabled && draftChannels.has(channel),
   ) : []
   const incompleteAccounts = integrations.filter(({ publicationDefaultsConfigured }) => publicationDefaultsConfigured === false)
+  const hasEmagIntegrations = integrations.some(({ channel }) => channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG)
   const checkingAccounts = canCreateDrafts && (accounts.isPending || (accounts.isFetching && !accounts.isFetchedAfterMount))
   const accountsError = canCreateDrafts && !checkingAccounts ? accounts.error : null
   const blocked = checkingAccounts || Boolean(accountsError) || incompleteAccounts.length > 0
   const save = useMutation({
-    mutationFn: async (integrations: ProductCreateListingInput[]) => {
-      if (!details || !mainFitmentId) throw new Error('Uzupełnij dane produktu i dopasowania.')
-      const { photos, ...data } = details
+    mutationFn: async (listingSettings: ProductCreateListingInput[]) => {
+      if (!draft || !mainFitmentId) throw new Error('Uzupełnij dane produktu i dopasowania.')
+      const { photos, ...data } = draft.details
+      if (hasEmagIntegrations && !draft.emagTranslations) {
+        throw new Error('Wróć do danych produktu i przygotuj tłumaczenia dla eMAG.')
+      }
       return productApiClient.create({
         ...data,
         productFitments: fitments.map(({ id, model, generation }) => ({
@@ -61,7 +65,10 @@ export function ProductCreatePage() {
           carGenerationId: generation?.id ?? null,
           isPrimary: id === mainFitmentId,
         })),
-        ...(integrations.length ? { listingCreation: { includePhotosInDescription, integrations } } : {}),
+        ...(listingSettings.length ? { listingCreation: {
+          includePhotosInDescription, integrations: listingSettings,
+          emagTranslations: hasEmagIntegrations ? draft.emagTranslations : undefined,
+        } } : {}),
       }, photos)
     },
     onSuccess: (product) => {
@@ -112,9 +119,9 @@ export function ProductCreatePage() {
           <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
             primaryId={mainFitmentId} setPrimaryId={setPrimaryId} onNext={() => changeStep('details')} />
           <ProductCreateDetailsStep active={step === 'details'} fitments={fitments}
-            primaryId={mainFitmentId} includePhotosInDescription={includePhotosInDescription}
-            onBack={() => changeStep('fitments')} onNext={(values) => {
-              setDetails(values)
+            primaryId={mainFitmentId} includePhotosInDescription={includePhotosInDescription} hasEmagIntegrations={hasEmagIntegrations}
+            onBack={() => changeStep('fitments')} onNext={(details, emagTranslations) => {
+              setDraft({ details, emagTranslations })
               changeStep('listings')
             }} />
           <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canCreateDrafts}

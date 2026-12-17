@@ -2,7 +2,7 @@ import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
 import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { Product, ProductCreateInput } from '@/types/products/product.types'
+import type { EmagListingTranslations, Product, ProductCreateInput } from '@/types/products/product.types'
 
 export const productApiClient = {
   async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
@@ -31,6 +31,12 @@ export const productApiClient = {
   },
   async previewListing(input: ProductCreateListingPreviewInput, signal?: AbortSignal): Promise<ListingTemplatePreview> {
     const { data } = await apiHttp.post<ListingTemplatePreview>('/product/preview', input, { signal, showErrorToast: false })
+    return data
+  },
+  async prepareEmagTranslations(input: ProductCreateListingPreviewInput): Promise<EmagListingTranslations> {
+    const { data } = await apiHttp.post<EmagListingTranslations>('/product/emag-translations', input, {
+      showErrorToast: false, timeout: 60_000,
+    })
     return data
   },
 }
