@@ -59,6 +59,7 @@ export function ProductCreatePage() {
       }
       return productApiClient.create({
         ...data,
+        includePhotosInDescription,
         productFitments: fitments.map(({ id, model, generation }) => ({
           carBrandId: model.carBrand.id,
           carModelId: model.id,
@@ -66,7 +67,7 @@ export function ProductCreatePage() {
           isPrimary: id === mainFitmentId,
         })),
         ...(listingSettings.length ? { listingCreation: {
-          includePhotosInDescription, integrations: listingSettings,
+          integrations: listingSettings,
           emagTranslations: hasEmagIntegrations ? draft.emagTranslations : undefined,
         } } : {}),
       }, photos)

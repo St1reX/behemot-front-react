@@ -142,7 +142,7 @@ function ProductEditForm({ product }: { product: Product }) {
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => setStep('details')} />
       <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId}
-        initialValues={initialValues} includePhotosInDescription={false} hasEmagIntegrations={false}
+        initialValues={initialValues} includePhotosInDescription={original.includePhotosInDescription ?? false} hasEmagIntegrations={false}
         onBack={() => setStep('fitments')} onNext={(value) => { setDetails(value); setStep('listings') }} />
       <div hidden={step !== 'listings'} className="space-y-4">
         <h2 className="text-lg font-semibold">Krok 3. Ustawienia ofert</h2>

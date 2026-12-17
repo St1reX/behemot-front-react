@@ -34,15 +34,15 @@ export interface ProductCreateEmagTranslation {
 }
 
 export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
+  includePhotosInDescription?: boolean
   productFitments: { carBrandId: string; carModelId: string; carGenerationId: string | null; isPrimary: boolean }[]
   listingCreation?: {
-    includePhotosInDescription: boolean
     integrations: ProductCreateListingInput[]
     emagTranslations?: ProductCreateEmagTranslation[]
   }
 }
 
-export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'listingCreation' | 'productFitments'> & {
+export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includePhotosInDescription' | 'listingCreation' | 'productFitments'> & {
   descriptionImagesUrls: string[]
   productFitments?: (Omit<ProductCreateInput['productFitments'][number], 'carBrandId' | 'carModelId'> & {
     id?: string
@@ -92,6 +92,7 @@ export interface Product {
   imagesUrls: string[]
   descriptionImagesUrls: string[]
   price: string | null
+  includePhotosInDescription: boolean | null
   quantity: number | null
   side: ProductSide | null
   weight: string | null
