@@ -19,7 +19,7 @@ import { ProductCreateListingPreview } from './ProductCreateListingPreview'
 
 const identificationFields = [
   { name: 'sku', label: 'SKU', inputMode: 'text' },
-  { name: 'ean', label: 'EAN (opcjonalnie)', inputMode: 'numeric' },
+  { name: 'ean', label: 'EAN', inputMode: 'numeric' },
   { name: 'oem', label: 'Numery OEM (opcjonalnie)', inputMode: 'text' },
 ] as const
 
@@ -126,7 +126,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     return (
       <div key={name} className="space-y-1.5">
         <label htmlFor={`create-${name}`} className="text-sm font-medium">{label}</label>
-        <Input id={`create-${name}`} inputMode={inputMode} aria-invalid={Boolean(error)}
+        <Input id={`create-${name}`} inputMode={inputMode} aria-required={name === 'ean' || undefined} aria-invalid={Boolean(error)}
           aria-describedby={error ? `create-${name}-error` : undefined} {...register(name)} />
         {error && <p id={`create-${name}-error`} className="text-xs text-destructive">{error}</p>}
       </div>
@@ -147,7 +147,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
             )}
           </CardHeader>
           <CardContent className="space-y-5">
-            <p className="text-sm text-muted-foreground">Uzupełnij dane i dodaj przynajmniej jedno zdjęcie. EAN i numery OEM możesz zostawić puste.</p>
+            <p className="text-sm text-muted-foreground">Uzupełnij dane i dodaj przynajmniej jedno zdjęcie. Numery OEM możesz zostawić puste.</p>
             <div className="space-y-1.5">
               <label htmlFor="create-name" className="text-sm font-medium">Nazwa produktu</label>
               <Input id="create-name" maxLength={255} placeholder="Np. Reperaturka progu"

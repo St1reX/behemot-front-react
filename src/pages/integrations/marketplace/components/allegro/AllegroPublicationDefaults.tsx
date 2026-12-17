@@ -75,18 +75,26 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
           }}>
             {fieldValues.map(({ key, label, automatic, choices }) => {
               const id = `${fieldPrefix}-${key}`
+              const isProducer = key === 'responsibleProducerId'
               return (
                 <div key={key} className="space-y-2">
                   <label htmlFor={id} className="block text-sm font-medium">{label}</label>
                   <NativeSelect id={id} className="w-full" value={draft[key]} disabled={mutation.isPending}
+                    aria-describedby={isProducer ? `${id}-hint` : undefined}
                     onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}>
-                    <option value="">{automatic ? `${automatic.name} (automatycznie)` : 'Automatyczny wybór Allegro'}</option>
+                    <option value="">{isProducer ? 'Bez domyślnego producenta'
+                      : automatic ? `${automatic.name} (automatycznie)` : 'Automatyczny wybór Allegro'}</option>
                     {draft[key] && !choices?.some(({ id }) => id === draft[key]) && (
                       <option value={draft[key]} disabled>ID {draft[key]}</option>
                     )}
                     {choices?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                   </NativeSelect>
-                  {choices?.length === 0 && <p className="text-sm text-muted-foreground">Dodaj warunki w panelu Allegro.</p>}
+                  {isProducer && <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+                    Wybrane dane trafią do każdego nowego szkicu na tym koncie.
+                  </p>}
+                  {choices?.length === 0 && <p className="text-sm text-muted-foreground">
+                    {isProducer ? 'Dodaj dane producenta w ustawieniach sprzedaży Allegro.' : 'Dodaj warunki w panelu Allegro.'}
+                  </p>}
                 </div>
               )
             })}
@@ -110,10 +118,12 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="mt-1 text-sm font-medium wrap-anywhere">
                   {effective ? `${effective.name}${saved[key] ? '' : ' (automatycznie)'}`
-                    : saved[key] ? `ID ${saved[key]}` : options.isSuccess ? 'Brak ustawienia' : 'Automatyczny wybór Allegro'}
+                    : saved[key] ? `ID ${saved[key]}` : key === 'responsibleProducerId' || options.isSuccess ? 'Brak ustawienia' : 'Automatyczny wybór Allegro'}
                 </dd>
                 {saved[key] && options.isSuccess && !effective && (
-                  <dd className="mt-1 text-sm text-muted-foreground">Zapisane warunki są niedostępne.</dd>
+                  <dd className="mt-1 text-sm text-muted-foreground">
+                    {key === 'responsibleProducerId' ? 'Zapisane dane producenta są niedostępne.' : 'Zapisane warunki są niedostępne.'}
+                  </dd>
                 )}
               </div>
             ))}

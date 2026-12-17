@@ -5,6 +5,7 @@ import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegra
 const fields = [
   { key: 'returnPolicyId', options: 'returnPolicies', label: 'Warunki zwrotów' },
   { key: 'impliedWarrantyId', options: 'impliedWarranties', label: 'Warunki reklamacji' },
+  { key: 'responsibleProducerId', options: 'responsibleProducers', label: 'Dane producenta (GPSR)' },
 ] as const
 
 export function useAllegroPublicationDefaults(accountId: string) {
@@ -26,15 +27,18 @@ export function useAllegroPublicationDefaults(accountId: string) {
   const saved = {
     returnPolicyId: defaults?.returnPolicyId ?? '',
     impliedWarrantyId: defaults?.impliedWarrantyId ?? '',
+    responsibleProducerId: defaults?.responsibleProducerId ?? '',
     safetyInformation: defaults?.safetyInformation ?? '',
   }
   const fieldValues = fields.map((field) => {
     const choices = options.data?.[field.options]
-    const automatic = choices?.length === 1 ? choices[0] : choices?.find(({ name }) => name === 'default')
+    const automatic = field.key === 'responsibleProducerId' ? undefined
+      : choices?.length === 1 ? choices[0] : choices?.find(({ name }) => name === 'default')
     const savedId = saved[field.key]
     const effective = savedId ? choices?.find(({ id }) => id === savedId) : automatic
     return { ...field, choices, automatic, effective }
   })
-  const missing = defaults !== undefined && options.isSuccess && fieldValues.some(({ effective }) => !effective)
+  const missing = defaults !== undefined && options.isSuccess
+    && fieldValues.some(({ key, effective }) => key !== 'responsibleProducerId' && !effective)
   return { queryKey, settings, defaults, options, saved, fieldValues, missing }
 }

@@ -13,7 +13,7 @@ const dimension = decimal.positive('Podaj wartość większą od zera.')
 export const productDetailsSchema = z.object({
   customName: z.string().trim().max(255, 'Nazwa może mieć najwyżej 255 znaków.').transform((value) => value || null),
   internalNote: optionalText,
-  ean: optionalText,
+  ean: z.string().trim().min(1, 'Uzupełnij kod EAN.'),
   oem: z.string().transform((value) => value.split(/[,\n]/).map((code) => code.trim()).filter(Boolean)),
   price: decimalInput.pipe(decimal.nullable()),
   side: z.literal('').or(z.enum(PRODUCT_SIDES)).transform((value) => value || null),

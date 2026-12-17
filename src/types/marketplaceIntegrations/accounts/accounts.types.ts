@@ -44,6 +44,7 @@ export type MarketplacePublicationOptions =
   | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO; options: {
     returnPolicies: PublicationOption[]
     impliedWarranties: PublicationOption[]
+    responsibleProducers: PublicationOption[]
   } }
   | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.EMAG; options: { id: string; rate: string }[] }
   | { channel: typeof MARKETPLACE_INTEGRATION_CHANNELS.ERLI; options: [] }

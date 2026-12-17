@@ -129,7 +129,12 @@ export function ProductDetailsPage() {
       <Card>
         <CardContent className="space-y-2">
           <CardTitle>Edycja ofert</CardTitle>
-          {product.isLegacy ? (
+          {product.isManagedByBehemot ? (
+            <div className="space-y-1">
+              <p className="font-medium">Produkt zarządzany przez Behemota</p>
+              <p className="text-sm text-muted-foreground">W tym trybie powiązanymi ofertami zarządzasz z poziomu produktu w Behemocie. Pojedyncza edycja ofert jest niedostępna.</p>
+            </div>
+          ) : product.isLegacy ? (
             <div className="relative flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
               <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-amber-400/40 motion-safe:animate-[pulse_2s_ease-in-out_3]" />
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />

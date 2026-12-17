@@ -91,6 +91,7 @@ export function ProductDetailsEditorDialog({ product, onClose }: { product: Prod
           if (!isDirty || mutation.isPending) return
           const fields = Object.keys(dirtyFields) as (keyof ProductDetailsFormValues)[]
           if (fields.length === 0) return
+          if (!product.ean?.trim() && !dirtyFields.ean) fields.push('ean')
           clearErrors()
           const changes = productDetailsSchema.safeParse(Object.fromEntries(fields.map((name) => [name, values[name]])))
           if (!changes.success) {
@@ -108,6 +109,7 @@ export function ProductDetailsEditorDialog({ product, onClose }: { product: Prod
               <div key={field.name} className="grid content-start gap-1">
                 <label htmlFor={field.name} className="font-medium">{field.label}</label>
                 <Input id={field.name} inputMode={field.inputMode} maxLength={'maxLength' in field ? field.maxLength : undefined}
+                  aria-required={field.name === 'ean' || undefined}
                   aria-invalid={Boolean(errors[field.name])} aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
                   {...register(field.name)} />
                 {errors[field.name] && <p id={`${field.name}-error`} className="text-xs text-destructive">{errors[field.name]?.message}</p>}
