@@ -26,6 +26,7 @@ export interface ConnectionCheckResponse {
 
 export interface MarketplaceIntegrationListItem extends MarketplaceIntegration {
   publicationDefaultsConfigured: boolean | null
+  requiresListingShippingRate: boolean
 }
 
 type PublicationOption = { id: string; name: string }

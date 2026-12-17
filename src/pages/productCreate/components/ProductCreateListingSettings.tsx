@@ -3,7 +3,7 @@ import { MarketplaceListingParameterField } from '@/components/shared/Marketplac
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { matchesAllegroParameterCondition } from '@/pages/productDetails/components/offers/editing/allegro/allegroListingParameter.utils'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingCategory } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -25,8 +25,7 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
   const { category, parameterValues } = settings
   const [firstAccount] = integrations
   const shared = integrations.length > 1
-  const hasShippingRates = firstAccount.channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO
-    || firstAccount.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
+  const accountsRequiringShippingRates = integrations.filter(({ requiresListingShippingRate }) => requiresListingShippingRate)
   const parameters = useProductCreateListingParameters(integrations, category?.id, active)
 
   const getParameterValue = (id: string) => parameterValues.get(id) ?? null
@@ -51,11 +50,11 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
         </p>}
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className={hasShippingRates ? 'grid items-start gap-4 md:grid-cols-2' : undefined}>
+        <div className={accountsRequiringShippingRates.length > 0 ? 'grid items-start gap-4 md:grid-cols-2' : undefined}>
           <ProductCreateCategoryPicker active={active} integrations={integrations} selected={category} onSelect={chooseCategory} />
-          {hasShippingRates && (
+          {accountsRequiringShippingRates.length > 0 && (
             <div className="min-w-0 space-y-4">
-              {integrations.map((integration) => (
+              {accountsRequiringShippingRates.map((integration) => (
                 <ProductCreateShippingRates key={integration.id} integration={integration} active={active} showAccount={shared}
                   value={shippingRates.get(integration.id) ?? ''} onChange={(value) => onShippingRateChange(integration.id, value)} />
               ))}

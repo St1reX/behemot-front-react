@@ -1,14 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
-import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
-import { MARKETPLACE_INTEGRATION_CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
-import { useAccess } from '@/hooks/useAccess'
+import type { MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
 import type { MarketplaceListingSetupParameters } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -16,15 +12,12 @@ import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/p
 import { productCreateListingParametersKey } from '../hooks/useProductCreateListingParameters'
 import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 
-const availableChannels = new Set<MarketplaceIntegrationChannel>([
-  MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO,
-  MARKETPLACE_INTEGRATION_CHANNELS.ERLI,
-  MARKETPLACE_INTEGRATION_CHANNELS.EMAG,
-])
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
 
-export function ProductCreateListingsStep({ active, includePhotosInDescription, onPhotosSettingChange, onBack, onSave, saving, saveError }: {
+export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, onPhotosSettingChange, onBack, onSave, saving, saveError }: {
   active: boolean
+  integrations: MarketplaceIntegrationListItem[]
+  canCreateDrafts: boolean
   includePhotosInDescription: boolean
   onPhotosSettingChange: (value: boolean) => void
   onBack: () => void
@@ -33,22 +26,10 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
   saveError?: string
 }) {
   const queryClient = useQueryClient()
-  const { requirePrivilege } = useAccess()
   const [shareWithinChannel, setShareWithinChannel] = useState(true)
   const [drafts, setDrafts] = useState(new Map<string, ProductCreateOfferSettings>())
   const [shippingRates, setShippingRates] = useState(new Map<string, string>())
   const [settingsError, setSettingsError] = useState<string>()
-  const canRead = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
-  const canCreateDrafts = canRead && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const accounts = useQuery({
-    queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
-    enabled: active && canRead,
-    retry: false,
-  })
-  const integrations = canCreateDrafts ? (accounts.data ?? []).filter(({ isEnabled, channel }) =>
-    isEnabled && availableChannels.has(channel),
-  ) : []
   const byChannel = new Map<MarketplaceIntegrationChannel, MarketplaceIntegrationListItem[]>()
   for (const integration of integrations) {
     const channelAccounts = byChannel.get(integration.channel)
@@ -89,9 +70,8 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
         setSettingsError(`Wybierz kategorię oferty dla konta: ${accountNames}.`)
         return
       }
-      const missingShippingRate = group.integrations.find(({ channel, id }) =>
-        (channel === MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO || channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI)
-        && !shippingRates.get(id),
+      const missingShippingRate = group.integrations.find(({ requiresListingShippingRate, id }) =>
+        requiresListingShippingRate && !shippingRates.get(id),
       )
       if (missingShippingRate) {
         setSettingsError(`Wybierz cennik dostawy dla konta „${missingShippingRate.name}”.`)
@@ -159,14 +139,7 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
         </CardContent>
       </Card>
       {!canCreateDrafts && <p className="text-sm text-muted-foreground">Masz możliwość zapisania produktu w Behemocie. Tworzenie szkiców wymaga uprawnień do integracji.</p>}
-      {canCreateDrafts && accounts.isPending && <p role="status" className="text-sm text-muted-foreground">Wczytywanie kont integracji…</p>}
-      {canCreateDrafts && accounts.isError && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-sm text-destructive">{accounts.error.message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => { void accounts.refetch() }}>Ponów pobieranie</Button>
-        </div>
-      )}
-      {canCreateDrafts && accounts.isSuccess && integrations.length === 0 && (
+      {canCreateDrafts && integrations.length === 0 && (
         <p className="text-sm text-muted-foreground">Brak włączonych kont Allegro, ERLI lub eMAG.</p>
       )}
       {groups.map((group) => (
@@ -177,7 +150,7 @@ export function ProductCreateListingsStep({ active, includePhotosInDescription, 
       {(settingsError || saveError) && <p role="alert" className="text-sm text-destructive">{settingsError ?? saveError}</p>}
       <div className="flex flex-wrap justify-between gap-2">
         <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> Wróć do danych produktu</Button>
-        <Button type="button" onClick={save} disabled={saving || (canCreateDrafts && !accounts.isSuccess)}>
+        <Button type="button" onClick={save} disabled={saving}>
           {saving ? 'Zapisywanie produktu…' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}
         </Button>
       </div>
