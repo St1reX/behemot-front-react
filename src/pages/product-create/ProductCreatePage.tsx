@@ -79,7 +79,7 @@ export function ProductCreatePage() {
     onSuccess: (product) => {
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       queryClient.setQueryData(['products', product.id], product)
-      void navigate(`/products/${product.id}`, { replace: true, state: { reviewDrafts: product.externalListings.length > 0 } })
+      void navigate(`/products/${product.id}`, { replace: true })
     },
   })
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
+import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
@@ -20,21 +21,21 @@ import { ProductDetailsEditorDialog } from './components/product/ProductDetailsE
 import { ProductImage } from './components/product/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
 import { ProductPublication } from './components/offers/publication/ProductPublication'
-import { formatFitment, formatPrice } from './product.utils'
+import { useProductListingDetails } from './hooks/useProductListingDetails'
+import { formatFitment, formatPrice, supportsProductPublication } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const offersRef = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
   const [editingProductId, setEditingProductId] = useState<string | null>(null)
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null)
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canPublish = canEdit && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
-    && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
+  const canReadListings = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
+  const canPublish = canEdit && canReadListings && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   const validId = z.uuid().safeParse(id).success
   const query = useQuery({
     queryKey: ['products', id],
@@ -43,6 +44,7 @@ export function ProductDetailsPage() {
     retry: false,
     refetchInterval: ({ state }) => state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
   })
+  const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings)
   const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []
   const listingErrors = useQuery({
     queryKey: ['product-listing-errors', id, errors],
@@ -75,6 +77,14 @@ export function ProductDetailsPage() {
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
 
   const product = query.data
+  const listings = product.externalListings.map((listing) => {
+    const details = listingDetails.get(listing.id)
+    if (details?.isError) return { ...listing, publicationStatus: LISTING_PUBLICATION_STATUSES.UNKNOWN }
+    return details?.data ? { ...listing, publicationStatus: details.data.publicationStatus } : listing
+  })
+  const checkingPublication = listings.some(({ id, channel }) =>
+    supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
+  )
   const managed = product.isManagedByBehemot && !product.isLegacy
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
@@ -170,11 +180,8 @@ export function ProductDetailsPage() {
             </CardHeader>
             <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-4 py-4">
               {managed ? (
-                <ProductPublication key={product.id} product={product} canPublish={canPublish} listingErrors={listingErrors.data}
-                  reviewDrafts={location.state?.reviewDrafts === true} offersRef={offersRef}
-                  onDismissReview={() => { void navigate(`${location.pathname}${location.search}${location.hash}`, {
-                    replace: true, state: null, preventScrollReset: true,
-                  }) }} />
+                <ProductPublication key={product.id} product={product} listings={listings} canPublish={canPublish}
+                  checkingListings={checkingPublication} listingErrors={listingErrors.data} offersRef={offersRef} />
               ) : product.isLegacy ? (
                 <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -184,7 +191,8 @@ export function ProductDetailsPage() {
                   </div>
                 </div>
               ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
-              <ProductIntegrations key={product.id} product={product} listings={product.externalListings} listingErrors={listingErrors.data} />
+              <ProductIntegrations key={product.id} product={product} listings={listings}
+                listingDetails={listingDetails} listingErrors={listingErrors.data} />
             </CardContent>
           </Card>
           {(product.listingTemplate || product.description || product.listingContentError) && (

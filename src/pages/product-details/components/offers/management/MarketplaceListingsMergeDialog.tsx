@@ -54,7 +54,12 @@ export function MarketplaceListingsMergeDialog({ group, productId, onClose, onCo
     ),
     retry: false,
     onSuccess: ({ outcomes }) => onCompleted(outcomes),
-    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ['products'] }) },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+      for (const { id } of group.listings) {
+        void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', group.integrationId, id] })
+      }
+    },
   })
   const outcomes = mutation.data?.outcomes
   const accepted = outcomes?.some(({ status }) => status === 'accepted')

@@ -14,7 +14,7 @@ export function MarketplaceListingPublicationButton({ listing, publicationChange
   const status = data?.publicationStatus ?? listing.publicationStatus
   const isErli = listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI
   const archived = isErli && status === LISTING_PUBLICATION_STATUSES.ENDED
-  const error = mutation.error?.message ?? publication.error?.message ?? data?.error
+  const error = mutation.error?.message ?? publication.error?.message ?? (mutation.isSuccess ? data?.error : null)
   const active = status === LISTING_PUBLICATION_STATUSES.ACTIVE
   const needsRefresh = Boolean(publication.error || mutation.error ||
     (listing.channel !== MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO && data?.error))

@@ -1,10 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-   LISTING_PUBLICATION_STATUS_CLASSES,
-   LISTING_PUBLICATION_STATUS_LABELS,
-} from '@/constants/listingPublicationStatuses';
 import { cn } from '@/lib/utils';
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types';
 import { formatMarketplaceListingPrice } from '@/pages/product-details/product.utils';
@@ -76,12 +72,10 @@ function ListingGallery({ images, title }: { images: string[]; title: string }) 
 
 export function MarketplaceListingDetailsContent({
    details,
-   messages,
    publicationAction,
    publicationPending,
 }: {
    details: MarketplaceListingDetails;
-   messages: MarketplaceListingDetails['messages'];
    publicationAction: ReactNode;
    publicationPending: boolean;
 }) {
@@ -115,25 +109,15 @@ export function MarketplaceListingDetailsContent({
             inert={publicationPending}
             className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-               <div className="min-w-0 flex-1 basis-56 space-y-1">
-                  <h2 className="wrap-anywhere text-xl leading-tight font-semibold sm:text-2xl">
-                     {title}
-                  </h2>
-                  {details.category && (
-                     <p className="wrap-anywhere text-sm text-muted-foreground">
-                        {details.category.name ?? 'Kategoria'} ({details.category.id})
-                     </p>
-                  )}
-               </div>
-               <span
-                  className={cn(
-                     'inline-flex rounded-md px-2.5 py-1 text-xs font-medium',
-                     LISTING_PUBLICATION_STATUS_CLASSES[details.publicationStatus],
-                  )}
-               >
-                  {LISTING_PUBLICATION_STATUS_LABELS[details.publicationStatus]}
-               </span>
+            <div className="space-y-1">
+               <h2 className="wrap-anywhere text-xl leading-tight font-semibold sm:text-2xl">
+                  {title}
+               </h2>
+               {details.category && (
+                  <p className="wrap-anywhere text-sm text-muted-foreground">
+                     {details.category.name ?? 'Kategoria'} ({details.category.id})
+                  </p>
+               )}
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-4">
                {overviewFields.map(({ label, value }) => (
@@ -146,20 +130,6 @@ export function MarketplaceListingDetailsContent({
                ))}
             </dl>
          </section>
-         {messages.map((message, index) => (
-            <p
-               key={index}
-               role={message.type === 'error' ? 'alert' : 'status'}
-               className={cn(
-                  'rounded-lg border p-3 text-sm wrap-anywhere',
-                  message.type === 'error'
-                     ? 'border-destructive/30 text-destructive'
-                     : 'border-amber-500/30 text-amber-700 dark:text-amber-400',
-               )}
-            >
-               {message.message}
-            </p>
-         ))}
          <div
             className={cn(
                'grid items-start gap-4 sm:gap-5',
