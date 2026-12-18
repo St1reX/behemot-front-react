@@ -2,7 +2,7 @@ import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
 import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { EmagListingTranslations, Product, ProductCreateInput, ProductUpdateInput } from '@/types/products/product.types'
+import type { EmagListingTranslations, Product, ProductBolmaCategoryOptions, ProductCreateInput, ProductUpdateInput } from '@/types/products/product.types'
 
 export const productApiClient = {
   async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
@@ -32,6 +32,12 @@ export const productApiClient = {
   },
   async remove(id: string): Promise<void> {
     await apiHttp.delete(`/product/${id}`, { showErrorToast: false, timeout: 0 })
+  },
+  async getBolmaCategories(carModelId: string, carGenerationId: string | undefined, signal?: AbortSignal): Promise<ProductBolmaCategoryOptions> {
+    const { data } = await apiHttp.get<ProductBolmaCategoryOptions>('/product/bolma-categories', {
+      params: { carModelId, carGenerationId }, signal, showErrorToast: false,
+    })
+    return data
   },
   async updateDetails(id: string, input: ProductDetailsUpdate): Promise<Product> {
     const { data } = await apiHttp.patch<Product>(`/product/${id}`, input, { showErrorToast: false })

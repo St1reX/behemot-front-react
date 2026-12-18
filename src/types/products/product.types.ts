@@ -35,6 +35,7 @@ export interface ProductCreateEmagTranslation {
 
 export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
   includePhotosInDescription?: boolean
+  bolmaPublication?: ProductBolmaPublication
   productFitments: { carBrandId: string; carModelId: string; carGenerationId: string | null; isPrimary: boolean }[]
   listingCreation?: {
     integrations: ProductCreateListingInput[]
@@ -42,13 +43,25 @@ export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
   }
 }
 
-export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includePhotosInDescription' | 'listingCreation' | 'productFitments'> & {
+export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includePhotosInDescription' | 'bolmaPublication' | 'listingCreation' | 'productFitments'> & {
   descriptionImagesUrls: string[]
   productFitments?: (Omit<ProductCreateInput['productFitments'][number], 'carBrandId' | 'carModelId'> & {
     id?: string
     carBrandId: string | null
     carModelId: string | null
   })[]
+}
+
+export interface ProductBolmaPublication {
+  category: { action: 'select'; categoryId: string } | { action: 'create'; branchId: string }
+  length: number
+  weight: number
+}
+
+export interface ProductBolmaCategoryOptions {
+  categories: { id: string; label: string }[]
+  branches: { id: string; label: string }[]
+  matchedCategoryId: string | null
 }
 
 export interface ProductCreateListingInput {
@@ -93,6 +106,7 @@ export interface Product {
   descriptionImagesUrls: string[]
   price: string | null
   includePhotosInDescription: boolean | null
+  bolmaProductId: string | null
   quantity: number | null
   side: ProductSide | null
   weight: string | null

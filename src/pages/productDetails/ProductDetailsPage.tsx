@@ -228,7 +228,7 @@ export function ProductDetailsPage() {
           open
           variant="destructive"
           title={`Usunąć produkt „${productName}”?`}
-          description={deleteDescription}
+          description={product.bolmaProductId ? `${deleteDescription} Powiązany produkt zostanie też usunięty z katalogu Bolmy.` : deleteDescription}
           confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}

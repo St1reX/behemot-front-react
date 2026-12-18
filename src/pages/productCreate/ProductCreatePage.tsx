@@ -11,7 +11,7 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MARKETPLACE_INTEGRATION_CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
-import type { ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput } from '@/types/products/product.types'
+import type { ProductBolmaPublication, ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput } from '@/types/products/product.types'
 import type { ProductCreateDetails } from '@/types/products/product.schema'
 import { ProductCreateDetailsStep } from './components/ProductCreateDetailsStep'
 import { ProductCreateFitmentsStep } from './components/ProductCreateFitmentsStep'
@@ -35,7 +35,8 @@ export function ProductCreatePage() {
   const [primaryId, setPrimaryId] = useState<string>()
   const [draft, setDraft] = useState<{ details: ProductCreateDetails; emagTranslations?: ProductCreateEmagTranslation[] }>()
   const [includePhotosInDescription, setIncludePhotosInDescription] = useState(false)
-  const mainFitmentId = fitments.find(({ id }) => id === primaryId)?.id ?? fitments[0]?.id
+  const mainFitment = fitments.find(({ id }) => id === primaryId) ?? fitments[0]
+  const mainFitmentId = mainFitment?.id
   const accounts = useQuery({
     queryKey: ['marketplaceIntegrations'],
     queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
@@ -51,7 +52,7 @@ export function ProductCreatePage() {
   const accountsError = canCreateDrafts && !checkingAccounts ? accounts.error : null
   const blocked = checkingAccounts || Boolean(accountsError) || incompleteAccounts.length > 0
   const save = useMutation({
-    mutationFn: async (listingSettings: ProductCreateListingInput[]) => {
+    mutationFn: async ({ listingSettings, bolmaPublication }: { listingSettings: ProductCreateListingInput[]; bolmaPublication?: ProductBolmaPublication }) => {
       if (!draft || !mainFitmentId) throw new Error('Uzupełnij dane produktu i dopasowania.')
       const { photos, ...data } = draft.details
       if (hasEmagIntegrations && !draft.emagTranslations) {
@@ -60,6 +61,7 @@ export function ProductCreatePage() {
       return productApiClient.create({
         ...data,
         includePhotosInDescription,
+        bolmaPublication,
         productFitments: fitments.map(({ id, model, generation }) => ({
           carBrandId: model.carBrand.id,
           carModelId: model.id,
@@ -126,9 +128,10 @@ export function ProductCreatePage() {
               changeStep('listings')
             }} />
           <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canCreateDrafts}
-            includePhotosInDescription={includePhotosInDescription}
+            includePhotosInDescription={includePhotosInDescription} mainFitment={mainFitment} details={draft?.details}
             onPhotosSettingChange={setIncludePhotosInDescription} onBack={() => changeStep('details')}
-            onSave={(listingSettings) => save.mutate(listingSettings)} saving={save.isPending} saveError={save.error?.message} />
+            onSave={(listingSettings, bolmaPublication) => save.mutate({ listingSettings, bolmaPublication })}
+            saving={save.isPending} saveError={save.error?.message} />
         </>
       )}
     </div>
