@@ -15,6 +15,7 @@ import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABEL
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
+import { ListingPreviewFrame } from '@/pages/product-listing-templates/components/TemplatePreview'
 import { ProductDetailsEditorDialog } from './components/ProductDetailsEditorDialog'
 import { ProductImage } from './components/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
@@ -141,28 +142,49 @@ export function ProductDetailsPage() {
       </Card>
 
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.5fr)]">
-        <Card className="min-w-0 gap-0 py-0">
-          <CardHeader className="border-b bg-muted/40 py-3">
-            <CardTitle className="flex items-center gap-2">
-              <Store aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              Oferty w integracjach
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="@container space-y-4 py-4">
-            {managed ? (
-              <p className="text-muted-foreground">Powiązane oferty edytujesz razem z produktem w Behemocie.</p>
-            ) : product.isLegacy ? (
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <div>
-                  <p className="font-medium">Produkt zaimportowany z innego systemu</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Oferty edytujesz osobno w ich szczegółach. Zmiany w katalogu Behemota nie trafiają do wystawionych ofert.</p>
+        <div className="min-w-0 space-y-4">
+          <Card className="min-w-0 gap-0 py-0">
+            <CardHeader className="border-b bg-muted/40 py-3">
+              <CardTitle className="flex items-center gap-2">
+                <Store aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                Oferty w integracjach
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="@container space-y-4 py-4">
+              {managed ? (
+                <p className="text-muted-foreground">Powiązane oferty edytujesz razem z produktem w Behemocie.</p>
+              ) : product.isLegacy ? (
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div>
+                    <p className="font-medium">Produkt zaimportowany z innego systemu</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Oferty edytujesz osobno w ich szczegółach. Zmiany w katalogu Behemota nie trafiają do wystawionych ofert.</p>
+                  </div>
                 </div>
-              </div>
-            ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
-            <ProductIntegrations key={product.id} product={product} listings={product.externalListings} />
-          </CardContent>
-        </Card>
+              ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
+              <ProductIntegrations key={product.id} product={product} listings={product.externalListings} />
+            </CardContent>
+          </Card>
+          {(product.listingTemplate || product.description || product.listingContentError) && (
+            <Card className="gap-0 py-0">
+              <CardHeader className="border-b bg-muted/40 py-3">
+                <CardTitle>Opis ogłoszenia</CardTitle>
+              </CardHeader>
+              <CardContent className="py-4">
+                {product.listingContentError ? (
+                  <div role="alert" className="space-y-1">
+                    <p className="font-medium text-destructive">Nie udało się wygenerować opisu z szablonu.</p>
+                    <p className="text-muted-foreground wrap-anywhere">{product.listingContentError}</p>
+                  </div>
+                ) : product.description ? (
+                  <ListingPreviewFrame data={{ description: product.description }} title="Podgląd opisu ogłoszenia" />
+                ) : (
+                  <p className="text-muted-foreground">Brak opisu ogłoszenia.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
 
         <aside className="min-w-0 space-y-4" aria-label="Dane katalogowe produktu">
           <Card className="gap-0 py-0">
