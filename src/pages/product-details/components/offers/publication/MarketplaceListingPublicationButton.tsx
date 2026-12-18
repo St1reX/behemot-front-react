@@ -36,6 +36,5 @@ export function MarketplaceListingPublicationButton({ listing, publicationChange
     </div>
     {data?.operationId && !publication.error && <p role="status" className="text-xs text-muted-foreground">Integracja przetwarza zmianę. Czekamy na potwierdzenie.</p>}
     {error && <p role="alert" className="whitespace-pre-wrap text-xs text-destructive">{error}</p>}
-    {archived && !error && <p className="text-xs text-muted-foreground">Oferta jest zarchiwizowana w ERLI.</p>}
   </div>
 }

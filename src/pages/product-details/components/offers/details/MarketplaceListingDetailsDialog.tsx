@@ -83,6 +83,13 @@ export function MarketplaceListingDetailsDialog({
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
    });
+   const listingError = listing.lastError?.trim();
+   const listingErrorLines = listingError?.split('\n').map((line) => line.trim()) ?? [];
+   const messages = query.data?.messages.filter(({ type, message }) => {
+      if (listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI && type === 'warning') return false;
+      const text = message.trim();
+      return text !== listingError && !listingErrorLines.includes(text);
+   }) ?? [];
    const publicationAction = canChangePublication && (
       <Card>
          <CardHeader>
@@ -161,6 +168,7 @@ export function MarketplaceListingDetailsDialog({
                {query.data && !query.error ? (
                   <MarketplaceListingDetailsContent
                      details={query.data}
+                     messages={messages}
                      publicationAction={publicationAction}
                      publicationPending={publicationPending}
                   />

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { ErliListingEditOptions, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -117,7 +118,7 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
             <Button type="button" variant="outline" disabled={options.isFetching} onClick={() => { void options.refetch() }}>Ponów pobieranie</Button>
           </div>
         )}
-        {data?.archived && <p className="p-5 text-sm text-muted-foreground">Oferta jest zarchiwizowana w ERLI.</p>}
+        {data?.archived && <p className="p-5 text-sm text-muted-foreground">{LISTING_PUBLICATION_STATUS_LABELS.ENDED}</p>}
         {data && !data.archived && (
           <form className="flex min-h-0 min-w-0 flex-col" onSubmit={(event) => {
             event.preventDefault()

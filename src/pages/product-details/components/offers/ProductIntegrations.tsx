@@ -29,7 +29,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   product?: Product
   listingErrors?: ProductListingErrors
 }) {
-  const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(null)
+  const selectedListing = listings.find(({ id }) => id === selectedListingId)
   const [showMergeNotice, setShowMergeNotice] = useState(true)
   const [mergeGroup, setMergeGroup] = useState<MarketplaceListingsMergeGroup | null>(null)
   const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
@@ -179,7 +180,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                     </p>}
                     {(canOpenDetails || listing.externalUrl) && (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        {canOpenDetails && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
+                        {canOpenDetails && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListingId(listing.id)}>
                           <Eye aria-hidden="true" /> Szczegóły oferty
                         </Button>}
                         {listing.externalUrl && <Button nativeButton={false} variant="link" size="sm" className="px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
@@ -255,6 +256,6 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
       allowPublication={!product?.isManagedByBehemot || product.isLegacy || !supportsProductPublication(selectedListing.channel)}
       allowEdit={!product?.isManagedByBehemot || product.isLegacy}
-      onClose={() => setSelectedListing(null)} />}
+      onClose={() => setSelectedListingId(null)} />}
   </>
 }

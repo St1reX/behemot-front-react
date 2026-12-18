@@ -76,10 +76,12 @@ function ListingGallery({ images, title }: { images: string[]; title: string }) 
 
 export function MarketplaceListingDetailsContent({
    details,
+   messages,
    publicationAction,
    publicationPending,
 }: {
    details: MarketplaceListingDetails;
+   messages: MarketplaceListingDetails['messages'];
    publicationAction: ReactNode;
    publicationPending: boolean;
 }) {
@@ -144,7 +146,7 @@ export function MarketplaceListingDetailsContent({
                ))}
             </dl>
          </section>
-         {details.messages.map((message, index) => (
+         {messages.map((message, index) => (
             <p
                key={index}
                role={message.type === 'error' ? 'alert' : 'status'}
