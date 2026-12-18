@@ -7,16 +7,18 @@ import { Switch } from '@/components/ui/switch'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES as STATUSES } from '@/constants/listingPublicationStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
-import type { Product } from '@/types/products/product.types'
+import type { Product, ProductListingErrors } from '@/types/products/product.types'
 import { useProductListingPublication } from '../../../hooks/useProductListingPublication'
 import { formatFitment, supportsProductPublication } from '../../../product.utils'
+import { ProductIntegrationError } from '../ProductIntegrationError'
 
-export function ProductPublication({ product, canPublish, reviewDrafts, onDismissReview, offersRef }: {
+export function ProductPublication({ product, canPublish, reviewDrafts, onDismissReview, offersRef, listingErrors: translations }: {
   product: Product
   canPublish: boolean
   reviewDrafts: boolean
   onDismissReview: () => void
   offersRef: RefObject<HTMLDivElement | null>
+  listingErrors?: ProductListingErrors
 }) {
   const switchId = useId()
   const [dismissedErrors, setDismissedErrors] = useState(new Set<string>())
@@ -111,7 +113,7 @@ export function ProductPublication({ product, canPublish, reviewDrafts, onDismis
                     {(fitments || listing.externalId) && <p className="text-sm text-muted-foreground wrap-anywhere">
                       {[fitments, listing.externalId && `ID ${listing.externalId}`].filter(Boolean).join(' · ')}
                     </p>}
-                    <p className="whitespace-pre-line wrap-anywhere text-sm">{message}</p>
+                    <ProductIntegrationError message={message} translation={translations?.[listing.id]} />
                   </li>
                 )
               })}

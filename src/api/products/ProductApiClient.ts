@@ -2,7 +2,7 @@ import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
 import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { EmagListingTranslations, Product, ProductBolmaCategoryOptions, ProductCreateInput, ProductUpdateInput } from '@/types/products/product.types'
+import type { EmagListingTranslations, Product, ProductBolmaCategoryOptions, ProductCreateInput, ProductListingErrors, ProductUpdateInput } from '@/types/products/product.types'
 
 export const productApiClient = {
   async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
@@ -28,6 +28,20 @@ export const productApiClient = {
   },
   async get(id: string, signal?: AbortSignal): Promise<Product> {
     const { data } = await apiHttp.get<Product>(`/product/${id}`, { signal, showErrorToast: false })
+    return data
+  },
+  async getListingErrors(id: string, signal?: AbortSignal): Promise<ProductListingErrors> {
+    const { data } = await apiHttp.get<ProductListingErrors>(`/product/${id}/listing-errors`, { signal, showErrorToast: false, timeout: 60_000 })
+    return data
+  },
+  async getListingDraftSettings(id: string, listingId: string, signal?: AbortSignal) {
+    const { data } = await apiHttp.get<{ hasSettings: boolean; allegroReference: string | null }>(
+      `/product/${id}/listings/${listingId}/draft-settings`, { signal, showErrorToast: false },
+    )
+    return data
+  },
+  async retryListingDraft(id: string, listingId: string, input: { confirmMissingAllegroDraft?: boolean }): Promise<Product> {
+    const { data } = await apiHttp.post<Product>(`/product/${id}/listings/${listingId}/retry`, input, { showErrorToast: false, timeout: 120_000 })
     return data
   },
   async remove(id: string): Promise<void> {

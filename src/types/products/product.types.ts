@@ -71,6 +71,8 @@ export interface ProductCreateListingInput {
   parameters: { id: string; value: MarketplaceListingParameterValue }[]
 }
 
+export type ProductListingErrors = Record<string, { original: string | null; polish: string | null }>
+
 export interface ProductExternalListing {
   id: string
   integrationId: string

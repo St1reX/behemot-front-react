@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowLeft, ChevronDown, Save, Store } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -12,13 +12,16 @@ import { ProductCreateFitmentsStep } from '@/components/shared/product-form/fitm
 import { ProductFormProgress, type ProductFormStep } from '@/components/shared/product-form/ProductFormProgress'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Spinner } from '@/components/ui/spinner'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
+import { supportsProductPublication } from '@/pages/product-details/product.utils'
 import { productEditDetailsSchema, type ProductCreateDetails, type ProductCreateDetailsForm } from '@/types/products/product.schema'
 import type { Product, ProductCreateFitment, ProductExternalListing, ProductUpdateInput } from '@/types/products/product.types'
 import { ProductEditListingSettings } from './components/offers/ProductEditListingSettings'
@@ -27,6 +30,7 @@ import type { ProductEditListingChange, ProductEditListingOptions } from './type
 
 export function ProductEditPage() {
   const { id } = useParams()
+  const { state } = useLocation()
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const product = useQuery({
@@ -43,10 +47,11 @@ export function ProductEditPage() {
   </div>
   if (!product.data) return <ListSkeleton message="Wczytywanie produktu…" />
   if (product.data.isLegacy || !product.data.isManagedByBehemot) return <Navigate to={`/products/${id}`} replace />
-  return <ProductEditForm key={product.data.id} product={product.data} />
+  const retryListingId = typeof state?.retryListingId === 'string' ? state.retryListingId : undefined
+  return <ProductEditForm key={product.data.id} product={product.data} retryListingId={retryListingId} />
 }
 
-function ProductEditForm({ product }: { product: Product }) {
+function ProductEditForm({ product, retryListingId }: { product: Product; retryListingId?: string }) {
   const [original] = useState(product)
   const heading = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<ProductFormStep>('fitments')
@@ -57,10 +62,24 @@ function ProductEditForm({ product }: { product: Product }) {
   const [details, setDetails] = useState<ProductCreateDetails>()
   const [listingChanges, setListingChanges] = useState(new Map<string, { changes: ProductEditListingChange[]; invalid: boolean }>())
   const [catalogueHandled, setCatalogueHandled] = useState(false)
+  const [confirmMissingAllegroDraft, setConfirmMissingAllegroDraft] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
   const canEditOffers = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
+  const draftToRetry = canEditOffers && retryListingId ? original.externalListings.find(({ id, externalId, integration, channel, syncStatus }) =>
+    id === retryListingId && !externalId && integration.isEnabled && supportsProductPublication(channel)
+    && (syncStatus === INTEGRATION_SYNC_STATUSES.FAILED || syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)) : undefined
+  const draftInfo = useQuery({
+    queryKey: ['product-listing-draft-settings', original.id, draftToRetry?.id],
+    queryFn: ({ signal }) => {
+      if (!draftToRetry) throw new Error('Szkic jest niedostępny.')
+      return productApiClient.getListingDraftSettings(original.id, draftToRetry.id, signal)
+    },
+    enabled: Boolean(draftToRetry),
+    retry: false,
+  })
+  const retryAfterSave = Boolean(draftToRetry && draftInfo.data?.hasSettings && !draftInfo.isError)
   const listings = canEditOffers ? original.externalListings.filter(({ integration, externalId, channel }) =>
     integration.isEnabled && externalId && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
   const listingOptions = useProductEditListings(listings)
@@ -125,9 +144,25 @@ function ProductEditForm({ product }: { product: Product }) {
         }
       }
       if (failures.length) throw new Error(`Nie udało się zapisać poniższych ofert:\n${failures.join('\n')}`)
+      if (draftToRetry && retryAfterSave) {
+        try {
+          const updated = await productApiClient.retryListingDraft(original.id, draftToRetry.id, { confirmMissingAllegroDraft })
+          queryClient.setQueryData(['products', original.id], updated)
+          void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+          const queued = updated.externalListings.some(({ id, syncStatus }) => id === draftToRetry.id && syncStatus !== INTEGRATION_SYNC_STATUSES.FAILED)
+          return { queued }
+        } catch (error) {
+          return { retryError: error instanceof Error ? error.message : 'Nie udało się ponowić wystawienia szkicu.' }
+        }
+      }
+      return {}
     },
-    onSuccess: () => {
-      toast.add({ type: 'success', title: 'Zapisano edycję produktu.' })
+    onSuccess: ({ queued, retryError }) => {
+      if (retryError) {
+        toast.add({ type: 'error', title: 'Zapisano produkt. Nie udało się ponowić wystawienia.', description: retryError })
+      } else {
+        toast.add({ type: 'success', title: queued ? 'Zapisano produkt i zlecono ponowienie wystawienia.' : 'Zapisano edycję produktu.' })
+      }
       void navigate(`/products/${original.id}`, { replace: true })
     },
     retry: false,
@@ -163,6 +198,23 @@ function ProductEditForm({ product }: { product: Product }) {
         initialValues={initialValues} hasEmagIntegrations={false}
         onBack={() => changeStep('fitments')} onNext={(value) => { setDetails(value); changeStep('listings') }} />
       <div hidden={step !== 'listings'} className="space-y-4">
+        {draftToRetry && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <p className="font-semibold">Szkic na koncie {draftToRetry.integration.name}</p>
+          {draftInfo.isPending ? (
+            <p role="status" className="flex items-center gap-2 text-muted-foreground"><Spinner aria-hidden="true" /> Sprawdzanie ustawień szkicu…</p>
+          ) : retryAfterSave ? (
+            <p className="text-muted-foreground">Po zapisaniu produktu ponowimy wystawienie szkicu z aktualnymi danymi produktu.</p>
+          ) : (
+            <p className="text-muted-foreground">Możesz zapisać dane produktu. W sprawie ponowienia szkicu poproś administratora o pomoc.</p>
+          )}
+          {retryAfterSave && draftInfo.data?.allegroReference && <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+            <p>Jeśli w Allegro istnieje oferta z sygnaturą <strong>{draftInfo.data.allegroReference}</strong>, zapisz formularz bez zaznaczania potwierdzenia, aby ją powiązać.</p>
+            <label className="flex items-start gap-2">
+              <Checkbox checked={confirmMissingAllegroDraft} disabled={save.isPending} onCheckedChange={setConfirmMissingAllegroDraft} />
+              Sprawdziłem w Allegro, że oferta o tej sygnaturze nie istnieje.
+            </label>
+          </div>}
+        </div>}
         {accounts.size === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
           {canEditOffers ? 'Brak ofert do edycji na włączonych kontach.' : 'Edycja ustawień ofert wymaga dostępu do integracji.'}
         </p>}
@@ -231,9 +283,11 @@ function ProductEditForm({ product }: { product: Product }) {
           <Button type="button" variant="outline" onClick={() => changeStep('details')} disabled={save.isPending || catalogueHandled}>
             <ArrowLeft aria-hidden="true" /> Wróć do danych produktu
           </Button>
-          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid} aria-busy={save.isPending}>
+          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid || Boolean(draftToRetry && draftInfo.isPending)}
+            aria-busy={save.isPending}>
             {save.isPending ? <Spinner aria-hidden="true" /> : <Save aria-hidden="true" />}
-            {save.isPending ? 'Zapisywanie…' : catalogueHandled ? 'Ponów zapis ofert' : 'Zapisz produkt i oferty'}
+            {save.isPending ? 'Zapisywanie…' : catalogueHandled ? 'Ponów zapis ofert'
+              : retryAfterSave ? 'Zapisz i ponów wystawienie' : 'Zapisz produkt i oferty'}
           </Button>
         </div>
       </div>

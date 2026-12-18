@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { Product, ProductExternalListing } from '@/types/products/product.types'
+import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
@@ -18,10 +19,16 @@ import { formatFitment, supportsProductPublication } from '../../product.utils'
 import { MarketplaceListingCreateDialog } from './management/MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './management/MarketplaceListingsMergeDialog'
+import { ProductIntegrationError } from './ProductIntegrationError'
 
 const offerCountPluralRules = new Intl.PluralRules('pl')
 
-export function ProductIntegrations({ listings, compact = false, product }: { listings: ProductExternalListing[]; compact?: boolean; product?: Product }) {
+export function ProductIntegrations({ listings, compact = false, product, listingErrors }: {
+  listings: ProductExternalListing[]
+  compact?: boolean
+  product?: Product
+  listingErrors?: ProductListingErrors
+}) {
   const [selectedListing, setSelectedListing] = useState<ProductExternalListing | null>(null)
   const [showMergeNotice, setShowMergeNotice] = useState(true)
   const [mergeGroup, setMergeGroup] = useState<MarketplaceListingsMergeGroup | null>(null)
@@ -30,6 +37,8 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
   const canManageListings = !compact && Boolean(product) && canReadDetails
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
+    && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
   const accountsQuery = useQuery({
     queryKey: ['marketplaceIntegrations'],
@@ -124,6 +133,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
               <Icon aria-hidden="true" className="size-3.5 shrink-0" />
               {label}
             </p>
+            {failed && <p className="text-xs text-muted-foreground">Tłumaczenie automatyczne komunikatów może być niedokładne.</p>}
             {mergeGroups.filter((group) => group.channel === channel).map((group) => (
               <Button key={group.integrationId} type="button" variant="outline" size="sm" className="h-auto min-h-7 w-full justify-start whitespace-normal"
                 onClick={() => openMerge(group)}>
@@ -135,6 +145,9 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
             <ul className="divide-y border-t">
               {offers.map((listing) => {
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
+                const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+                const canRetryDraft = canEditProduct && canManageListings && failed && !listing.externalId
+                  && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
                 const fitments = product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
 
@@ -156,7 +169,14 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
                       <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
                       {listing.lastSyncedAt && <p>Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}</p>}
                     </div>
-                    {listing.lastError && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-destructive">{listing.lastError}</p>}
+                    {listing.lastError && <ProductIntegrationError message={listing.lastError} translation={listingErrors?.[listing.id]} />}
+                    {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
+                      {product && canEditProduct ? <>
+                        <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
+                          state={canRetryDraft ? { retryListingId: listing.id } : undefined}>Popraw dane w edycji produktu</Link>
+                        {' lub poproś administratora o pomoc.'}
+                      </> : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
+                    </p>}
                     {(canOpenDetails || listing.externalUrl) && (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         {canOpenDetails && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
@@ -234,6 +254,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
       allowPublication={!product?.isManagedByBehemot || product.isLegacy || !supportsProductPublication(selectedListing.channel)}
-      allowEdit={!product?.isManagedByBehemot || product.isLegacy} onClose={() => setSelectedListing(null)} />}
+      allowEdit={!product?.isManagedByBehemot || product.isLegacy}
+      onClose={() => setSelectedListing(null)} />}
   </>
 }

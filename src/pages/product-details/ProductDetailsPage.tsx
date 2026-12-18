@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
@@ -43,6 +43,14 @@ export function ProductDetailsPage() {
     retry: false,
     refetchInterval: ({ state }) => state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
   })
+  const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []
+  const listingErrors = useQuery({
+    queryKey: ['product-listing-errors', id, errors],
+    queryFn: ({ signal }) => productApiClient.getListingErrors(id!, signal),
+    enabled: validId && errors.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
   const deletion = useMutation({
     mutationFn: productApiClient.remove,
     retry: false,
@@ -71,15 +79,13 @@ export function ProductDetailsPage() {
   const canDelete = !product.isLegacy && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
-  const permanentDeletionChannels = [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO, MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]
-    .filter((channel) => listingChannels.has(channel))
-    .map((channel) => MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel])
   const deleteDescription = listingChannels.size > 0
     ? [
       'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
+      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO) && 'W Allegro usunie szkice i zakończy wystawione oferty.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'Aktywne oferty eMAG wyłączy.',
-      permanentDeletionChannels.length > 0 && `Oferty ${permanentDeletionChannels.join(' i ')} usunie.`,
+      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) && 'Oferty PrestaShop usunie.',
       'Produkt zostanie usunięty po potwierdzeniu operacji przez integracje.',
     ].filter(Boolean).join(' ')
     : 'Produkt zostanie usunięty z Behemota.'
@@ -164,7 +170,7 @@ export function ProductDetailsPage() {
             </CardHeader>
             <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-4 py-4">
               {managed ? (
-                <ProductPublication key={product.id} product={product} canPublish={canPublish}
+                <ProductPublication key={product.id} product={product} canPublish={canPublish} listingErrors={listingErrors.data}
                   reviewDrafts={location.state?.reviewDrafts === true} offersRef={offersRef}
                   onDismissReview={() => { void navigate(`${location.pathname}${location.search}${location.hash}`, {
                     replace: true, state: null, preventScrollReset: true,
@@ -178,7 +184,7 @@ export function ProductDetailsPage() {
                   </div>
                 </div>
               ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
-              <ProductIntegrations key={product.id} product={product} listings={product.externalListings} />
+              <ProductIntegrations key={product.id} product={product} listings={product.externalListings} listingErrors={listingErrors.data} />
             </CardContent>
           </Card>
           {(product.listingTemplate || product.description || product.listingContentError) && (
