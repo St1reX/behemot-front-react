@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
+import { AlertCircle, ArrowLeft, ChevronDown, Save, Store } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
@@ -8,17 +8,19 @@ import { productApiClient } from '@/api/products/ProductApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Spinner } from '@/components/ui/spinner'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
-import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import { ProductCreateDetailsStep } from '@/pages/productCreate/components/ProductCreateDetailsStep'
 import { ProductCreateFitmentsStep } from '@/pages/productCreate/components/ProductCreateFitmentsStep'
 import { ProductFormProgress, type ProductFormStep } from '@/pages/productCreate/components/ProductFormProgress'
 import { productEditDetailsSchema, type ProductCreateDetails, type ProductCreateDetailsForm } from '@/types/products/product.schema'
-import type { Product, ProductCreateFitment, ProductUpdateInput } from '@/types/products/product.types'
+import type { Product, ProductCreateFitment, ProductExternalListing, ProductUpdateInput } from '@/types/products/product.types'
 import { ProductEditListingSettings } from './components/offers/ProductEditListingSettings'
 import { useProductEditListings } from './hooks/useProductEditListings'
 import type { ProductEditListingChange, ProductEditListingOptions } from './types/productEditListings.types'
@@ -46,6 +48,7 @@ export function ProductEditPage() {
 
 function ProductEditForm({ product }: { product: Product }) {
   const [original] = useState(product)
+  const heading = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<ProductFormStep>('fitments')
   const [fitments, setFitments] = useState<ProductCreateFitment[]>(() => original.productFitments.flatMap((fitment) =>
     fitment.carModel ? [{ id: fitment.id, model: fitment.carModel, generation: fitment.carGeneration }] : [],
@@ -61,18 +64,13 @@ function ProductEditForm({ product }: { product: Product }) {
   const listings = canEditOffers ? original.externalListings.filter(({ integration, externalId, channel }) =>
     integration.isEnabled && externalId && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
   const listingOptions = useProductEditListings(listings)
-  const listingErrors = listingOptions.flatMap((result, index) => result.isError && !result.data
-    ? [{ listing: listings[index], error: result.error, refetch: result.refetch }] : [])
-  const unavailableAccounts = new Set(listings.flatMap(({ integrationId }, index) =>
-    listingOptions[index].data ? [] : [integrationId]))
-  const groups = new Map<string, ProductEditListingOptions[]>()
-  for (const { data } of listingOptions) {
-    if (!data || unavailableAccounts.has(data.listing.integrationId)) continue
-    const key = JSON.stringify([data.listing.integrationId, data.category?.id ?? null, data.category ? null : data.listing.id])
-    const group = groups.get(key)
-    if (group) group.push(data)
-    else groups.set(key, [data])
-  }
+  const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
+  listings.forEach((listing, index) => {
+    const entry = { listing, query: listingOptions[index] }
+    const account = accounts.get(listing.integrationId)
+    if (account) account.push(entry)
+    else accounts.set(listing.integrationId, [entry])
+  })
   const lockedIds = new Set(original.productFitments.map(({ id }) => id))
   const brandFitments = original.productFitments.filter(({ carModel }) => !carModel)
   const mainFitmentId = [...fitments, ...brandFitments].some(({ id }) => id === primaryId)
@@ -137,46 +135,104 @@ function ProductEditForm({ product }: { product: Product }) {
   const listingPending = listingOptions.some(({ isPending }) => isPending)
   const invalid = [...listingChanges.values()].some((group) => group.invalid)
 
+  function changeStep(nextStep: ProductFormStep) {
+    setStep(nextStep)
+    heading.current?.focus()
+  }
+
   return (
     <div className="space-y-5">
-      <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={`/products/${original.id}`} />}>
-        <ArrowLeft aria-hidden="true" /> Wróć do produktu
-      </Button>
-      <PageHeader title="Edytuj produkt i oferty" description={original.customName ?? original.title ?? original.sku} />
+      {step === 'fitments' ? (
+        <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={`/products/${original.id}`} />}>
+          <ArrowLeft aria-hidden="true" /> Wróć do produktu
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" disabled={save.isPending || catalogueHandled}
+          onClick={() => changeStep(step === 'listings' ? 'details' : 'fitments')}>
+          <ArrowLeft aria-hidden="true" /> {step === 'listings' ? 'Wróć do danych produktu' : 'Wróć do dopasowań'}
+        </Button>
+      )}
+      <div ref={heading} tabIndex={-1} className="outline-none">
+        <PageHeader title="Edytuj produkt i oferty" description={original.customName ?? original.title ?? original.sku} />
+      </div>
       <ProductFormProgress step={step} />
       <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
-        onNext={() => setStep('details')} />
+        onNext={() => changeStep('details')} />
       <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId}
-        initialValues={initialValues} includePhotosInDescription={original.includePhotosInDescription ?? false} hasEmagIntegrations={false}
-        onBack={() => setStep('fitments')} onNext={(value) => { setDetails(value); setStep('listings') }} />
+        initialValues={initialValues} hasEmagIntegrations={false}
+        onBack={() => changeStep('fitments')} onNext={(value) => { setDetails(value); changeStep('listings') }} />
       <div hidden={step !== 'listings'} className="space-y-4">
-        {(!canEditOffers || listings.length === 0 || listingPending || listingErrors.length > 0) && (
-          <Card className="gap-0 py-0">
-            <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Dostępność ofert</CardTitle></CardHeader>
-            <CardContent className="space-y-3 py-4">
-              {!canEditOffers && <p className="text-muted-foreground">Edycja ustawień ofert wymaga dostępu do integracji.</p>}
-              {canEditOffers && listings.length === 0 && <p className="text-muted-foreground">Brak ofert do edycji na włączonych kontach.</p>}
-              {listingPending && <ListSkeleton message="Wczytywanie ustawień ofert…" />}
-              {listingErrors.length > 0 && <div className="space-y-2">
-                <p className="text-muted-foreground">Możesz zapisać dane produktu i zmiany na kontach, których ustawienia udało się wczytać.</p>
-                {listingErrors.map(({ listing, error }) => <p key={listing.id} role="alert" className="text-destructive">
-                  {listing.integration.name} · {listing.externalId}: {error?.message}
-                </p>)}
-                <Button type="button" variant="outline" onClick={() => { void Promise.all(listingErrors.map(({ refetch }) => refetch())) }}>Ponów pobieranie</Button>
-              </div>}
-            </CardContent>
-          </Card>
-        )}
-        {details && [...groups].map(([key, offers]) => (
-          <ProductEditListingSettings key={key} offers={offers} saving={save.isPending || catalogueHandled} onChange={(changes, invalid) =>
-            setListingChanges((current) => new Map(current).set(key, { changes, invalid }))} />
-        ))}
-        {invalid && <p role="alert" className="text-sm text-destructive">Uzupełnij wymagane wartości i obie granice edytowanych zakresów.</p>}
-        {save.error && <p role="alert" className="text-sm whitespace-pre-line text-destructive">{save.error.message}</p>}
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-          <Button type="button" variant="outline" onClick={() => setStep('details')} disabled={save.isPending || catalogueHandled}>Wróć do danych produktu</Button>
-          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid}>
+        {accounts.size === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
+          {canEditOffers ? 'Brak ofert do edycji na włączonych kontach.' : 'Edycja ustawień ofert wymaga dostępu do integracji.'}
+        </p>}
+        {details && [...accounts].map(([accountId, entries], index) => {
+          const { integration, channel } = entries[0].listing
+          const pending = entries.some(({ query }) => query.isPending)
+          const failures = entries.filter(({ query }) => query.isError && !query.data)
+          const groups = new Map<string, ProductEditListingOptions[]>()
+          for (const { query: { data } } of entries) {
+            if (!data) continue
+            const key = JSON.stringify([accountId, data.category?.id ?? null, data.category ? null : data.listing.id])
+            const group = groups.get(key)
+            if (group) group.push(data)
+            else groups.set(key, [data])
+          }
+          return (
+            <Card key={accountId} className="gap-0 py-0">
+              <Collapsible defaultOpen={index === 0}>
+                <CardTitle>
+                  <CollapsibleTrigger render={<Button type="button" variant="ghost"
+                    className="group/account h-auto min-h-12 w-full justify-start gap-3 rounded-none px-4 py-3 text-left whitespace-normal" />}>
+                    <Store className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="block wrap-anywhere text-base font-semibold">{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]} · {integration.name}</span>
+                      {failures.length > 0 ? <span className="block text-sm text-destructive group-aria-expanded/account:hidden">Błąd pobierania ustawień</span>
+                        : pending && <span className="flex items-center gap-2 text-sm text-muted-foreground group-aria-expanded/account:hidden">
+                          <Spinner aria-hidden="true" /> Wczytywanie ustawień…
+                        </span>}
+                    </span>
+                    <ChevronDown aria-hidden="true" className="shrink-0 text-muted-foreground group-aria-expanded/account:rotate-180" />
+                  </CollapsibleTrigger>
+                </CardTitle>
+                <CollapsibleContent keepMounted className="border-t">
+                  <CardContent className="space-y-3 py-4">
+                    {pending && <p role="status" className="flex items-center gap-2 rounded-lg bg-muted/50 p-3 font-medium">
+                      <Spinner className="shrink-0 text-primary" aria-hidden="true" /> Wczytywanie ustawień ofert…
+                    </p>}
+                    {failures.length > 0 && <div className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                      <div role="alert" className="space-y-2">
+                        <p className="flex items-center gap-2 font-semibold text-destructive">
+                          <AlertCircle className="size-4 shrink-0" aria-hidden="true" /> Nie udało się wczytać ustawień konta
+                        </p>
+                        <ul className="space-y-1">
+                          {failures.map(({ listing, query }) => <li key={listing.id} className="wrap-anywhere">{listing.externalId} · {query.error?.message}</li>)}
+                        </ul>
+                        <p className="text-muted-foreground">Możesz zapisać ustawienia pozostałych kont i dane produktu.</p>
+                      </div>
+                      <Button type="button" variant="outline" size="sm" disabled={save.isPending}
+                        onClick={() => { void Promise.all(failures.map(({ query }) => query.refetch())) }}>Ponów pobieranie</Button>
+                    </div>}
+                    {!pending && !failures.length && [...groups].map(([key, offers]) => (
+                      <ProductEditListingSettings key={key} offers={offers} saving={save.isPending || catalogueHandled}
+                        onChange={(changes, invalid) => setListingChanges((current) => new Map(current).set(key, { changes, invalid }))} />
+                    ))}
+                  </CardContent>
+                </CollapsibleContent>
+              </Collapsible>
+            </Card>
+          )
+        })}
+        {(invalid || save.error) && <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          {invalid && <p>Uzupełnij wymagane wartości i obie granice edytowanych zakresów.</p>}
+          {save.error && <p className="whitespace-pre-line wrap-anywhere">{save.error.message}</p>}
+        </div>}
+        <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-card p-3">
+          <Button type="button" variant="outline" onClick={() => changeStep('details')} disabled={save.isPending || catalogueHandled}>
+            <ArrowLeft aria-hidden="true" /> Wróć do danych produktu
+          </Button>
+          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid} aria-busy={save.isPending}>
+            {save.isPending ? <Spinner aria-hidden="true" /> : <Save aria-hidden="true" />}
             {save.isPending ? 'Zapisywanie…' : catalogueHandled ? 'Ponów zapis ofert' : 'Zapisz produkt i oferty'}
           </Button>
         </div>

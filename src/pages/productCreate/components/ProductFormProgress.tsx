@@ -13,19 +13,20 @@ export function ProductFormProgress({ step }: { step: ProductFormStep }) {
   const activeIndex = steps.findIndex(({ id }) => id === step)
 
   return (
-    <ol aria-label="Etapy formularza produktu" className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1.5">
+    <ol aria-label="Etapy formularza produktu" className="grid grid-cols-3 gap-1.5 rounded-xl border bg-card p-2 sm:gap-2">
       {steps.map(({ id, label }, index) => {
         const active = id === step
         const completed = index < activeIndex
 
         return (
           <li key={id} aria-current={active ? 'step' : undefined} className={cn(
-            'flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1.5 py-2 text-center text-xs leading-tight sm:flex-row sm:justify-center sm:gap-2.5 sm:text-sm',
-            active ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground',
+            'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-center text-xs leading-tight sm:flex-row sm:gap-3 sm:text-sm',
+            active ? 'bg-primary/10 font-semibold text-foreground ring-1 ring-inset ring-primary/40'
+              : completed ? 'bg-muted/50 font-medium text-foreground' : 'text-muted-foreground',
           )}>
             <span aria-hidden="true" className={cn(
-              'grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums',
-              active ? 'bg-primary text-primary-foreground' : 'bg-muted',
+              'grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums',
+              active ? 'bg-primary text-primary-foreground' : completed ? 'bg-primary/10 text-primary' : 'bg-muted',
             )}>
               {completed ? <Check className="size-3.5" /> : index + 1}
             </span>

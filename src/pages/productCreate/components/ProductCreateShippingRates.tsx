@@ -6,10 +6,9 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 
-export function ProductCreateShippingRates({ integration, active, showAccount, value, onChange }: {
+export function ProductCreateShippingRates({ integration, active, value, onChange }: {
   integration: MarketplaceIntegrationListItem
   active: boolean
-  showAccount: boolean
   value: string
   onChange: (value: string) => void
 }) {
@@ -26,7 +25,7 @@ export function ProductCreateShippingRates({ integration, active, showAccount, v
 
   return (
     <div className="min-w-0 space-y-2">
-      <label htmlFor={fieldId} className="text-sm font-medium">{showAccount ? `${label} · ${integration.name}` : label} <span className="text-muted-foreground">(wymagany)</span></label>
+      <label htmlFor={fieldId} className="text-sm font-medium">{label} <span className="text-muted-foreground">(wymagany)</span></label>
       <SearchableSelect id={fieldId} value={value} clearable
         placeholder={shippingRates.isPending ? 'Wczytywanie cenników…' : 'Wybierz cennik'}
         disabled={!shippingRates.data?.length} onChange={onChange}

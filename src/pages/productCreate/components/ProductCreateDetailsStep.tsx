@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Eye, FlaskConical, Languages, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Eye, FlaskConical, Images, Languages, LockKeyhole, Package, ScrollText, Warehouse } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -11,11 +11,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { PRODUCT_SIDE_LABELS, PRODUCT_SIDES } from '@/constants/productSides'
-import { productCreateDetailsSchema, productCreateExamplePhotoUrl, productEditDetailsSchema, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
+import { productCreateDetailsSchema, productCreateExamplePhotoUrl, productCreateListingPreviewSchema, productEditDetailsSchema, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductCreateEmagTranslation, ProductCreateFitment } from '@/types/products/product.types'
 import { useProductCreateOptions } from '../hooks/useProductCreateOptions'
 import { ProductCreateEmagPreview } from './ProductCreateEmagPreview'
 import { ProductCreateListingPreview } from './ProductCreateListingPreview'
+import { ProductCreatePhotos } from './ProductCreatePhotos'
 
 const identificationFields = [
   { name: 'sku', label: 'SKU', inputMode: 'text' },
@@ -27,23 +28,24 @@ const stockFields = [
   { name: 'price', label: 'Cena katalogowa', inputMode: 'decimal' },
   { name: 'quantity', label: 'Stan magazynowy (szt.)', inputMode: 'numeric' },
   { name: 'warehouseLocation', label: 'Lokalizacja magazynowa', inputMode: 'text' },
+] as const
+
+const dimensionFields = [
   { name: 'weight', label: 'Waga (kg)', inputMode: 'decimal' },
   { name: 'length', label: 'Długość (cm)', inputMode: 'decimal' },
   { name: 'width', label: 'Szerokość (cm)', inputMode: 'decimal' },
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, primaryId, includePhotosInDescription, hasEmagIntegrations, initialValues, onBack, onNext }: {
+export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagIntegrations, initialValues, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   primaryId?: string
-  includePhotosInDescription: boolean
   hasEmagIntegrations: boolean
   initialValues?: ProductCreateDetailsForm
   onBack: () => void
   onNext: (details: ProductCreateDetails, emagTranslations?: ProductCreateEmagTranslation[]) => void
 }) {
-  const [preview, setPreview] = useState<ProductCreateDetails | null>(null)
   const [showEmagPreview, setShowEmagPreview] = useState(false)
   const { departments, producers, warehouses, templates, canReadDepartments, canReadProducers, canReadWarehouses, canReadTemplates } =
     useProductCreateOptions(active)
@@ -58,6 +60,13 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     },
   })
   const [departmentId, listingTemplateId] = useWatch({ control, name: ['departmentId', 'listingTemplateId'] })
+  const previewProduct = useWatch({
+    control,
+    compute: (values) => {
+      const result = productCreateListingPreviewSchema.safeParse(values)
+      return result.success ? result.data : null
+    },
+  })
   const translationSource = useWatch({
     control,
     compute: ({ photos: _photos, internalNote: _note, warehouseId: _warehouse, ...source }) => JSON.stringify(source),
@@ -82,12 +91,13 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     },
   })
   const preparedTranslations = translation.variables?.key === translationKey ? translation.data : undefined
+  const canContinue = (Boolean(initialValues) || fitments.length > 0) && (!hasEmagIntegrations || Boolean(preparedTranslations))
   const scopedTemplates = templates.data?.filter((template) => !template.department || template.department.id === departmentId) ?? []
   const relationFields = [
     { name: 'departmentId', label: 'Dział', query: departments, canRead: canReadDepartments },
     { name: 'producerId', label: 'Producent', query: producers, canRead: canReadProducers },
-    { name: 'warehouseId', label: 'Magazyn', query: warehouses, canRead: canReadWarehouses },
   ] as const
+  const warehouseField = { name: 'warehouseId', label: 'Magazyn', query: warehouses, canRead: canReadWarehouses } as const
   const photoError = errors.photos?.message ?? (Array.isArray(errors.photos) ? errors.photos.find(Boolean)?.message : undefined)
 
   function fillExample() {
@@ -122,28 +132,59 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
     })
   }
 
-  function renderTextField({ name, label, inputMode }: typeof identificationFields[number] | typeof stockFields[number]) {
+  function renderTextField({ name, label, inputMode }: typeof identificationFields[number] | typeof stockFields[number] | typeof dimensionFields[number]) {
     const error = errors[name]?.message
+    const readOnly = Boolean(initialValues) && name === 'quantity'
+    const fieldId = `create-${name}`
+    const description = [readOnly ? `${fieldId}-hint` : null, error ? `${fieldId}-error` : null].filter(Boolean).join(' ')
     return (
       <div key={name} className="space-y-1.5">
-        <label htmlFor={`create-${name}`} className="text-sm font-medium">{label}</label>
-        <Input id={`create-${name}`} inputMode={inputMode} readOnly={Boolean(initialValues) && name === 'quantity'}
+        <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
+        <Input id={fieldId} inputMode={inputMode} readOnly={readOnly} className={readOnly ? 'bg-muted/50' : undefined}
           aria-required={name === 'ean' || undefined} aria-invalid={Boolean(error)}
-          aria-describedby={error ? `create-${name}-error` : undefined} {...register(name)} />
-        {error && <p id={`create-${name}-error`} className="text-xs text-destructive">{error}</p>}
+          aria-describedby={description || undefined} {...register(name)} />
+        {readOnly && <p id={`${fieldId}-hint`} className="flex items-center gap-1.5 text-sm text-muted-foreground"><LockKeyhole className="size-3.5" aria-hidden="true" /> Tylko do odczytu</p>}
+        {error && <p id={`${fieldId}-error`} className="text-sm text-destructive">{error}</p>}
+      </div>
+    )
+  }
+
+  function renderRelationField({ name, label, query, canRead }: typeof relationFields[number] | typeof warehouseField) {
+    const fieldId = `create-${name}`
+    const loading = canRead && query.isPending
+    return (
+      <div key={name} className="space-y-1.5">
+        <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
+        <NativeSelect id={fieldId} className="w-full" disabled={!canRead || loading}
+          aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${fieldId}-error` : undefined}
+          {...register(name, {
+            onChange: name === 'departmentId' ? () => {
+              const selected = templates.data?.find((template) => template.id === getValues('listingTemplateId'))
+              if (selected?.department && selected.department.id !== getValues('departmentId')) setValue('listingTemplateId', '')
+            } : undefined,
+          })}>
+          <NativeSelectOption value="">Wybierz z listy</NativeSelectOption>
+          {canRead && query.data?.map(({ id, name }) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
+        </NativeSelect>
+        {loading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Wczytywanie listy…</p>}
+        {!canRead && <p className="text-sm text-muted-foreground">Brak uprawnienia do odczytu listy.</p>}
+        {canRead && query.isError && <Button type="button" variant="link" className="h-auto p-0" onClick={() => { void query.refetch() }}>Ponów pobieranie listy</Button>}
+        {errors[name] && <p id={`${fieldId}-error`} className="text-sm text-destructive">{errors[name]?.message}</p>}
       </div>
     )
   }
 
   return (
     <div hidden={!active}>
-      <form className="space-y-4" noValidate onSubmit={handleSubmit(setPreview)}>
+      <form className="space-y-4" noValidate onSubmit={handleSubmit((details) => {
+        if (canContinue) onNext(details, hasEmagIntegrations ? preparedTranslations : undefined)
+      })}>
         <Card className="gap-0 py-0">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b bg-muted/40 py-3">
-            <CardTitle>Informacje katalogowe</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><Package className="size-4 text-primary" aria-hidden="true" /> Informacje katalogowe</CardTitle>
             {import.meta.env.DEV && !initialValues && (
               <Button type="button" variant="outline" size="sm" onClick={fillExample}
-                disabled={relationFields.some(({ query, canRead }) => canRead && query.isPending) || (canReadTemplates && templates.isPending)}>
+                disabled={[...relationFields, warehouseField].some(({ query, canRead }) => canRead && query.isPending) || (canReadTemplates && templates.isPending)}>
                 <FlaskConical aria-hidden="true" /> Wypełnij danymi testowymi
               </Button>
             )}
@@ -155,31 +196,13 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                 aria-describedby={errors.customName ? 'create-name-hint create-name-error' : 'create-name-hint'}
                 aria-invalid={Boolean(errors.customName)} {...register('customName')} />
               <p id="create-name-hint" className="text-sm text-muted-foreground">
-                Wystarczy nazwa części, np. „Reperaturka progu”. Behemot sam doda do tytułu markę, model, roczniki i stronę zgodnie z wybranym szablonem.
+                Podaj nazwę części. Behemot uzupełni tytuł danymi z dopasowania zgodnie z szablonem.
               </p>
-              {errors.customName && <p id="create-name-error" className="text-xs text-destructive">{errors.customName.message}</p>}
+              {errors.customName && <p id="create-name-error" className="text-sm text-destructive">{errors.customName.message}</p>}
             </div>
             <div className="grid items-start gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
               {identificationFields.map(renderTextField)}
-              {relationFields.map(({ name, label, query, canRead }) => (
-                <div key={name} className="space-y-1.5">
-                  <label htmlFor={`create-${name}`} className="text-sm font-medium">{label}</label>
-                  <NativeSelect id={`create-${name}`} className="w-full" disabled={!canRead || query.isPending}
-                    aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `create-${name}-error` : undefined}
-                    {...register(name, {
-                      onChange: name === 'departmentId' ? () => {
-                        const selected = templates.data?.find((template) => template.id === getValues('listingTemplateId'))
-                        if (selected?.department && selected.department.id !== getValues('departmentId')) setValue('listingTemplateId', '')
-                      } : undefined,
-                    })}>
-                    <NativeSelectOption value="">{canRead && query.isPending ? 'Wczytywanie…' : 'Wybierz z listy'}</NativeSelectOption>
-                    {canRead && query.data?.map(({ id, name }) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
-                  </NativeSelect>
-                  {!canRead && <p className="text-xs text-muted-foreground">Brak uprawnienia do odczytu listy.</p>}
-                  {canRead && query.isError && <Button type="button" variant="link" className="h-auto p-0" onClick={() => { void query.refetch() }}>Ponów pobieranie listy</Button>}
-                  {errors[name] && <p id={`create-${name}-error`} className="text-xs text-destructive">{errors[name]?.message}</p>}
-                </div>
-              ))}
+              {relationFields.map(renderRelationField)}
               <div className="space-y-1.5">
                 <label htmlFor="create-side" className="text-sm font-medium">Strona produktu</label>
                 <NativeSelect id="create-side" className="w-full" aria-invalid={Boolean(errors.side)}
@@ -187,77 +210,90 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                   <NativeSelectOption value="">Wybierz stronę</NativeSelectOption>
                   {Object.values(PRODUCT_SIDES).map((side) => <NativeSelectOption key={side} value={side}>{PRODUCT_SIDE_LABELS[side]}</NativeSelectOption>)}
                 </NativeSelect>
-                {errors.side && <p id="create-side-error" className="text-xs text-destructive">{errors.side.message}</p>}
+                {errors.side && <p id="create-side-error" className="text-sm text-destructive">{errors.side.message}</p>}
               </div>
             </div>
-            <fieldset className="min-w-0 border-t pt-3">
-              <legend className="pr-3 font-medium">Cena, stan i wymiary</legend>
-              <div className="grid items-start gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
-                {stockFields.map(renderTextField)}
-              </div>
-            </fieldset>
             <div className="space-y-1.5">
               <label htmlFor="create-note" className="text-sm font-medium">Notatka wewnętrzna</label>
               <Input id="create-note" placeholder="Np. Brak uwag" aria-invalid={Boolean(errors.internalNote)}
                 aria-describedby={errors.internalNote ? 'create-note-error' : undefined} {...register('internalNote')} />
-              {errors.internalNote && <p id="create-note-error" className="text-xs text-destructive">{errors.internalNote.message}</p>}
+              {errors.internalNote && <p id="create-note-error" className="text-sm text-destructive">{errors.internalNote.message}</p>}
             </div>
           </CardContent>
         </Card>
 
         <Card className="gap-0 py-0">
-          <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Zdjęcia i szablon ogłoszenia</CardTitle></CardHeader>
-          <CardContent className="space-y-5 py-4">
+          <CardHeader className="border-b bg-muted/40 py-3">
+            <CardTitle className="flex items-center gap-2 text-base"><Warehouse className="size-4 text-primary" aria-hidden="true" /> Cena, stan i wymiary</CardTitle>
+          </CardHeader>
+          <CardContent className="@container space-y-5 py-4">
+            <div className="grid items-start gap-4 @md:grid-cols-2 @3xl:grid-cols-4">
+              {stockFields.map(renderTextField)}
+              {renderRelationField(warehouseField)}
+            </div>
+            <fieldset className="min-w-0 rounded-lg border bg-muted/25 px-3 pb-3 pt-1.5">
+              <legend className="px-1 text-sm font-medium">Waga i wymiary</legend>
+              <div className="grid items-start gap-3 @sm:grid-cols-2 @3xl:grid-cols-4">
+                {dimensionFields.map(renderTextField)}
+              </div>
+            </fieldset>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3">
+            <CardTitle className="flex items-center gap-2 text-base"><Images className="size-4 text-primary" aria-hidden="true" /> Zdjęcia produktu</CardTitle>
+          </CardHeader>
+          <CardContent className="@container py-4">
             <Controller control={control} name="photos" render={({ field }) => (
               <div className="space-y-2">
-                <label htmlFor="create-photos" className="text-sm font-medium">Zdjęcia produktu</label>
+                <label htmlFor="create-photos" className="text-sm font-medium">Zdjęcia produktu ({field.value.length}/20)</label>
                 <Input id="create-photos" type="file" accept=".jpg,.jpeg,.png,.webp" multiple ref={field.ref} onBlur={field.onBlur}
                   aria-invalid={Boolean(photoError)} aria-describedby={photoError ? 'create-photos-hint create-photos-error' : 'create-photos-hint'}
                   onChange={(event) => {
                     field.onChange([...field.value, ...Array.from(event.currentTarget.files ?? [])])
                     event.currentTarget.value = ''
                   }} />
-                <p id="create-photos-hint" className="text-xs text-muted-foreground">Od 1 do 20 zdjęć w formacie JPG, PNG lub WebP, maksymalnie 10 MB każde.</p>
-                {photoError && <p id="create-photos-error" className="text-xs text-destructive">{photoError}</p>}
-                {field.value.length > 0 && (
-                  <ul className="divide-y border-t">
-                    {field.value.map((photo, index) => {
-                      const name = typeof photo === 'string' ? `Zdjęcie ${index + 1}` : photo.name
-                      return (
-                        <li key={`${name}-${index}`} className="flex items-center justify-between gap-2 py-1 text-sm">
-                          <span className="wrap-anywhere">{name}</span>
-                          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Usuń zdjęcie ${name}`}
-                            onClick={() => field.onChange(field.value.filter((_, position) => position !== index))}>
-                            <X aria-hidden="true" />
-                          </Button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
+                <p id="create-photos-hint" className="text-sm text-muted-foreground">Od 1 do 20 zdjęć w formacie JPG, PNG lub WebP, maksymalnie 10 MB każde.</p>
+                {photoError && <p id="create-photos-error" className="text-sm text-destructive">{photoError}</p>}
+                {field.value.length > 0 && <ProductCreatePhotos photos={field.value}
+                  onRemove={(index) => field.onChange(field.value.filter((_, position) => position !== index))} />}
               </div>
             )} />
-            <div className="space-y-2">
+          </CardContent>
+        </Card>
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3">
+            <CardTitle className="flex items-center gap-2 text-base"><ScrollText className="size-4 text-primary" aria-hidden="true" /> Szablon ogłoszenia</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 py-4">
+            <div className="space-y-2 sm:max-w-lg">
               <label htmlFor="create-template" className="text-sm font-medium">Szablon ogłoszenia</label>
               <p id="create-template-hint" className="text-sm text-muted-foreground">
-                Szablon określa, jak z danych produktu i dopasowania Behemot ułoży tytuł, skrót i opis. Wybierz szablon i sprawdź wynik w podglądzie.
+                Szablon łączy dane produktu i dopasowanie pojazdu. Poniżej zobaczysz, jak ułoży z nich treść oferty.
               </p>
               <NativeSelect id="create-template" className="w-full" disabled={!canReadTemplates || templates.isPending}
                 value={listingTemplateId}
                 aria-invalid={Boolean(errors.listingTemplateId)}
                 aria-describedby={errors.listingTemplateId ? 'create-template-hint create-template-error' : 'create-template-hint'}
                 {...register('listingTemplateId')}>
-                <NativeSelectOption value="">{canReadTemplates && templates.isPending ? 'Wczytywanie szablonów…' : 'Wybierz szablon'}</NativeSelectOption>
+                <NativeSelectOption value="">Wybierz szablon</NativeSelectOption>
                 {canReadTemplates && scopedTemplates.map((template) => (
                   <NativeSelectOption key={template.id} value={template.id}>{template.name} · {template.department?.name ?? 'Globalny'}</NativeSelectOption>
                 ))}
               </NativeSelect>
-              {!canReadTemplates && <p className="text-xs text-muted-foreground">Brak uprawnienia do odczytu szablonów.</p>}
+              {canReadTemplates && templates.isPending && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Wczytywanie szablonów…</p>}
+              {!canReadTemplates && <p className="text-sm text-muted-foreground">Brak uprawnienia do odczytu szablonów.</p>}
               {templates.isError && canReadTemplates && <Button type="button" variant="link" className="h-auto p-0" onClick={() => { void templates.refetch() }}>Ponów pobieranie szablonów</Button>}
               {canReadTemplates && templates.isSuccess && scopedTemplates.length === 0 && (
-                <p className="text-xs text-muted-foreground">{departmentId ? 'Brak szablonów dla wybranego działu.' : 'Wybierz dział, aby zobaczyć jego szablony.'}</p>
+                <p className="text-sm text-muted-foreground">{departmentId ? 'Brak szablonów dla wybranego działu.' : 'Wybierz dział, aby zobaczyć jego szablony.'}</p>
               )}
-              {errors.listingTemplateId && <p id="create-template-error" className="text-xs text-destructive">{errors.listingTemplateId.message}</p>}
+              {errors.listingTemplateId && <p id="create-template-error" className="text-sm text-destructive">{errors.listingTemplateId.message}</p>}
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <h3 className="text-base font-semibold">Podgląd treści ogłoszenia</h3>
+              {listingTemplateId ? active && <ProductCreateListingPreview product={previewProduct} fitments={fitments} primaryId={primaryId} />
+                : <p className="text-sm text-muted-foreground">Wybierz szablon, aby zobaczyć tytuł, skrót i opis.</p>}
             </div>
           </CardContent>
         </Card>
@@ -297,19 +333,13 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
             </CardContent>
           </Card>
         )}
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
+        <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-card p-3">
           <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do dopasowań</Button>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="outline" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>
-            <Button type="button" disabled={(!initialValues && fitments.length === 0) || (hasEmagIntegrations && !preparedTranslations)}
-              onClick={handleSubmit((details) => onNext(details, hasEmagIntegrations ? preparedTranslations : undefined))}>
-              Dalej do ustawień ofert <ArrowRight aria-hidden="true" />
-            </Button>
-          </div>
+          <Button type="submit" disabled={!canContinue}>
+            Dalej do ustawień ofert <ArrowRight aria-hidden="true" />
+          </Button>
         </div>
       </form>
-      {preview && <ProductCreateListingPreview product={preview} fitments={fitments} primaryId={primaryId}
-        includePhotosInDescription={includePhotosInDescription} onClose={() => setPreview(null)} />}
       {active && hasEmagIntegrations && showEmagPreview && preparedTranslations && (
         <ProductCreateEmagPreview translations={preparedTranslations} fitments={fitments}
           primaryId={primaryId} onClose={() => setShowEmagPreview(false)} />

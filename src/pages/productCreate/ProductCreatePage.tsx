@@ -89,9 +89,16 @@ export function ProductCreatePage() {
 
   return (
     <div className="space-y-5">
-      <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
-        <ArrowLeft aria-hidden="true" /> Wróć do produktów
-      </Button>
+      {step === 'fitments' ? (
+        <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
+          <ArrowLeft aria-hidden="true" /> Wróć do produktów
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" disabled={save.isPending}
+          onClick={() => changeStep(step === 'listings' ? 'details' : 'fitments')}>
+          <ArrowLeft aria-hidden="true" /> {step === 'listings' ? 'Wróć do danych produktu' : 'Wróć do dopasowań'}
+        </Button>
+      )}
       <div ref={heading} tabIndex={-1} className="outline-none">
         <PageHeader title="Dodaj produkt" />
       </div>
@@ -124,7 +131,7 @@ export function ProductCreatePage() {
           <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
             primaryId={mainFitmentId} setPrimaryId={setPrimaryId} onNext={() => changeStep('details')} />
           <ProductCreateDetailsStep active={step === 'details'} fitments={fitments}
-            primaryId={mainFitmentId} includePhotosInDescription={includePhotosInDescription} hasEmagIntegrations={hasEmagIntegrations}
+            primaryId={mainFitmentId} hasEmagIntegrations={hasEmagIntegrations}
             onBack={() => changeStep('fitments')} onNext={(details, emagTranslations) => {
               setDraft({ details, emagTranslations })
               changeStep('listings')

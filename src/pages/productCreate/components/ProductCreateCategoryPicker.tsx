@@ -1,14 +1,14 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, FolderCheck, Search } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
+import { Spinner } from '@/components/ui/spinner'
 import type { MarketplaceListingCategory } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { useProductCreateCategorySearch } from '../hooks/useProductCreateCategorySearch'
 
-export function ProductCreateCategoryPicker({ active, integrations, selected, onSelect }: {
+export function ProductCreateCategoryPicker({ active, integrationId, selected, onSelect }: {
   active: boolean
-  integrations: MarketplaceIntegrationListItem[]
+  integrationId: string
   selected?: MarketplaceListingCategory
   onSelect: (category: MarketplaceListingCategory) => void
 }) {
@@ -31,9 +31,11 @@ export function ProductCreateCategoryPicker({ active, integrations, selected, on
     return () => window.clearTimeout(timeout)
   }, [phrase])
 
-  const { categories, loading, errors, retry } = useProductCreateCategorySearch(
-    integrations, active && showResults, search, search ? undefined : parent?.id, loadRoot,
+  const { categories, loading, error, retry } = useProductCreateCategorySearch(
+    integrationId, active && showResults, search, search ? undefined : parent?.id, loadRoot,
   )
+  const selectedPath = selected?.path?.split(' › ') ?? []
+  const selectedParents = selectedPath.at(-1) === selected?.name ? selectedPath.slice(0, -1) : selectedPath
 
   function chooseCategory(category: MarketplaceListingCategory) {
     if (category.leaf) {
@@ -61,7 +63,19 @@ export function ProductCreateCategoryPicker({ active, integrations, selected, on
             if (event.key === 'Escape') setOpen(false)
           }} />
       </div>
-      {selected && <p className="text-xs text-muted-foreground wrap-anywhere">Wybrana kategoria: {selected.path ?? selected.name}</p>}
+      {selected && <div className="flex items-start gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+        <FolderCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm text-muted-foreground">Wybrana kategoria</p>
+          <p className="wrap-anywhere text-base font-semibold">{selected.name}</p>
+          {selectedParents.length > 0 && <ol aria-label="Ścieżka kategorii" className="flex flex-wrap gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+            {selectedParents.map((name, index) => <li key={`${index}-${name}`} className="flex min-w-0 items-center gap-1">
+              <span className="wrap-anywhere">{name}</span><ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+            </li>)}
+            <li className="font-medium text-foreground" aria-current="true">{selected.name}</li>
+          </ol>}
+        </div>
+      </div>}
       {open && waitingForInput && <p className="text-xs text-muted-foreground">Wpisz co najmniej dwa znaki.</p>}
       {!phrase && !browsing && (
         <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => { setOpen(true); setBrowseRoot(true) }}>
@@ -90,21 +104,20 @@ export function ProductCreateCategoryPicker({ active, integrations, selected, on
                 </li>
               ))}
             </ul>
-          ) : errors.length === 0 && !loading && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {integrations.length > 1 ? 'Nie znaleźliśmy pasującej kategorii, która jest dostępna na wszystkich tych kontach.'
-                : browsing ? 'Brak kategorii do wyświetlenia.' : 'Brak kategorii pasujących do wyszukiwanej frazy.'}
+          ) : !error && !loading && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {browsing ? 'Brak kategorii do wyświetlenia.' : 'Brak kategorii pasujących do wyszukiwanej frazy.'}
             </p>
           )}
           {loading && (
-            <p role="status" className="text-xs text-muted-foreground">
-              Przeszukujemy katalog kategorii…
+            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner aria-hidden="true" /> Przeszukujemy katalog kategorii…
             </p>
           )}
-          {errors.length > 0 && (
+          {error && (
             <div className="space-y-2">
-              <p role="alert" className="text-xs text-destructive">
-                {errors.join(' · ')}
+              <p role="alert" className="text-sm text-destructive">
+                {error}
               </p>
               <Button type="button" size="sm" variant="outline" onClick={retry}>Ponów pobieranie</Button>
             </div>

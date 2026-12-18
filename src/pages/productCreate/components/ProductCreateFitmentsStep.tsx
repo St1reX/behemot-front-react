@@ -1,9 +1,10 @@
-import { ArrowRight, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Car, ListChecks, LockKeyhole, Plus, Trash2 } from 'lucide-react'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { Spinner } from '@/components/ui/spinner'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
@@ -37,6 +38,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
   const overlap = modelFitments.some((fitment) => !fitment.generation || production === 'all' || fitment.generation.id === production)
   const failedQuery = (brands.isError && brands) || (brandId && models.isError && models)
     || (modelId && canReadGenerations && generations.isError && generations)
+  const fitmentCount = fitments.length + brandFitments.length
 
   function chooseBrand(id: string) {
     setBrandId(id)
@@ -69,21 +71,15 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
   }
 
   return (
-    <div hidden={!active} className="space-y-4">
+    <div hidden={!active} className={active ? 'space-y-4 xl:grid xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:items-start xl:gap-4 xl:space-y-0' : undefined}>
       <Card className="gap-0 py-0">
         <CardHeader className="border-b bg-muted/40 py-3">
-          <CardTitle>Dobór pojazdu</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base"><Car className="size-4 text-primary" aria-hidden="true" /> Dodaj dopasowanie</CardTitle>
         </CardHeader>
         <CardContent className="@container space-y-4 py-4">
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Dodaj wszystkie modele samochodów, do których pasuje ten produkt. Dla każdego modelu przygotujesz osobną ofertę.
-            Jeśli modelu brakuje na liście, wybierz jego markę i kliknij „Dodaj brakujący model”.
+            Wybierz markę, model i roczniki, do których pasuje część.
           </p>
-          {lockedIds && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm font-medium">
-              Możesz dodać nowe dopasowania. Zapisane dopasowania są zablokowane, ponieważ ich usunięcie wymagałoby usunięcia powiązanych ofert.
-            </p>
-          )}
           {!canReadModels ? (
             <p role="alert" className="text-sm text-destructive">Do wyboru dopasowań potrzebujesz dostępu do listy marek i modeli.</p>
           ) : (
@@ -92,9 +88,10 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                 <div className="space-y-2">
                   <label htmlFor="fitment-brand" className="text-sm font-medium">Marka samochodu</label>
                   <SearchableSelect id="fitment-brand" value={brandId} clearable
-                    placeholder={brands.isPending ? 'Wczytywanie marek…' : 'Wpisz nazwę marki'}
+                    placeholder="Wpisz nazwę marki"
                     disabled={brands.isPending || (brands.isError && !brands.data)} onChange={chooseBrand}
                     options={(brands.data ?? []).map(({ id, name }) => ({ id, label: name }))} />
+                  {brands.isPending && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Wczytywanie marek…</p>}
                   {brands.isSuccess && requirePrivilege(`${ENTITIES.CAR_BRAND}:${ACTIONS.CREATE}`) && (
                     <Button type="button" variant="link" size="sm" className="h-auto px-0"
                       onClick={() => setEditor({ type: 'brand' })}>Dodaj brakującą markę</Button>
@@ -103,9 +100,10 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                 <div className="space-y-2">
                   <label htmlFor="fitment-model" className="text-sm font-medium">Model samochodu</label>
                   <SearchableSelect id="fitment-model" value={modelId} clearable
-                    placeholder={brand ? models.isPending ? 'Wczytywanie modeli…' : 'Wpisz nazwę modelu' : 'Najpierw wybierz markę'}
+                    placeholder={brand ? 'Wpisz nazwę modelu' : 'Najpierw wybierz markę'}
                     disabled={!brand || models.isPending || (models.isError && !models.data)} onChange={chooseModel}
                     options={(models.data ?? []).map(({ id, name }) => ({ id, label: name }))} />
+                  {brand && models.isPending && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Wczytywanie modeli…</p>}
                   {brand && models.isSuccess && requirePrivilege(`${ENTITIES.CAR_MODEL}:${ACTIONS.CREATE}`) && (
                     <Button type="button" variant="link" size="sm" className="h-auto px-0"
                       onClick={() => setEditor({ type: 'model', carBrand: brand })}>Dodaj brakujący model</Button>
@@ -122,7 +120,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                     ))}
                   </NativeSelect>
                   {model && canReadGenerations && generations.isPending && (
-                    <p role="status" className="text-xs text-muted-foreground">Wczytywanie roczników…</p>
+                    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner aria-hidden="true" /> Wczytywanie roczników…</p>
                   )}
                   {model && canReadGenerations && generations.isSuccess && requirePrivilege(`${ENTITIES.CAR_GENERATION}:${ACTIONS.CREATE}`) && (
                     <Button type="button" variant="link" size="sm" className="h-auto px-0"
@@ -131,7 +129,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                 </div>
               </div>
               {failedQuery && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
                   <p role="alert" className="text-sm text-destructive">{failedQuery.error?.message}</p>
                   <Button type="button" variant="outline" size="sm" onClick={() => { void failedQuery.refetch() }}>Ponów pobieranie</Button>
                 </div>
@@ -155,10 +153,18 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
 
       <Card className="gap-0 py-0">
         <CardHeader className="border-b bg-muted/40 py-3">
-          <CardTitle>Wybrane dopasowania</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ListChecks className="size-4 text-primary" aria-hidden="true" /> Wybrane dopasowania ({fitmentCount})
+          </CardTitle>
         </CardHeader>
-        <CardContent className="py-4">
-          {fitments.length === 0 && brandFitments.length === 0 ? <p className="text-sm text-muted-foreground">Dodane modele i roczniki pojawią się tutaj.</p> : (
+        <CardContent className="space-y-3 py-4">
+          {lockedIds && lockedIds.size > 0 && (
+            <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              Zapisane dopasowania są chronione przed usunięciem ze względu na powiązane oferty.
+            </p>
+          )}
+          {fitmentCount === 0 ? <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Wybierz pojazd, aby dodać pierwsze dopasowanie.</p> : (
             <ul className="divide-y" aria-label="Wybrane dopasowania">
               {brandFitments.map(({ id, carBrand }) => (
                 <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
@@ -200,7 +206,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
           )}
         </CardContent>
       </Card>
-      <div className="flex justify-end border-t pt-4">
+      <div className="flex justify-end rounded-xl border bg-card p-3 xl:col-span-2">
         <Button type="button" disabled={!lockedIds && fitments.length === 0} onClick={onNext}>
           Dalej do danych produktu <ArrowRight aria-hidden="true" />
         </Button>

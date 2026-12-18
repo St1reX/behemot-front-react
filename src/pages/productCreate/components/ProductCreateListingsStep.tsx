@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { productCreateDetailsSchema, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductBolmaPublication, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
@@ -32,8 +31,8 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   saveError?: string
 }) {
   const queryClient = useQueryClient()
-  const [shareWithinChannel, setShareWithinChannel] = useState(true)
   const [drafts, setDrafts] = useState(new Map<string, ProductCreateOfferSettings>())
+  const [accountOpen, setAccountOpen] = useState(new Map<string, boolean>())
   const [shippingRates, setShippingRates] = useState(new Map<string, string>())
   const [settingsError, setSettingsError] = useState<string>()
   const [publishToBolma, setPublishToBolma] = useState(false)
@@ -55,36 +54,14 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const categoryId = selectedCategory?.action === 'select' ? selectedCategory.categoryId : matchedCategoryId ?? ''
   const length = bolmaLength ?? String(details?.length ?? '')
   const weight = bolmaWeight ?? String(details?.weight ?? '')
-  const byChannelAndMarket = new Map<string, MarketplaceIntegrationListItem[]>()
-  for (const integration of integrations) {
-    const { channel, market } = integration
-    const key = channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? `channel:${channel}:${market}` : `channel:${channel}`
-    const accounts = byChannelAndMarket.get(key)
-    if (accounts) accounts.push(integration)
-    else byChannelAndMarket.set(key, [integration])
-  }
-  const groups = [...byChannelAndMarket].flatMap(([key, accounts]) =>
-    shareWithinChannel && accounts.length > 1
-      ? [{ key, integrations: accounts }]
-      : accounts.map((integration) => ({ key: `account:${integration.id}`, integrations: [integration] })),
-  )
 
-  function changeSharing(checked: boolean) {
-    if (!checked) {
-      setDrafts((current) => {
-        const next = new Map(current)
-        for (const [key, accounts] of byChannelAndMarket) {
-          const shared = current.get(key)
-          if (!shared || accounts.length < 2) continue
-          for (const { id } of accounts) {
-            const accountKey = `account:${id}`
-            if (!next.has(accountKey)) next.set(accountKey, shared)
-          }
-        }
-        return next
-      })
-    }
-    setShareWithinChannel(checked)
+  function changeAccountOpen(id: string, open: boolean) {
+    setAccountOpen((current) => new Map(current).set(id, open))
+  }
+
+  function showAccountError(id: string, message: string) {
+    changeAccountOpen(id, true)
+    setSettingsError(message)
   }
 
   function save() {
@@ -107,24 +84,20 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       bolmaPublication = { category, ...measurements.data }
     }
     const offers: ProductCreateListingInput[] = []
-    for (const group of groups) {
-      const { category, parameterValues } = drafts.get(group.key) ?? emptySettings
-      const accountNames = group.integrations.map(({ name }) => name).join(', ')
+    for (const { id, name, requiresListingShippingRate } of integrations) {
+      const { category, parameterValues } = drafts.get(id) ?? emptySettings
       if (!category) {
-        setSettingsError(`Wybierz kategorię oferty dla konta: ${accountNames}.`)
+        showAccountError(id, `Wybierz kategorię oferty dla konta „${name}”.`)
         return
       }
-      const missingShippingRate = group.integrations.find(({ requiresListingShippingRate, id }) =>
-        requiresListingShippingRate && !shippingRates.get(id),
-      )
-      if (missingShippingRate) {
-        setSettingsError(`Wybierz cennik dostawy dla konta „${missingShippingRate.name}”.`)
+      const shippingRateId = shippingRates.get(id) || undefined
+      if (requiresListingShippingRate && !shippingRateId) {
+        showAccountError(id, `Wybierz cennik dostawy dla konta „${name}”.`)
         return
       }
-      const integrationIds = group.integrations.map(({ id }) => id)
-      const options = getCachedProductCreateListingParameters(queryClient, integrationIds, category.id)
+      const options = getCachedProductCreateListingParameters(queryClient, id, category.id)
       if (!options) {
-        setSettingsError(`Przed zapisaniem wczytaj parametry kategorii dla konta: ${accountNames}.`)
+        showAccountError(id, `Przed zapisaniem wczytaj parametry kategorii dla konta „${name}”.`)
         return
       }
       const getValue = (id: string) => parameterValues.get(id) ?? null
@@ -135,7 +108,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
         && (field.required || (field.requiredIf && matchesAllegroParameterCondition(field.requiredIf, getValue)))
         && !normalizeAllegroParameter(getValue(field.id)))
       if (missing) {
-        setSettingsError(`Uzupełnij wymagany parametr „${missing.name}” dla konta: ${accountNames}.`)
+        showAccountError(id, `Uzupełnij wymagany parametr „${missing.name}” dla konta „${name}”.`)
         return
       }
       const parameters = fields.flatMap(({ id, editable }) => {
@@ -145,12 +118,10 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       const incompleteRange = parameters.find(({ value: { rangeValue } }) => rangeValue && (!rangeValue.from || !rangeValue.to))
       if (incompleteRange) {
         const parameter = fields.find(({ id }) => id === incompleteRange.id)
-        setSettingsError(`Uzupełnij obie granice parametru „${parameter?.name ?? incompleteRange.id}” dla konta: ${accountNames}.`)
+        showAccountError(id, `Uzupełnij obie granice parametru „${parameter?.name ?? incompleteRange.id}” dla konta „${name}”.`)
         return
       }
-      offers.push(...integrationIds.map((integrationId) => ({
-        integrationId, categoryId: category.id, parameters, shippingRateId: shippingRates.get(integrationId) || undefined,
-      })))
+      offers.push({ integrationId: id, categoryId: category.id, parameters, shippingRateId })
     }
     onSave(offers, bolmaPublication)
   }
@@ -160,16 +131,6 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       <Card className="gap-0 py-0">
         <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Opcje publikacji</CardTitle></CardHeader>
         <CardContent className="space-y-3 py-4">
-          <div className="flex items-start gap-2">
-            <Checkbox id="share-offer-settings" checked={shareWithinChannel} onCheckedChange={changeSharing}
-              aria-describedby="share-offer-settings-hint" className="mt-0.5" />
-            <div className="space-y-1">
-              <label htmlFor="share-offer-settings" className="text-sm font-medium">Ustaw kategorię i parametry tylko raz</label>
-              <p id="share-offer-settings-hint" className="text-sm text-muted-foreground">
-                Konta w tym samym marketplace użyją wspólnej kategorii i parametrów. W eMAG ustawienia są wspólne w obrębie jednego rynku. Cennik dostawy wybierasz dla każdego konta osobno.
-              </p>
-            </div>
-          </div>
           <div className="flex items-start gap-2">
             <Checkbox id="include-photos-in-description" checked={includePhotosInDescription} onCheckedChange={onPhotosSettingChange}
               aria-describedby="include-photos-in-description-hint" className="mt-0.5" />
@@ -228,10 +189,12 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       {canCreateDrafts && integrations.length === 0 && (
         <p className="text-sm text-muted-foreground">Brak włączonych kont Allegro, ERLI lub eMAG.</p>
       )}
-      {groups.map((group) => (
-        <ProductCreateListingSettings key={group.key} integrations={group.integrations} active={active}
-          settings={drafts.get(group.key) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(group.key, value))}
-          shippingRates={shippingRates} onShippingRateChange={(id, value) => setShippingRates((current) => new Map(current).set(id, value))} />
+      {integrations.map((integration, index) => (
+        <ProductCreateListingSettings key={integration.id} integration={integration} active={active}
+          open={accountOpen.get(integration.id) ?? (index === 0)} onOpenChange={(open) => changeAccountOpen(integration.id, open)}
+          settings={drafts.get(integration.id) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(integration.id, value))}
+          shippingRate={shippingRates.get(integration.id) ?? ''}
+          onShippingRateChange={(value) => setShippingRates((current) => new Map(current).set(integration.id, value))} />
       ))}
       {(settingsError || saveError) && <p role="alert" className="text-sm text-destructive">{settingsError ?? saveError}</p>}
       <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
