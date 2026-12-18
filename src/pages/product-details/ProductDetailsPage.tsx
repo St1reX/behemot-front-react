@@ -76,7 +76,7 @@ export function ProductDetailsPage() {
 
   const product = query.data
   const managed = product.isManagedByBehemot && !product.isLegacy
-  const canDelete = !product.isLegacy && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
+  const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
   const deleteDescription = listingChannels.size > 0
@@ -270,7 +270,11 @@ export function ProductDetailsPage() {
           open
           variant="destructive"
           title={`Usunąć produkt „${productName}”?`}
-          description={product.bolmaProductId ? `${deleteDescription} Powiązany produkt zostanie też usunięty z katalogu Bolmy.` : deleteDescription}
+          description={product.isLegacy
+            ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach pozostaną.'
+            : product.bolmaProductId
+              ? `${deleteDescription} Powiązany produkt zostanie też usunięty z katalogu Bolmy.`
+              : deleteDescription}
           confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
