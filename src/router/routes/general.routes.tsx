@@ -14,11 +14,11 @@ export const generalRoutes: RouteObject[] = [
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.READ}`} />,
             children: [
-              { path: '/products', lazy: async () => ({ Component: (await import('@/pages/productList/ProductsPage')).ProductsPage }) },
+              { path: '/products', lazy: async () => ({ Component: (await import('@/pages/product-list/ProductsPage')).ProductsPage }) },
               {
                 path: '/products/:id',
                 handle: { fullWidth: true },
-                lazy: async () => ({ Component: (await import('@/pages/productDetails/ProductDetailsPage')).ProductDetailsPage }),
+                lazy: async () => ({ Component: (await import('@/pages/product-details/ProductDetailsPage')).ProductDetailsPage }),
               },
             ],
           },
@@ -26,12 +26,12 @@ export const generalRoutes: RouteObject[] = [
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`} />,
             children: [{
               path: '/products/:id/edit',
-              lazy: async () => ({ Component: (await import('@/pages/productDetails/ProductEditPage')).ProductEditPage }),
+              lazy: async () => ({ Component: (await import('@/pages/product-edit/ProductEditPage')).ProductEditPage }),
             }],
           },
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`} />,
-            children: [{ path: '/products/new', lazy: async () => ({ Component: (await import('@/pages/productCreate/ProductCreatePage')).ProductCreatePage }) }],
+            children: [{ path: '/products/new', lazy: async () => ({ Component: (await import('@/pages/product-create/ProductCreatePage')).ProductCreatePage }) }],
           },
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`} />,
