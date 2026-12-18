@@ -69,8 +69,8 @@ export function VatPublicationDefaults({ accountId, canUpdate, channel }: {
   })
 
   return (
-    <Card className={cn('relative min-w-0', missing && 'border-amber-500/45 ring-amber-500/25')}>
-      {missing && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-amber-400/40 motion-safe:animate-pulse" />}
+    <Card className={cn('relative min-w-0', missing && 'border-amber-500/45')}>
+      {missing && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] inset-ring-2 inset-ring-amber-400/40 motion-safe:animate-pulse" />}
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <CardTitle>Domyślne ustawienia publikacji</CardTitle>
         {canUpdate && settings && !editing && (

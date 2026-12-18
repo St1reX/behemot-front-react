@@ -44,8 +44,8 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
   })
 
   return (
-    <Card className={cn('relative min-w-0', missing && 'border-amber-500/45 ring-amber-500/25')}>
-      {missing && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-amber-400/40 motion-safe:animate-pulse" />}
+    <Card className={cn('relative min-w-0', missing && 'border-amber-500/45')}>
+      {missing && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] inset-ring-2 inset-ring-amber-400/40 motion-safe:animate-pulse" />}
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <CardTitle>Domyślne ustawienia publikacji</CardTitle>
         {canUpdate && defaults && !editing && (
@@ -102,7 +102,7 @@ export function AllegroPublicationDefaults({ accountId, canUpdate }: { accountId
               <label htmlFor={safetyInformationId} className="block text-sm font-medium">Informacje o bezpieczeństwie produktu (GPSR)</label>
               <textarea id={safetyInformationId} rows={4} maxLength={5000} value={draft.safetyInformation}
                 aria-describedby={`${safetyInformationId}-hint`} disabled={mutation.isPending}
-                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:focus-outline disabled:opacity-50"
                 onChange={(event) => setDraft({ ...draft, safetyInformation: event.currentTarget.value })} />
               <p id={`${safetyInformationId}-hint`} className="text-sm text-muted-foreground">
                 Podaj informacje o bezpieczeństwie produktu wymagane przez rozporządzenie GPSR. Tekst trafi do nowych szkiców na tym koncie.

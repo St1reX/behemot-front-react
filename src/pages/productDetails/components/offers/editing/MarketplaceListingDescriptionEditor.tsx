@@ -265,7 +265,7 @@ function DescriptionImage({ label, url, images, disabled, onSelect }: {
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label={'Zdjęcia do wyboru – ' + label}>
             {images.map((image, index) => (
               <Button key={image.id} type="button" variant="outline" disabled={disabled} aria-pressed={url === image.url}
-                aria-label={'Zdjęcie ' + (index + 1)} className="relative block aspect-square size-auto overflow-hidden p-0 aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
+                aria-label={'Zdjęcie ' + (index + 1)} className="relative block aspect-square size-auto overflow-hidden p-0 aria-pressed:border-primary"
                 onClick={() => {
                   onSelect(image.url)
                   setChoosing(false)

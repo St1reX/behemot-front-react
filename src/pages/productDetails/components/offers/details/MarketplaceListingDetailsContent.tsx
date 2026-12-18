@@ -194,7 +194,6 @@ export function MarketplaceListingDetailsContent({
                   {groups.map((group, index) => (
                      <Card
                         key={`${group.title}-${index}`}
-                        className="border ring-0"
                         inert={publicationPending}
                      >
                         <CardHeader>

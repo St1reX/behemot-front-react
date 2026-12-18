@@ -95,7 +95,7 @@ export function VehicleList({
                   <TableRow key={record.item.id}>
                     <TableCell className="pl-5 font-medium">
                       {canOpen ? (
-                        <Link to={href} className="inline-flex items-center gap-2 rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                        <Link to={href} className="-mx-1 inline-flex items-center gap-2 rounded-sm px-1 text-primary underline-offset-4 hover:underline focus-visible:focus-outline">
                           {label}<ChevronRight aria-hidden="true" className="size-4 shrink-0" />
                           <span className="sr-only">— pokaż {record.type === 'brand' ? 'modele' : 'generacje'}</span>
                         </Link>

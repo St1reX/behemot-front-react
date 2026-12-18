@@ -31,7 +31,7 @@ export function TemplatePlaceholderPanel({ placeholders, activeLabel, disabled, 
       <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
         Zmienne oznaczone „opcjonalna” wymagają uzupełnienia danych produktu. Ich brak zatrzyma generowanie ogłoszenia. Wielkość liter ma znaczenie.
       </p>
-      <div className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+      <div className="max-h-[32rem] space-y-2 overflow-y-auto p-1">
         {filtered.map((placeholder) => (
           <div key={placeholder.name} className="rounded-lg border p-3">
             <div className="flex flex-wrap items-center justify-between gap-1">

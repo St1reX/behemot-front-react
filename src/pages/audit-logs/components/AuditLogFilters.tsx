@@ -17,7 +17,7 @@ export function AuditLogFilters({ onApply }: { onApply: (filters: Filters) => vo
   const [draft, setDraft] = useState(emptyFilters)
 
   return (
-    <Card className="gap-0 overflow-hidden py-0 shadow-none">
+    <Card className="gap-0 py-0 shadow-none">
       <CardHeader className="flex items-center gap-3 border-b bg-muted/30 px-5 py-4">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-muted-foreground"><SlidersHorizontal aria-hidden="true" className="size-4" /></span>
         <div><h2 className="text-sm font-semibold tracking-normal">Filtry historii</h2><p className="mt-0.5 text-xs text-muted-foreground">Znajdź operację po użytkowniku, obszarze lub dacie.</p></div>

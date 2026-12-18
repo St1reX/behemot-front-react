@@ -79,7 +79,7 @@ export function ProductCreateCategoryPicker({ active, integrations, selected, on
       {showResults && (
         <div className="space-y-2">
           {categories.length > 0 ? (
-            <ul aria-label="Wyniki wyszukiwania kategorii" className="max-h-64 divide-y overflow-y-auto rounded-lg border">
+            <ul aria-label="Wyniki wyszukiwania kategorii" className="max-h-64 scroll-py-1 divide-y overflow-y-auto rounded-lg border">
               {categories.map((category) => (
                 <li key={category.id}>
                   <Button type="button" variant="ghost" className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal text-left"

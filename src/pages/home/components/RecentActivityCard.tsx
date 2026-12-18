@@ -41,7 +41,7 @@ export function RecentActivityCard() {
             const Icon = activityIcons[log.action as keyof typeof activityIcons] ?? History
             return (
               <li key={log.id}>
-                <Link to={`/audit-logs?log=${log.id}`} className="group -mx-2 flex gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring">
+                <Link to={`/audit-logs?log=${log.id}`} className="group -mx-2 flex gap-3 rounded-lg px-2 py-3 outline-none hover:bg-muted/50 focus-visible:focus-outline">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary/8 text-primary"><Icon aria-hidden="true" className="size-3.5" /></span>
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="text-sm font-medium group-hover:underline">{getActionLabel(log.action)} · {getEntityLabel(log.entityName)}</p>
@@ -52,7 +52,7 @@ export function RecentActivityCard() {
               </li>
             )
           })}</ol>}
-        {canRead && <Link to="/audit-logs" className="mt-3 flex items-center justify-between gap-2 border-t pt-4 text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">Zobacz pełną historię<ArrowRight aria-hidden="true" className="size-4" /></Link>}
+        {canRead && <Link to="/audit-logs" className="-mx-1 mt-3 flex items-center justify-between gap-2 rounded-sm border-t px-1 pt-4 text-xs font-medium text-primary hover:underline focus-visible:focus-outline">Zobacz pełną historię<ArrowRight aria-hidden="true" className="size-4" /></Link>}
       </CardContent>
     </Card>
   )

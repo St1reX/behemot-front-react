@@ -35,7 +35,7 @@ export function AuditLogsPage() {
     <div className="space-y-6">
       <PageHeader title="Logi audytowe" description="Historia operacji w systemie. Sprawdź, kto i kiedy wprowadził zmiany." />
       <AuditLogFilters onApply={(values) => { setFilters(values); setPage(1) }} />
-      <Card className="gap-0 overflow-hidden py-0 shadow-none">
+      <Card className="gap-0 py-0 shadow-none">
         <CardContent className="p-0">
           <ListToolbar
             className="px-5"

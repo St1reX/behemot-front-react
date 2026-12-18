@@ -33,8 +33,8 @@ export function SearchableSelect({ id, label, options, value, placeholder, disab
       <Combobox.InputGroup className="relative">
         <Combobox.Input id={id} aria-label={label} placeholder={placeholder} render={<Input className="pr-14" />} />
         <div className="absolute inset-y-0 right-1 flex items-center text-muted-foreground">
-          {clearable && <Combobox.Clear aria-label="Usuń wybraną wartość" className="rounded p-1 hover:bg-muted"><X className="size-4" /></Combobox.Clear>}
-          <Combobox.Trigger aria-label="Pokaż opcje" className="rounded p-1 hover:bg-muted"><ChevronDown className="size-4" /></Combobox.Trigger>
+          {clearable && <Combobox.Clear aria-label="Usuń wybraną wartość" className="rounded p-1 hover:bg-muted focus-visible:focus-outline"><X className="size-4" /></Combobox.Clear>}
+          <Combobox.Trigger aria-label="Pokaż opcje" className="rounded p-1 hover:bg-muted focus-visible:focus-outline"><ChevronDown className="size-4" /></Combobox.Trigger>
         </div>
       </Combobox.InputGroup>
       <Combobox.Portal>

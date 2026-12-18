@@ -91,7 +91,7 @@ export function ProductsPage() {
                     <div className="flex items-center gap-3">
                       <ProductImage src={product.imagesUrls[0]} alt="" lazy className="size-11 shrink-0" />
                       <div className="min-w-0">
-                        <Link to={`/products/${product.id}`} className="block rounded-sm font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        <Link to={`/products/${product.id}`} className="-mx-1 block rounded-sm px-1 font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline focus-visible:focus-outline">
                           {product.customName ?? product.title ?? product.sku}
                         </Link>
                         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs whitespace-normal text-muted-foreground">
