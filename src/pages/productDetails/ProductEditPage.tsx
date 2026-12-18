@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import { ProductCreateDetailsStep } from '@/pages/productCreate/components/ProductCreateDetailsStep'
@@ -57,15 +58,17 @@ function ProductEditForm({ product }: { product: Product }) {
   const queryClient = useQueryClient()
   const { requirePrivilege } = useAccess()
   const canEditOffers = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const listings = canEditOffers ? original.externalListings.filter(({ integration, externalId }) => integration.isEnabled && externalId) : []
-  const listingOptions = useProductEditListings(listings, step === 'listings')
+  const listings = canEditOffers ? original.externalListings.filter(({ integration, externalId, channel }) =>
+    integration.isEnabled && externalId && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
+  const listingOptions = useProductEditListings(listings)
   const listingErrors = listingOptions.flatMap((result, index) => result.isError && !result.data
     ? [{ listing: listings[index], error: result.error, refetch: result.refetch }] : [])
-  const unavailableAccounts = new Set(listingErrors.map(({ listing }) => listing.integrationId))
+  const unavailableAccounts = new Set(listings.flatMap(({ integrationId }, index) =>
+    listingOptions[index].data ? [] : [integrationId]))
   const groups = new Map<string, ProductEditListingOptions[]>()
   for (const { data } of listingOptions) {
     if (!data || unavailableAccounts.has(data.listing.integrationId)) continue
-    const key = JSON.stringify([data.listing.integrationId, data.category?.id])
+    const key = JSON.stringify([data.listing.integrationId, data.category?.id ?? null, data.category ? null : data.listing.id])
     const group = groups.get(key)
     if (group) group.push(data)
     else groups.set(key, [data])
@@ -165,7 +168,7 @@ function ProductEditForm({ product }: { product: Product }) {
             </CardContent>
           </Card>
         )}
-        {!listingPending && [...groups].map(([key, offers]) => (
+        {details && [...groups].map(([key, offers]) => (
           <ProductEditListingSettings key={key} offers={offers} saving={save.isPending || catalogueHandled} onChange={(changes, invalid) =>
             setListingChanges((current) => new Map(current).set(key, { changes, invalid }))} />
         ))}

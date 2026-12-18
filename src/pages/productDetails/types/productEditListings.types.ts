@@ -13,7 +13,9 @@ export interface ProductEditListingOptions {
   listing: ProductExternalListing
   category: MarketplaceListingOption | null
   categories: MarketplaceListingOption[]
+  categoryRestriction?: string
   parameters: ProductEditParameter[]
+  warnings: string[]
   buildUpdate: (categoryId: string | undefined, changes: ReadonlyMap<string, MarketplaceListingParameterValue | null>) => MarketplaceListingUpdate
 }
 

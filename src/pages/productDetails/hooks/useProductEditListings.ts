@@ -11,15 +11,19 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
   const { integrationId, id, channel } = listing
   if (channel === CHANNELS.ALLEGRO) {
     const data = await marketplaceOffersApiClient.getListingEditOptions<AllegroListingEditOptions>(integrationId, id, signal)
+    const hasUnlinkedProduct = data.parameterGroups.some(({ productIndex, productId }) => productIndex !== null && productId === null)
     const parameters = data.parameterGroups.flatMap(({ productIndex, productId, parameters: fields }) =>
       fields.map((field) => ({
         ...field, key: `${productIndex ?? 'offer'}:${field.id}`, productIndex: productIndex ?? undefined,
         productId: productId ?? undefined, clearable: !field.required,
-        editable: field.editable && (productIndex === null || productId !== null),
+        editable: field.editable && (productIndex === null || !hasUnlinkedProduct),
       })),
     )
     return {
       listing, category: data.category, categories: data.categoryOptions, parameters,
+      warnings: hasUnlinkedProduct
+        ? [...data.warnings, 'Edycja parametrów produktu wymaga powiązania każdej pozycji zestawu z Katalogiem Allegro.']
+        : data.warnings,
       buildUpdate: (categoryId, changes) => ({
         allegro: categoryId ? { categoryId } : {
           parametersCategoryId: data.category.id,
@@ -32,11 +36,13 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
   if (channel === CHANNELS.ERLI) {
     const data = await marketplaceOffersApiClient.getListingEditOptions<ErliListingEditOptions>(integrationId, id, signal)
     const settings = data.categoryParameters
-    const parameters = settings && !data.archived && !data.lockedFields.includes('parameters')
-      ? settings.fields.filter(({ editable }) => editable).map((field) => ({ ...field, key: field.id }))
-      : []
+    const restriction = data.archived ? 'Oferta jest zarchiwizowana w ERLI.'
+      : data.lockedFields.includes('parameters') ? 'ERLI zablokowało zmianę parametrów tej oferty.' : null
+    const parameters = settings?.fields.map((field) => ({ ...field, key: field.id, editable: field.editable && !restriction })) ?? []
     return {
       listing, category: settings?.category ?? null, categories: [], parameters,
+      categoryRestriction: 'Zmiana kategorii przez integrację ERLI jest niedostępna.',
+      warnings: [restriction, data.parameterWarning].filter((message): message is string => Boolean(message)),
       buildUpdate: (_, changes) => settings ? {
         erli: { parameters: {
           categoryId: settings.category.id, version: settings.version,
@@ -54,7 +60,7 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       marketplaceOffersApiClient.getListingEditFeatures<EmagListingEditFeatures>(integrationId, id, signal),
       marketplaceOffersApiClient.getListingDetails(integrationId, id, signal),
     ])
-    const parameters = data.parameters.filter(({ editable }) => editable).map((field) => ({
+    const parameters = data.parameters.map((field) => ({
       ...field, key: JSON.stringify([field.id, field.tag]), unit: null,
       type: field.allowCustomValues ? field.numeric ? 'float' : 'string' : 'dictionary',
       restrictions: { multipleChoices: field.multiple, maxLength: 255 },
@@ -66,6 +72,8 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       listing,
       category: details.category && { ...details.category, name: data.categoryName ?? details.category.name },
       categories: [], parameters,
+      categoryRestriction: 'Zmiana kategorii przez integrację eMAG jest niedostępna.',
+      warnings: data.warnings,
       buildUpdate: (_, changes) => ({
         emag: { version: data.version, parameters: parameters.filter(({ key }) => changes.has(key)).map(({ id, key, tag }) => {
           const value = changes.get(key)
@@ -75,32 +83,13 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
     }
   }
 
-  const [data, features] = await Promise.all([
-    marketplaceOffersApiClient.getListingEditOptions(integrationId, id, signal),
-    marketplaceOffersApiClient.getListingEditFeatures(integrationId, id, signal),
-  ])
-  const categories = await marketplaceOffersApiClient.getListingEditCategories(integrationId, id, data.languageId ?? undefined, signal)
-  const parameters = features.features.map((field) => ({
-    id: field.id, key: field.id, name: field.name ?? field.id, unit: null,
-    type: 'dictionary', restrictions: {}, editable: true, required: false, clearable: true,
-    dictionary: field.values.map(({ id, name }) => ({ id, value: name ?? id })),
-    value: { valuesIds: field.valueIds },
-  }))
-  return {
-    listing, category: categories.find(({ id }) => id === data.categoryId) ?? (data.categoryId ? { id: data.categoryId, name: null } : null),
-    categories, parameters,
-    buildUpdate: (categoryId, changes) => ({
-      ...(categoryId ? { categoryId } : {}),
-      ...(changes.size ? { featureValues: Object.fromEntries([...changes].map(([id, value]) => [id, value?.valuesIds ?? []])) } : {}),
-    }),
-  }
+  throw new Error('Edycja ustawień ofert tego kanału jest niedostępna w edycji produktu.')
 }
 
-export function useProductEditListings(listings: ProductExternalListing[], active: boolean) {
+export function useProductEditListings(listings: ProductExternalListing[]) {
   return useQueries({ queries: listings.map((listing) => ({
     queryKey: ['product-edit-listing', listing.integrationId, listing.id],
     queryFn: ({ signal }: { signal: AbortSignal }) => loadOptions(listing, signal),
-    enabled: active,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,

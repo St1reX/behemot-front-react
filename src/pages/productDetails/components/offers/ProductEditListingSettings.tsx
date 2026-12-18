@@ -34,6 +34,9 @@ export function ProductEditListingSettings({ offers, saving, onChange }: {
       mixed: peers.some((peer) => JSON.stringify(peer?.value) !== JSON.stringify(field.value)),
     }]
   })
+  const readonlyFields = [...new Set(offers.flatMap(({ parameters }) =>
+    parameters.filter(({ editable }) => !editable).map(({ name }) => name)))]
+  const warnings = [...new Set(offers.flatMap((offer) => offer.warnings))]
 
   function apply(nextCategory: string, nextChanges: typeof changes) {
     setCategoryId(nextCategory)
@@ -62,6 +65,9 @@ export function ProductEditListingSettings({ offers, saving, onChange }: {
         {others.length > 0 && <p className="text-sm text-muted-foreground">Zmienione wartości trafią do {offers.length} ofert z tej kategorii.</p>}
       </CardHeader>
       <CardContent className="py-4">
+        {warnings.length > 0 && <ul className="mb-4 space-y-1 text-sm text-muted-foreground">
+          {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>}
         <fieldset disabled={saving} className="space-y-4">
           <div className="space-y-2">
             <label htmlFor={fieldId} className="text-sm font-medium">Kategoria</label>
@@ -71,7 +77,9 @@ export function ProductEditListingSettings({ offers, saving, onChange }: {
               <option value="">{category?.name ?? category?.id ?? 'Brak kategorii'}</option>
               {categories.map(({ id, name }) => <option key={id} value={id}>{name ?? id}</option>)}
             </NativeSelect>
-            {categories.length === 0 && <p className="text-sm text-muted-foreground">Integracja nie udostępnia innej kategorii dla tych ofert.</p>}
+            {categories.length === 0 && <p className="text-sm text-muted-foreground">
+              {first.categoryRestriction ?? 'Brak innej kategorii dostępnej dla wszystkich ofert w tej grupie.'}
+            </p>}
             {changesCategorySeparately && categoryId && <p className="text-sm text-muted-foreground">Zapisz kategorię, a potem otwórz edycję parametrów nowej kategorii.</p>}
           </div>
           {commonFields.length > 0 && !(changesCategorySeparately && categoryId) && (
@@ -107,6 +115,12 @@ export function ProductEditListingSettings({ offers, saving, onChange }: {
             </section>
           )}
         </fieldset>
+        {readonlyFields.length > 0 && <details className="mt-4 border-t pt-3">
+          <summary className="cursor-pointer text-sm font-medium">Parametry tylko do odczytu w co najmniej jednej ofercie</summary>
+          <ul className="mt-2 list-inside list-disc text-sm text-muted-foreground">
+            {readonlyFields.map((name) => <li key={name}>{name}</li>)}
+          </ul>
+        </details>}
       </CardContent>
     </Card>
   )
