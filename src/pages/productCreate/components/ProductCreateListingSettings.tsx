@@ -48,7 +48,11 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b bg-muted/40 py-3">
-        <CardTitle>{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[firstAccount.channel]}{!shared && ` · ${firstAccount.name}`}</CardTitle>
+        <CardTitle>
+          {MARKETPLACE_INTEGRATION_CHANNEL_LABELS[firstAccount.channel]}
+          {isEmag && firstAccount.market && ` · ${firstAccount.market}`}
+          {!shared && ` · ${firstAccount.name}`}
+        </CardTitle>
         {shared && <p className="text-sm text-muted-foreground wrap-anywhere">
           Wybrana kategoria i parametry będą takie same na kontach {integrations.map(({ name }) => name).join(', ')}.
         </p>}

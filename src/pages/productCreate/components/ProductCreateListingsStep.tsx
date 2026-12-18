@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import type { MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import { productCreateDetailsSchema, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductBolmaPublication, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
@@ -55,28 +55,30 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const categoryId = selectedCategory?.action === 'select' ? selectedCategory.categoryId : matchedCategoryId ?? ''
   const length = bolmaLength ?? String(details?.length ?? '')
   const weight = bolmaWeight ?? String(details?.weight ?? '')
-  const byChannel = new Map<MarketplaceIntegrationChannel, MarketplaceIntegrationListItem[]>()
+  const byChannelAndMarket = new Map<string, MarketplaceIntegrationListItem[]>()
   for (const integration of integrations) {
-    const channelAccounts = byChannel.get(integration.channel)
-    if (channelAccounts) channelAccounts.push(integration)
-    else byChannel.set(integration.channel, [integration])
+    const { channel, market } = integration
+    const key = channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG ? `channel:${channel}:${market}` : `channel:${channel}`
+    const accounts = byChannelAndMarket.get(key)
+    if (accounts) accounts.push(integration)
+    else byChannelAndMarket.set(key, [integration])
   }
-  const groups = [...byChannel].flatMap(([channel, channelAccounts]) =>
-    shareWithinChannel && channelAccounts.length > 1
-      ? [{ key: `channel:${channel}`, integrations: channelAccounts }]
-      : channelAccounts.map((integration) => ({ key: `account:${integration.id}`, integrations: [integration] })),
+  const groups = [...byChannelAndMarket].flatMap(([key, accounts]) =>
+    shareWithinChannel && accounts.length > 1
+      ? [{ key, integrations: accounts }]
+      : accounts.map((integration) => ({ key: `account:${integration.id}`, integrations: [integration] })),
   )
 
   function changeSharing(checked: boolean) {
     if (!checked) {
       setDrafts((current) => {
         const next = new Map(current)
-        for (const [channel, channelAccounts] of byChannel) {
-          const shared = current.get(`channel:${channel}`)
-          if (!shared || channelAccounts.length < 2) continue
-          for (const { id } of channelAccounts) {
-            const key = `account:${id}`
-            if (!next.has(key)) next.set(key, shared)
+        for (const [key, accounts] of byChannelAndMarket) {
+          const shared = current.get(key)
+          if (!shared || accounts.length < 2) continue
+          for (const { id } of accounts) {
+            const accountKey = `account:${id}`
+            if (!next.has(accountKey)) next.set(accountKey, shared)
           }
         }
         return next
@@ -164,7 +166,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
             <div className="space-y-1">
               <label htmlFor="share-offer-settings" className="text-sm font-medium">Ustaw kategorię i parametry tylko raz</label>
               <p id="share-offer-settings-hint" className="text-sm text-muted-foreground">
-                Konta w tym samym marketplace użyją wspólnej kategorii i parametrów. Cennik dostawy wybierasz dla każdego konta osobno.
+                Konta w tym samym marketplace użyją wspólnej kategorii i parametrów. W eMAG ustawienia są wspólne w obrębie jednego rynku. Cennik dostawy wybierasz dla każdego konta osobno.
               </p>
             </div>
           </div>

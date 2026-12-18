@@ -14,7 +14,7 @@ export function getEmagParameterChanges(fields: EmagListingParameter[], drafts: 
   const changes = fields.flatMap((field) => {
     const draft = drafts[getParameterKey(field)]
     if (!draft) return []
-    const values = draft.map((value) => value.trim()).filter(Boolean)
+    const values = field.allowCustomValues ? draft.map((value) => value.trim()).filter(Boolean) : draft
     if (JSON.stringify([...values].sort()) === JSON.stringify([...field.values].sort())) return []
     if (values.length === 0 || values.length > 100 || new Set(values).size !== values.length) {
       error ??= `Podaj różne, niepuste wartości parametru „${field.name}”.`

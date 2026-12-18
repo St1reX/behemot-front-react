@@ -63,11 +63,13 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       clearable: false,
     }))
     return {
-      listing, category: details.category, categories: [], parameters,
+      listing,
+      category: details.category && { ...details.category, name: data.categoryName ?? details.category.name },
+      categories: [], parameters,
       buildUpdate: (_, changes) => ({
         emag: { version: data.version, parameters: parameters.filter(({ key }) => changes.has(key)).map(({ id, key, tag }) => {
           const value = changes.get(key)
-          return { id, tag: tag ?? undefined, values: value?.values ?? value?.valuesIds ?? [] }
+          return { id, tag: tag ?? undefined, values: value?.valuesIds ?? value?.values ?? [] }
         }) },
       }),
     }
