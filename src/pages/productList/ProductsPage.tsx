@@ -1,6 +1,6 @@
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Plus, SearchX } from 'lucide-react'
+import { Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { productApiClient } from '@/api/products/ProductApiClient'
@@ -37,31 +37,24 @@ export function ProductsPage() {
   })
   const pageCount = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
-  return <div className="space-y-6">
-    <PageHeader title="Produkty" description="Jeden katalog produktów. Wszystkie dopasowania i kanały sprzedaży w jednym miejscu."
+  return <div className="space-y-5">
+    <PageHeader title="Produkty"
       actions={canCreate && <Button nativeButton={false} render={<Link to="/products/new" />}><Plus aria-hidden="true" /> Dodaj produkt</Button>} />
-    <div className="grid gap-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-3 divide-x rounded-xl border bg-card">
       {[
-        ['Produkty w katalogu', products.length, 'Unikalne numery SKU'],
-        ['Dostępne na magazynie', products.filter((product) => product.quantity !== null && product.quantity > 0).length, 'Produkty ze stanem większym od zera'],
-        ['Z ofertami zewnętrznymi', products.filter((product) => product.externalListings.some((listing) => listing.externalId)).length, 'Przynajmniej jedna oferta z identyfikatorem'],
-      ].map(([label, count, hint]) => <Card key={label} className="gap-0 py-0">
-        <CardContent className="p-5">
-          <p className="text-xs text-muted-foreground">
-            {label}
-          </p>
-          <p className="my-2 text-3xl font-semibold tabular-nums">
-            {query.isPending || query.error ? '—' : count}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {hint}
-          </p>
-        </CardContent>
-      </Card>)}
-    </div>
-    <Card className="gap-0 overflow-hidden py-0">
+        { label: 'W katalogu', count: products.length },
+        { label: 'Na stanie', count: products.filter((product) => product.quantity !== null && product.quantity > 0).length },
+        { label: 'Z ofertami', count: products.filter((product) => product.externalListings.some((listing) => listing.externalId)).length },
+      ].map(({ label, count }) => (
+        <div key={label} className="flex flex-col gap-0.5 px-3 py-2.5 sm:px-4">
+          <dt className="text-xs leading-tight text-muted-foreground">{label}</dt>
+          <dd className="text-lg font-semibold tabular-nums">{query.isPending || query.error ? '—' : count}</dd>
+        </div>
+      ))}
+    </dl>
+    <Card className="gap-0 py-0">
       <CardContent className="p-0">
-        <ListToolbar search={{ value: search, onChange: (value) => { setSearch(value); setPage(1) }, label: 'Szukaj produktów', placeholder: 'SKU, nazwa, EAN, OEM, pojazd…' }} isFetching={query.isFetching} onRefresh={() => { void query.refetch() }} summary={!query.isPending && !query.error && `${filtered.length} z ${products.length} produktów`}>
+        <ListToolbar className="bg-muted/25" search={{ value: search, onChange: (value) => { setSearch(value); setPage(1) }, label: 'Szukaj produktów', placeholder: 'SKU, nazwa, EAN, OEM, pojazd…' }} isFetching={query.isFetching} onRefresh={() => { void query.refetch() }} summary={!query.isPending && !query.error && `${filtered.length} z ${products.length} produktów`}>
           <NativeSelect aria-label="Kanał sprzedaży" value={channel} onChange={(event) => { setChannel(event.target.value); setPage(1) }}>
             <NativeSelectOption value="">Wszystkie integracje</NativeSelectOption>
             {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((key) => <NativeSelectOption key={key} value={key}>
@@ -84,30 +77,27 @@ export function ProductsPage() {
             {products.length > 0 && <p className="text-sm text-muted-foreground">Zmień frazę lub wybrane filtry.</p>}
           </div> : <>
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-5">Produkt</TableHead>
-                  <TableHead>Dopasowanie</TableHead>
-                  <TableHead className="text-right">Cena / stan</TableHead>
-                  <TableHead>Integracje</TableHead>
-                  <TableHead className="pr-5 text-right">Akcje</TableHead>
+              <TableHeader className="bg-muted/60">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Produkt</TableHead>
+                  <TableHead>Główne dopasowanie</TableHead>
+                  <TableHead className="text-right">Cena i stan</TableHead>
+                  <TableHead className="pl-4">Oferty w integracjach</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.slice((currentPage - 1) * DEFAULT_PAGE_SIZE, currentPage * DEFAULT_PAGE_SIZE).map((product) => <TableRow key={product.id}>
-                  <TableCell className="min-w-60 max-w-96 pl-5">
+                  <TableCell className="min-w-56 max-w-96 py-3 pl-4">
                     <div className="flex items-center gap-3">
-                      <ProductImage src={product.imagesUrls[0]} alt="" lazy className="size-14 shrink-0" />
+                      <ProductImage src={product.imagesUrls[0]} alt="" lazy className="size-11 shrink-0" />
                       <div className="min-w-0">
-                        <Link to={`/products/${product.id}`} className="line-clamp-2 font-medium whitespace-normal break-words hover:underline">
+                        <Link to={`/products/${product.id}`} className="block rounded-sm font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
                           {product.customName ?? product.title ?? product.sku}
                         </Link>
-                        <p className="mt-1 font-mono text-xs text-muted-foreground">
-                          {product.sku}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {product.producer?.name ?? 'Nie podano'} · {product.department?.name ?? 'Nie podano'}
-                        </p>
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs whitespace-normal text-muted-foreground">
+                          <span className="font-mono wrap-anywhere">{product.sku}</span>
+                          {[product.producer?.name, product.department?.name].filter(Boolean).join(' · ')}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -115,30 +105,25 @@ export function ProductsPage() {
                     <p className="text-sm">
                       {product.primaryFitment ? formatFitment(product.primaryFitment) : 'Nie przypisano pojazdu'}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {product.productFitments.length} dopasowań</p>
+                    {product.productFitments.length > 1 && <p className="mt-1 text-xs text-muted-foreground">
+                      Łącznie: {product.productFitments.length}
+                    </p>}
                   </TableCell>
                   <TableCell className="text-right">
                     <p className="font-medium tabular-nums">
                       {formatPrice(product.price)}
                     </p>
-                    <p className={product.quantity ? 'mt-1 text-xs text-muted-foreground' : 'mt-1 text-xs text-destructive'}>
-                      {product.quantity === null ? 'Nie podano' : `${product.quantity} szt.`}</p>
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                      {product.quantity === null ? 'Stan nieznany' : product.quantity === 0 ? 'Brak na stanie' : `${product.quantity} szt.`}
+                    </p>
                   </TableCell>
-                  <TableCell className="min-w-52">
+                  <TableCell className="min-w-44 pl-4">
                     <ProductIntegrations listings={product.externalListings} compact />
-                  </TableCell>
-                  <TableCell className="pr-5">
-                    <div className="flex justify-end">
-                      <Button nativeButton={false} variant="ghost" size="icon" render={<Link to={`/products/${product.id}`} />} aria-label={`Podgląd ${product.sku}`} title="Podgląd">
-                        <ArrowRight aria-hidden="true" />
-                      </Button>
-                    </div>
                   </TableCell>
                 </TableRow>)}
               </TableBody>
             </Table>
-            <div className="flex items-center justify-between gap-3 border-t p-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
               <span>Strona {currentPage} z {pageCount}
               </span>
               <div className="flex gap-2">

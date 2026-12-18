@@ -69,12 +69,12 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
   }
 
   return (
-    <div hidden={!active} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Krok 1. Do jakich samochodów pasuje produkt?</CardTitle>
+    <div hidden={!active} className="space-y-4">
+      <Card className="gap-0 py-0">
+        <CardHeader className="border-b bg-muted/40 py-3">
+          <CardTitle>Dobór pojazdu</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="@container space-y-4 py-4">
           <p className="max-w-3xl text-sm text-muted-foreground">
             Dodaj wszystkie modele samochodów, do których pasuje ten produkt. Dla każdego modelu przygotujesz osobną ofertę.
             Jeśli modelu brakuje na liście, wybierz jego markę i kliknij „Dodaj brakujący model”.
@@ -88,7 +88,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
             <p role="alert" className="text-sm text-destructive">Do wyboru dopasowań potrzebujesz dostępu do listy marek i modeli.</p>
           ) : (
             <>
-              <div className="grid items-start gap-4 md:grid-cols-3">
+              <div className="grid items-start gap-4 @xl:grid-cols-3">
                 <div className="space-y-2">
                   <label htmlFor="fitment-brand" className="text-sm font-medium">Marka samochodu</label>
                   <SearchableSelect id="fitment-brand" value={brandId} clearable
@@ -145,7 +145,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                     : 'To dopasowanie jest już uwzględnione na liście.'}
                 </p>
               )}
-              <Button type="button" disabled={!model || (production !== 'all' && !generation) || overlap} onClick={addFitment}>
+              <Button type="button" variant="outline" disabled={!model || (production !== 'all' && !generation) || overlap} onClick={addFitment}>
                 <Plus aria-hidden="true" /> Dodaj dopasowanie
               </Button>
             </>
@@ -153,15 +153,15 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
+      <Card className="gap-0 py-0">
+        <CardHeader className="border-b bg-muted/40 py-3">
           <CardTitle>Wybrane dopasowania</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="py-4">
           {fitments.length === 0 && brandFitments.length === 0 ? <p className="text-sm text-muted-foreground">Dodane modele i roczniki pojawią się tutaj.</p> : (
-            <ul className="divide-y border-t" aria-label="Wybrane dopasowania">
+            <ul className="divide-y" aria-label="Wybrane dopasowania">
               {brandFitments.map(({ id, carBrand }) => (
-                <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <p className="font-medium">{carBrand?.name ?? 'Dopasowanie bez modelu'}</p>
                   <label className="flex items-center gap-2 text-sm">
                     <input type="radio" name="primary-fitment" checked={id === primaryId} onChange={() => setPrimaryId(id)}
@@ -174,7 +174,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
                 const name = `${model.carBrand.name} ${model.name}`
                 const years = generation ? getVehicleLabel({ type: 'generation', item: generation }) : 'Wszystkie roczniki'
                 return (
-                  <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0 wrap-anywhere">
                       <p className="font-medium">{name}</p>
                       <p className="text-sm text-muted-foreground">{years}</p>
@@ -200,7 +200,7 @@ export function ProductCreateFitmentsStep({ active, fitments, setFitments, prima
           )}
         </CardContent>
       </Card>
-      <div className="flex justify-end">
+      <div className="flex justify-end border-t pt-4">
         <Button type="button" disabled={!lockedIds && fitments.length === 0} onClick={onNext}>
           Dalej do danych produktu <ArrowRight aria-hidden="true" />
         </Button>

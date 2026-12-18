@@ -154,17 +154,17 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   }
 
   return (
-    <div hidden={!active} className="space-y-6">
-      <Card>
-        <CardHeader><CardTitle>Krok 3. Ustawienia ofert</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
+    <div hidden={!active} className="space-y-4">
+      <Card className="gap-0 py-0">
+        <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Opcje publikacji</CardTitle></CardHeader>
+        <CardContent className="space-y-3 py-4">
           <div className="flex items-start gap-2">
             <Checkbox id="share-offer-settings" checked={shareWithinChannel} onCheckedChange={changeSharing}
               aria-describedby="share-offer-settings-hint" className="mt-0.5" />
             <div className="space-y-1">
               <label htmlFor="share-offer-settings" className="text-sm font-medium">Ustaw kategorię i parametry tylko raz</label>
               <p id="share-offer-settings-hint" className="text-sm text-muted-foreground">
-                Masz dwa konta eMAG? Wybierz kategorię i parametry raz dla obu. Cennik dostawy wybierasz osobno dla każdego konta.
+                Konta w tym samym marketplace użyją wspólnej kategorii i parametrów. Cennik dostawy wybierasz dla każdego konta osobno.
               </p>
             </div>
           </div>
@@ -186,9 +186,9 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
         </CardContent>
       </Card>
       {publishToBolma && (
-        <Card>
-          <CardHeader><CardTitle>Katalog Bolmy</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Katalog Bolmy</CardTitle></CardHeader>
+          <CardContent className="space-y-4 py-4">
             {bolma.isPending && <p role="status">Wczytywanie kategorii Bolmy…</p>}
             {bolma.isError && <div className="space-y-2">
               <p role="alert" className="text-sm text-destructive">{bolma.error.message}</p>
@@ -232,7 +232,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
           shippingRates={shippingRates} onShippingRateChange={(id, value) => setShippingRates((current) => new Map(current).set(id, value))} />
       ))}
       {(settingsError || saveError) && <p role="alert" className="text-sm text-destructive">{settingsError ?? saveError}</p>}
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> Wróć do danych produktu</Button>
         <Button type="button" onClick={save} disabled={saving}>
           {saving ? 'Zapisywanie produktu…' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}

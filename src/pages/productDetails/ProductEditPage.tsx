@@ -8,12 +8,14 @@ import { productApiClient } from '@/api/products/ProductApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import { ProductCreateDetailsStep } from '@/pages/productCreate/components/ProductCreateDetailsStep'
 import { ProductCreateFitmentsStep } from '@/pages/productCreate/components/ProductCreateFitmentsStep'
+import { ProductFormProgress, type ProductFormStep } from '@/pages/productCreate/components/ProductFormProgress'
 import { productEditDetailsSchema, type ProductCreateDetails, type ProductCreateDetailsForm } from '@/types/products/product.schema'
 import type { Product, ProductCreateFitment, ProductUpdateInput } from '@/types/products/product.types'
 import { ProductEditListingSettings } from './components/offers/ProductEditListingSettings'
@@ -43,7 +45,7 @@ export function ProductEditPage() {
 
 function ProductEditForm({ product }: { product: Product }) {
   const [original] = useState(product)
-  const [step, setStep] = useState<'fitments' | 'details' | 'listings'>('fitments')
+  const [step, setStep] = useState<ProductFormStep>('fitments')
   const [fitments, setFitments] = useState<ProductCreateFitment[]>(() => original.productFitments.flatMap((fitment) =>
     fitment.carModel ? [{ id: fitment.id, model: fitment.carModel, generation: fitment.carGeneration }] : [],
   ))
@@ -133,11 +135,12 @@ function ProductEditForm({ product }: { product: Product }) {
   const invalid = [...listingChanges.values()].some((group) => group.invalid)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={`/products/${original.id}`} />}>
         <ArrowLeft aria-hidden="true" /> Wróć do produktu
       </Button>
       <PageHeader title="Edytuj produkt i oferty" description={original.customName ?? original.title ?? original.sku} />
+      <ProductFormProgress step={step} />
       <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => setStep('details')} />
@@ -145,24 +148,30 @@ function ProductEditForm({ product }: { product: Product }) {
         initialValues={initialValues} includePhotosInDescription={original.includePhotosInDescription ?? false} hasEmagIntegrations={false}
         onBack={() => setStep('fitments')} onNext={(value) => { setDetails(value); setStep('listings') }} />
       <div hidden={step !== 'listings'} className="space-y-4">
-        <h2 className="text-lg font-semibold">Krok 3. Ustawienia ofert</h2>
-        {!canEditOffers && <p className="text-sm text-muted-foreground">Edycja ustawień ofert wymaga dostępu do integracji.</p>}
-        {canEditOffers && listings.length === 0 && <p className="text-sm text-muted-foreground">Brak ofert do edycji na włączonych kontach.</p>}
-        {listingPending && <ListSkeleton message="Wczytywanie ustawień ofert…" />}
-        {listingErrors.length > 0 && <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">Możesz zapisać dane produktu i zmiany na kontach, których ustawienia udało się wczytać.</p>
-          {listingErrors.map(({ listing, error }) => <p key={listing.id} role="alert" className="text-sm text-destructive">
-            {listing.integration.name} · {listing.externalId}: {error?.message}
-          </p>)}
-          <Button type="button" variant="outline" onClick={() => { void Promise.all(listingErrors.map(({ refetch }) => refetch())) }}>Ponów pobieranie</Button>
-        </div>}
+        {(!canEditOffers || listings.length === 0 || listingPending || listingErrors.length > 0) && (
+          <Card className="gap-0 py-0">
+            <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Dostępność ofert</CardTitle></CardHeader>
+            <CardContent className="space-y-3 py-4">
+              {!canEditOffers && <p className="text-muted-foreground">Edycja ustawień ofert wymaga dostępu do integracji.</p>}
+              {canEditOffers && listings.length === 0 && <p className="text-muted-foreground">Brak ofert do edycji na włączonych kontach.</p>}
+              {listingPending && <ListSkeleton message="Wczytywanie ustawień ofert…" />}
+              {listingErrors.length > 0 && <div className="space-y-2">
+                <p className="text-muted-foreground">Możesz zapisać dane produktu i zmiany na kontach, których ustawienia udało się wczytać.</p>
+                {listingErrors.map(({ listing, error }) => <p key={listing.id} role="alert" className="text-destructive">
+                  {listing.integration.name} · {listing.externalId}: {error?.message}
+                </p>)}
+                <Button type="button" variant="outline" onClick={() => { void Promise.all(listingErrors.map(({ refetch }) => refetch())) }}>Ponów pobieranie</Button>
+              </div>}
+            </CardContent>
+          </Card>
+        )}
         {!listingPending && [...groups].map(([key, offers]) => (
           <ProductEditListingSettings key={key} offers={offers} saving={save.isPending || catalogueHandled} onChange={(changes, invalid) =>
             setListingChanges((current) => new Map(current).set(key, { changes, invalid }))} />
         ))}
         {invalid && <p role="alert" className="text-sm text-destructive">Uzupełnij wymagane wartości i obie granice edytowanych zakresów.</p>}
         {save.error && <p role="alert" className="text-sm whitespace-pre-line text-destructive">{save.error.message}</p>}
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
           <Button type="button" variant="outline" onClick={() => setStep('details')} disabled={save.isPending || catalogueHandled}>Wróć do danych produktu</Button>
           <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid}>
             {save.isPending ? 'Zapisywanie…' : catalogueHandled ? 'Ponów zapis ofert' : 'Zapisz produkt i oferty'}

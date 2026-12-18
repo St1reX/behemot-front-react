@@ -83,9 +83,9 @@ export function ProductDetailsEditorDialog({ product, onClose }: { product: Prod
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending) onClose() }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl" showCloseButton={!mutation.isPending}>
-        <DialogHeader className="pr-8">
+        <DialogHeader className="border-b pb-3 pr-8">
           <DialogTitle>Edytuj dane produktu</DialogTitle>
-          <DialogDescription>SKU {product.sku}. Zmiany zapiszą się w katalogu Behemota. Oferty edytujesz w ich szczegółach.</DialogDescription>
+          <DialogDescription>SKU {product.sku}. Zmiany dotyczą danych w katalogu Behemota.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" noValidate onSubmit={handleSubmit((values) => {
           if (!isDirty || mutation.isPending) return
@@ -142,7 +142,7 @@ export function ProductDetailsEditorDialog({ product, onClose }: { product: Prod
                 </div>
               )
             })}
-            <div className="grid gap-1 sm:col-span-2">
+            <div className="grid gap-1 border-t pt-3 sm:col-span-2">
               <label htmlFor="internalNote" className="font-medium">Notatka wewnętrzna</label>
               <textarea id="internalNote" rows={3}
                 className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"

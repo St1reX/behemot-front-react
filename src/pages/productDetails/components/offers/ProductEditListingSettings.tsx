@@ -56,12 +56,12 @@ export function ProductEditListingSettings({ offers, saving, onChange }: {
   }
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b bg-muted/40 py-3">
         <CardTitle>{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[listing.channel]} · {listing.integration.name}</CardTitle>
         {others.length > 0 && <p className="text-sm text-muted-foreground">Zmienione wartości trafią do {offers.length} ofert z tej kategorii.</p>}
       </CardHeader>
-      <CardContent>
+      <CardContent className="py-4">
         <fieldset disabled={saving} className="space-y-4">
           <div className="space-y-2">
             <label htmlFor={fieldId} className="text-sm font-medium">Kategoria</label>

@@ -46,14 +46,14 @@ export function ProductCreateListingSettings({ integrations, active, settings, o
   }
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="gap-0 py-0">
+      <CardHeader className="border-b bg-muted/40 py-3">
         <CardTitle>{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[firstAccount.channel]}{!shared && ` · ${firstAccount.name}`}</CardTitle>
         {shared && <p className="text-sm text-muted-foreground wrap-anywhere">
           Wybrana kategoria i parametry będą takie same na kontach {integrations.map(({ name }) => name).join(', ')}.
         </p>}
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-5 py-4">
         <div className={accountsRequiringShippingRates.length > 0 ? 'grid items-start gap-4 md:grid-cols-2' : undefined}>
           <ProductCreateCategoryPicker active={active} integrations={integrations} selected={category} onSelect={chooseCategory} />
           {accountsRequiringShippingRates.length > 0 && (

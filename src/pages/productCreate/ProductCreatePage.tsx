@@ -16,6 +16,7 @@ import type { ProductCreateDetails } from '@/types/products/product.schema'
 import { ProductCreateDetailsStep } from './components/ProductCreateDetailsStep'
 import { ProductCreateFitmentsStep } from './components/ProductCreateFitmentsStep'
 import { ProductCreateListingsStep } from './components/ProductCreateListingsStep'
+import { ProductFormProgress, type ProductFormStep } from './components/ProductFormProgress'
 
 const draftChannels = new Set<MarketplaceIntegrationChannel>([
   MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO,
@@ -30,7 +31,7 @@ export function ProductCreatePage() {
   const { requirePrivilege } = useAccess()
   const canCreateDrafts = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const [step, setStep] = useState<'fitments' | 'details' | 'listings'>('fitments')
+  const [step, setStep] = useState<ProductFormStep>('fitments')
   const [fitments, setFitments] = useState<ProductCreateFitment[]>([])
   const [primaryId, setPrimaryId] = useState<string>()
   const [draft, setDraft] = useState<{ details: ProductCreateDetails; emagTranslations?: ProductCreateEmagTranslation[] }>()
@@ -87,17 +88,18 @@ export function ProductCreatePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
         <ArrowLeft aria-hidden="true" /> Wróć do produktów
       </Button>
       <div ref={heading} tabIndex={-1} className="outline-none">
         <PageHeader title="Dodaj produkt" />
       </div>
+      <ProductFormProgress step={step} />
       {blocked ? (
-        <Card>
-          <CardHeader><CardTitle>Krok 1. Dopasowania produktu</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Ustawienia publikacji</CardTitle></CardHeader>
+          <CardContent className="space-y-3 py-4">
             {checkingAccounts && <p role="status">Sprawdzanie ustawień publikacji ofert…</p>}
             {accountsError && (
               <>

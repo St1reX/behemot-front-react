@@ -55,13 +55,21 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
     }
   }
   const mergeGroups = [...groupsByAccount.values()].filter((group) => group.listings.length > 1)
+  const channels = Object.values(MARKETPLACE_INTEGRATION_CHANNELS).filter((channel) =>
+    listings.some((listing) => listing.channel === channel) || accountsWithoutOffers.some((account) => account.channel === channel),
+  )
 
   function openMerge(group: MarketplaceListingsMergeGroup) {
     setShowMergeNotice(false)
     setMergeGroup(group)
   }
 
-  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-4 @2xl:grid-cols-2'}>
+  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-3 @2xl:grid-cols-2'}>
+    {channels.length === 0 && (!canPrepareOffer || accountsQuery.isSuccess) && (
+      <p className={compact ? 'text-xs text-muted-foreground' : 'col-span-full rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground'}>
+        {compact ? 'Brak ofert' : 'Ten produkt nie ma powiązanych ofert.'}
+      </p>
+    )}
     {canPrepareOffer && accountsQuery.isPending && (
       <p role="status" className="col-span-full text-sm text-muted-foreground">Wczytywanie kont integracji…</p>
     )}
@@ -71,7 +79,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
         <Button type="button" variant="outline" size="sm" onClick={() => { void accountsQuery.refetch() }}>Ponów</Button>
       </div>
     )}
-    {Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
+    {channels.map((channel) => {
       const offers = listings.filter((listing) => listing.channel === channel)
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
       const failed = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
@@ -86,33 +94,36 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
         return (
           <div
             key={channel}
-            title={`${channelName}: ${label}; aktywne oferty: ${active} / ${offers.length}`}
+            title={`${channelName} · ${label} · aktywne oferty ${active}/${offers.length}`}
             className={cn(
-              'flex min-w-0 items-center gap-1 rounded-md border bg-muted/20 px-2 py-1 text-[11px]',
-              failed ? 'border-destructive/25 text-destructive' : offers.length ? 'border-primary/25 text-primary' : 'text-muted-foreground',
+              'inline-flex items-center gap-1.5 rounded-md border bg-muted/30 px-2 py-0.5 text-xs',
+              failed && 'border-destructive/25 text-destructive',
             )}
           >
+            <Icon aria-hidden="true" className="size-3 shrink-0" />
+            <span className="font-medium">{channelName}</span>
+            <span className="tabular-nums" aria-hidden="true">{active}/{offers.length}</span>
             <span className="sr-only">{label}. Aktywne oferty: {active} z {offers.length} powiązań.</span>
-            <div className="flex items-center gap-2">
-              <Icon aria-hidden="true" className="size-3" />
-              <span className="font-medium">{channelName}</span>
-              {offers.length > 0 && <span>{active}/{offers.length}</span>}
-            </div>
           </div>
         )
       }
 
       return (
         <div key={channel} className={cn('min-w-0 overflow-hidden rounded-lg border', failed && 'border-destructive/25')}>
-          <div className="space-y-2 bg-muted/25 px-4 py-4 sm:px-5">
-            <h3 className="flex items-center gap-2 text-base font-semibold">
-              <Icon aria-hidden="true" className={cn('size-4 shrink-0', failed ? 'text-destructive' : 'text-muted-foreground')} />
-              {channelName}
-            </h3>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-              <p className={failed ? 'text-destructive' : 'text-muted-foreground'}>{label}</p>
-              {offers.length > 0 && <p className="text-xs text-muted-foreground">{active} aktywnych z {offers.length}</p>}
+          <div className="space-y-2 bg-muted/40 px-3 py-3 sm:px-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-card">
+                  <MarketplaceLogo channel={channel} className="size-4 object-contain" />
+                </span>
+                {channelName}
+              </h3>
+              {offers.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{active} z {offers.length} aktywnych</span>}
             </div>
+            <p className={cn('flex items-center gap-1.5 text-xs', failed ? 'text-destructive' : 'text-muted-foreground')}>
+              <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+              {label}
+            </p>
             {mergeGroups.filter((group) => group.channel === channel).map((group) => (
               <Button key={group.integrationId} type="button" variant="outline" size="sm" className="h-auto min-h-7 w-full justify-start whitespace-normal"
                 onClick={() => openMerge(group)}>
@@ -128,10 +139,10 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
                 const fitments = product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
 
                 return (
-                  <li key={listing.id} className="space-y-3 px-4 py-4 sm:px-5">
+                  <li key={listing.id} className="space-y-2.5 px-3 py-3 sm:px-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
-                        <p className="font-medium wrap-anywhere"><span className="text-muted-foreground">Konto:</span> {listing.integration.name}</p>
+                        <p className="font-medium wrap-anywhere">{listing.integration.name}</p>
                         {fitments && <p className="text-sm text-muted-foreground wrap-anywhere">{fitments}</p>}
                         <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
                       </div>
@@ -148,10 +159,10 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
                     {listing.lastError && <p className="whitespace-pre-wrap wrap-anywhere text-sm text-destructive">{listing.lastError}</p>}
                     {(canOpenDetails || listing.externalUrl) && (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        {canOpenDetails && <Button type="button" variant="outline" onClick={() => setSelectedListing(listing)}>
+                        {canOpenDetails && <Button type="button" variant="outline" size="sm" onClick={() => setSelectedListing(listing)}>
                           <Eye aria-hidden="true" /> Szczegóły oferty
                         </Button>}
-                        {listing.externalUrl && <Button nativeButton={false} variant="link" className="px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
+                        {listing.externalUrl && <Button nativeButton={false} variant="link" size="sm" className="px-0" render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
                           <ExternalLink aria-hidden="true" /> Otwórz ofertę
                         </Button>}
                       </div>
@@ -162,7 +173,7 @@ export function ProductIntegrations({ listings, compact = false, product }: { li
             </ul>
           )}
           {product && accountsWithoutOffers.filter((account) => account.channel === channel).map((account) => (
-            <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 sm:px-5">
+            <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3 sm:px-4">
               <p className="min-w-0 text-sm font-medium wrap-anywhere">{account.name}</p>
               <MarketplaceListingCreateDialog account={account} product={product} />
             </div>

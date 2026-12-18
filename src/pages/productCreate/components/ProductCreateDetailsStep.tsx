@@ -137,10 +137,10 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
 
   return (
     <div hidden={!active}>
-      <form className="space-y-6" noValidate onSubmit={handleSubmit(setPreview)}>
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <CardTitle>Krok 2. Dane produktu</CardTitle>
+      <form className="space-y-4" noValidate onSubmit={handleSubmit(setPreview)}>
+        <Card className="gap-0 py-0">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b bg-muted/40 py-3">
+            <CardTitle>Informacje katalogowe</CardTitle>
             {import.meta.env.DEV && !initialValues && (
               <Button type="button" variant="outline" size="sm" onClick={fillExample}
                 disabled={relationFields.some(({ query, canRead }) => canRead && query.isPending) || (canReadTemplates && templates.isPending)}>
@@ -148,8 +148,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
               </Button>
             )}
           </CardHeader>
-          <CardContent className="space-y-5">
-            <p className="text-sm text-muted-foreground">Uzupełnij dane i dodaj przynajmniej jedno zdjęcie. Numery OEM możesz zostawić puste.</p>
+          <CardContent className="@container space-y-5 py-4">
             <div className="space-y-1.5">
               <label htmlFor="create-name" className="text-sm font-medium">Nazwa produktu</label>
               <Input id="create-name" maxLength={255} placeholder="Np. Reperaturka progu"
@@ -160,7 +159,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
               </p>
               {errors.customName && <p id="create-name-error" className="text-xs text-destructive">{errors.customName.message}</p>}
             </div>
-            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid items-start gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
               {identificationFields.map(renderTextField)}
               {relationFields.map(({ name, label, query, canRead }) => (
                 <div key={name} className="space-y-1.5">
@@ -190,8 +189,13 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                 </NativeSelect>
                 {errors.side && <p id="create-side-error" className="text-xs text-destructive">{errors.side.message}</p>}
               </div>
-              {stockFields.map(renderTextField)}
             </div>
+            <fieldset className="min-w-0 border-t pt-3">
+              <legend className="pr-3 font-medium">Cena, stan i wymiary</legend>
+              <div className="grid items-start gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
+                {stockFields.map(renderTextField)}
+              </div>
+            </fieldset>
             <div className="space-y-1.5">
               <label htmlFor="create-note" className="text-sm font-medium">Notatka wewnętrzna</label>
               <Input id="create-note" placeholder="Np. Brak uwag" aria-invalid={Boolean(errors.internalNote)}
@@ -201,9 +205,9 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle>Zdjęcia i szablon ogłoszenia</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Zdjęcia i szablon ogłoszenia</CardTitle></CardHeader>
+          <CardContent className="space-y-5 py-4">
             <Controller control={control} name="photos" render={({ field }) => (
               <div className="space-y-2">
                 <label htmlFor="create-photos" className="text-sm font-medium">Zdjęcia produktu</label>
@@ -213,7 +217,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
                     field.onChange([...field.value, ...Array.from(event.currentTarget.files ?? [])])
                     event.currentTarget.value = ''
                   }} />
-                <p id="create-photos-hint" className="text-xs text-muted-foreground">JPG, PNG lub WebP. Do 20 zdjęć, maksymalnie 10 MB każde.</p>
+                <p id="create-photos-hint" className="text-xs text-muted-foreground">Od 1 do 20 zdjęć w formacie JPG, PNG lub WebP, maksymalnie 10 MB każde.</p>
                 {photoError && <p id="create-photos-error" className="text-xs text-destructive">{photoError}</p>}
                 {field.value.length > 0 && (
                   <ul className="divide-y border-t">
@@ -258,9 +262,9 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
           </CardContent>
         </Card>
         {hasEmagIntegrations && (
-          <Card>
-            <CardHeader><CardTitle>Tłumaczenia ofert eMAG</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+          <Card className="gap-0 py-0">
+            <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Tłumaczenia ofert eMAG</CardTitle></CardHeader>
+            <CardContent className="space-y-3 py-4">
               <p className="text-sm text-muted-foreground">
                 Przygotuj tytuł i opis z wybranego szablonu dla każdego dopasowania na rynki RO, HU i BG.
               </p>
@@ -293,7 +297,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, includeP
             </CardContent>
           </Card>
         )}
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
           <Button type="button" variant="outline" onClick={onBack}><ArrowLeft aria-hidden="true" /> Wróć do dopasowań</Button>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="outline" disabled={fitments.length === 0}><Eye aria-hidden="true" /> Pokaż podgląd ogłoszenia</Button>

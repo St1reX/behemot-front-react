@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
-import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
@@ -98,19 +97,28 @@ export function ProductDetailsPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-5">
       <Button nativeButton={false} variant="ghost" size="sm" render={<Link to="/products" />}>
         <ArrowLeft aria-hidden="true" /> Wróć do produktów
       </Button>
 
-      <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
-        <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
-          {product.imagesUrls[0] && <ProductImage src={product.imagesUrls[0]} alt={productName} className="aspect-square w-36 shrink-0 sm:w-44" />}
-          <div className="min-w-0 flex-1 space-y-5">
-            <PageHeader title={productName} description={productSubtitle} actions={<div className="flex flex-wrap gap-2">
-              {managed && canEdit && <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
-                <Pencil aria-hidden="true" /> Edytuj produkt i oferty
-              </Button>}
+      <Card className="gap-0 py-0">
+        <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 py-4 @3xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+          <ProductImage src={product.imagesUrls[0]} alt={productName} className="size-16 @3xl:size-24" />
+          <div className="min-w-0">
+            <h1 className="text-xl leading-tight font-semibold wrap-anywhere @3xl:text-2xl">{productName}</h1>
+            {productSubtitle && <p className="mt-1 text-sm text-muted-foreground">{productSubtitle}</p>}
+          </div>
+          {(canEdit || canDelete) && (
+            <div className="col-span-full flex flex-wrap gap-2 @3xl:col-span-1 @3xl:justify-end">
+              {canEdit && (managed
+                ? <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
+                  <Pencil aria-hidden="true" /> Edytuj produkt i oferty
+                </Button>
+                : <Button type="button" size="sm" onClick={() => setEditingProductId(product.id)}>
+                  <Pencil aria-hidden="true" /> Edytuj dane
+                </Button>
+              )}
               {canDelete && (
                 <Button type="button" variant="destructive" size="sm" onClick={() => {
                   deletion.reset()
@@ -119,63 +127,53 @@ export function ProductDetailsPage() {
                   <Trash2 aria-hidden="true" /> Usuń produkt
                 </Button>
               )}
-            </div>} />
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 md:grid-cols-4">
-              {overviewFields.map(({ label, value }) => (
-                <div key={label} className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 font-semibold tabular-nums wrap-anywhere">{value ?? 'Nie podano'}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+            </div>
+          )}
         </CardContent>
+        <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
+          {overviewFields.map(({ label, value }) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 font-semibold tabular-nums wrap-anywhere">{value ?? 'Nie podano'}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
 
-      <Card>
-        <CardContent className="space-y-2">
-          <CardTitle>Edycja ofert</CardTitle>
-          {managed ? (
-            <div className="space-y-1">
-              <p className="font-medium">Produkt zarządzany przez Behemota</p>
-              <p className="text-sm text-muted-foreground">W tym trybie powiązanymi ofertami zarządzasz z poziomu produktu w Behemocie. Pojedyncza edycja ofert jest niedostępna.</p>
-            </div>
-          ) : product.isLegacy ? (
-            <div className="relative flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-amber-400/40 motion-safe:animate-[pulse_2s_ease-in-out_3]" />
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="space-y-1">
-                <p className="font-medium">Produkt zaimportowany z innego systemu</p>
-                <p className="text-sm text-muted-foreground">Każdą powiązaną ofertę edytujesz osobno w jej szczegółach. Uzupełnienie danych katalogowych w Behemocie nie zmienia wystawionych ofert.</p>
-              </div>
-            </div>
-          ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz osobno w jej szczegółach.</p>}
-        </CardContent>
-      </Card>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.44fr)]">
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle>Oferty w integracjach</CardTitle>
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.5fr)]">
+        <Card className="min-w-0 gap-0 py-0">
+          <CardHeader className="border-b bg-muted/40 py-3">
+            <CardTitle className="flex items-center gap-2">
+              <Store aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              Oferty w integracjach
+            </CardTitle>
           </CardHeader>
-          <CardContent className="@container">
+          <CardContent className="@container space-y-4 py-4">
+            {managed ? (
+              <p className="text-muted-foreground">Powiązane oferty edytujesz razem z produktem w Behemocie.</p>
+            ) : product.isLegacy ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="font-medium">Produkt zaimportowany z innego systemu</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Oferty edytujesz osobno w ich szczegółach. Zmiany w katalogu Behemota nie trafiają do wystawionych ofert.</p>
+                </div>
+              </div>
+            ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
             <ProductIntegrations key={product.id} product={product} listings={product.externalListings} />
           </CardContent>
         </Card>
 
-        <aside className="min-w-0 space-y-6" aria-label="Dane katalogowe produktu">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <aside className="min-w-0 space-y-4" aria-label="Dane katalogowe produktu">
+          <Card className="gap-0 py-0">
+            <CardHeader className="border-b bg-muted/40 py-3">
               <CardTitle>Dane produktu</CardTitle>
-              {canEdit && !managed && <Button type="button" variant="outline" size="sm" onClick={() => setEditingProductId(product.id)}>
-                <Pencil aria-hidden="true" /> Edytuj dane
-              </Button>}
             </CardHeader>
-            <CardContent>
-              <dl className="divide-y border-t">
+            <CardContent className="py-2">
+              <dl className="divide-y">
                 {detailFields.map(({ label, value }) => (
-                  <div key={label} className="grid grid-cols-2 items-baseline gap-3 py-2.5 last:pb-0">
-                    <dt className="text-muted-foreground">{label}</dt>
+                  <div key={label} className="grid grid-cols-2 items-baseline gap-3 py-2">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
                     <dd className="text-right font-medium wrap-anywhere">{value ?? 'Nie podano'}</dd>
                   </div>
                 ))}
@@ -183,15 +181,15 @@ export function ProductDetailsPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
+          <Card className="gap-0 py-0">
+            <CardHeader className="border-b bg-muted/40 py-3">
               <CardTitle>Dopasowania katalogowe</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="py-3">
               {product.productFitments.length > 0 ? (
-                <ul className="divide-y border-t">
+                <ul className="divide-y">
                   {product.productFitments.map((fitment) => (
-                    <li key={fitment.id} className="flex items-start justify-between gap-3 py-2.5 last:pb-0">
+                    <li key={fitment.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
                       <div className="min-w-0 wrap-anywhere">
                         <p>{formatFitment(fitment)}</p>
                         {!fitment.carGeneration && (
@@ -200,7 +198,7 @@ export function ProductDetailsPage() {
                           </p>
                         )}
                       </div>
-                      {fitment.isPrimary && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">Główne</span>}
+                      {fitment.isPrimary && <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Główne</span>}
                     </li>
                   ))}
                 </ul>
@@ -209,11 +207,11 @@ export function ProductDetailsPage() {
           </Card>
 
           {product.internalNote && (
-            <Card>
-              <CardHeader>
+            <Card className="gap-0 py-0">
+              <CardHeader className="border-b bg-muted/40 py-3">
                 <CardTitle>Notatka wewnętrzna</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="py-3">
                 <p className="whitespace-pre-wrap wrap-anywhere">{product.internalNote}</p>
               </CardContent>
             </Card>
