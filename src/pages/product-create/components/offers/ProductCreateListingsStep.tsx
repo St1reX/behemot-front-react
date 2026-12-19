@@ -35,7 +35,9 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const [shippingRates, setShippingRates] = useState(new Map<string, string>())
   const [settingsError, setSettingsError] = useState<string>()
   const [publishToBolma, setPublishToBolma] = useState(false)
-  const [bolmaSelection, setBolmaSelection] = useState<{ vehicle: string; category: ProductBolmaPublication['category'] }>()
+  const [bolmaSelection, setBolmaSelection] = useState<
+    { vehicle: string; brand: string; model: string; categoryId: string } | { vehicle: string; branchId: string }
+  >()
   const [bolmaLength, setBolmaLength] = useState<string>()
   const [bolmaWeight, setBolmaWeight] = useState<string>()
   const carModelId = mainFitment?.model.id
@@ -47,10 +49,25 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
     enabled: active && canCreateDrafts && publishToBolma && Boolean(carModelId),
     retry: false,
   })
-  const matchedCategoryId = bolma.data?.matchedCategoryId
-  const selectedCategory = bolmaSelection?.vehicle === vehicle ? bolmaSelection.category : undefined
-  const createBolmaCategory = selectedCategory?.action === 'create'
-  const categoryId = selectedCategory?.action === 'select' ? selectedCategory.categoryId : matchedCategoryId ?? ''
+  const branches = new Map(bolma.data?.branches.map(({ id, label }) => [id, label]))
+  const categories = bolma.data?.categories.flatMap(({ id, label }) => {
+    const type = branches.get(id.slice(0, 6))
+    const suffix = ` (${type})`
+    if (!type || !label.endsWith(suffix)) return []
+    const [brand, ...model] = label.slice(0, -suffix.length).split(' · ')
+    if (!brand || !model.length) return []
+    return [{ id, label: type, brand, model: model.join(' · ') }]
+  }) ?? []
+  const matchedCategory = categories.find(({ id }) => id === bolma.data?.matchedCategoryId)
+  const selection = bolmaSelection?.vehicle === vehicle ? bolmaSelection : undefined
+  const createBolmaCategory = selection !== undefined && 'branchId' in selection
+  const brand = createBolmaCategory ? '' : selection?.brand ?? matchedCategory?.brand ?? ''
+  const model = createBolmaCategory ? '' : selection?.model ?? matchedCategory?.model ?? ''
+  const categoryId = createBolmaCategory ? '' : selection?.categoryId ?? matchedCategory?.id ?? ''
+  const brands = [...new Set(categories.map((category) => category.brand))]
+  const brandCategories = categories.filter((category) => category.brand === brand)
+  const models = [...new Set(brandCategories.map((category) => category.model))]
+  const productTypes = brandCategories.filter((category) => category.model === model)
   const length = bolmaLength ?? String(details?.length ?? '')
   const weight = bolmaWeight ?? String(details?.weight ?? '')
 
@@ -67,12 +84,11 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
     setSettingsError(undefined)
     let bolmaPublication: ProductBolmaPublication | undefined
     if (publishToBolma) {
-      const selectedBranch = createBolmaCategory ? selectedCategory.branchId : ''
       const category = createBolmaCategory
-        ? bolma.data?.branches.some(({ id }) => id === selectedBranch) && { action: 'create' as const, branchId: selectedBranch }
-        : bolma.data?.categories.some(({ id }) => id === categoryId) && { action: 'select' as const, categoryId }
+        ? branches.has(selection.branchId) && { action: 'create' as const, branchId: selection.branchId }
+        : productTypes.some(({ id }) => id === categoryId) && { action: 'select' as const, categoryId }
       if (!category || bolma.isError) {
-        setSettingsError('Wybierz kategorię Bolmy lub gałąź do utworzenia nowej kategorii.')
+        setSettingsError(createBolmaCategory ? 'Wybierz typ produktu dla nowej kategorii.' : 'Wybierz markę, model i typ produktu w katalogu Bolmy.')
         return
       }
       const measurements = bolmaMeasurementsSchema.safeParse({ length, weight })
@@ -157,21 +173,38 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
               <Button type="button" variant="outline" onClick={() => { void bolma.refetch() }}>Ponów pobieranie</Button>
             </div>}
             {bolma.data && <>
-              {!matchedCategoryId && <p className="text-sm text-muted-foreground">
-                Brak jednoznacznego dopasowania marki, modelu i roczników. Wybierz kategorię z listy albo utwórz nową.
+              {!matchedCategory && <p className="text-sm text-muted-foreground">
+                Brak jednoznacznego dopasowania. Wybierz markę, model i typ produktu albo utwórz nową kategorię.
               </p>}
               <div className="flex items-center gap-2">
                 <Checkbox id="create-bolma-category" checked={createBolmaCategory} disabled={saving}
-                  onCheckedChange={(checked) => setBolmaSelection(checked ? { vehicle, category: { action: 'create', branchId: '' } } : undefined)} />
+                  onCheckedChange={(checked) => setBolmaSelection(checked ? { vehicle, branchId: '' } : undefined)} />
                 <label htmlFor="create-bolma-category" className="text-sm font-medium">Utwórz nową kategorię z głównego dopasowania</label>
               </div>
               {createBolmaCategory
-                ? <SearchableSelect label="Gałąź dla nowej kategorii" placeholder="Wybierz gałąź katalogu" options={bolma.data.branches}
-                    value={selectedCategory.branchId} disabled={saving}
-                    onChange={(branchId) => setBolmaSelection({ vehicle, category: { action: 'create', branchId } })} />
-                : <SearchableSelect label="Kategoria Bolmy" placeholder="Szukaj kategorii Bolmy" options={bolma.data.categories}
-                    value={categoryId} disabled={saving}
-                    onChange={(categoryId) => setBolmaSelection({ vehicle, category: { action: 'select', categoryId } })} />}
+                ? <SearchableSelect label="Typ produktu" placeholder="Wybierz typ produktu" options={bolma.data.branches}
+                    value={selection.branchId} disabled={saving}
+                    onChange={(branchId) => setBolmaSelection({ vehicle, branchId })} />
+                : <div className="grid gap-3 md:grid-cols-3">
+                    <div className="space-y-1">
+                      <label htmlFor="bolma-brand" className="text-sm font-medium">Marka</label>
+                      <SearchableSelect id="bolma-brand" placeholder="Wybierz markę" options={brands.map((label) => ({ id: label, label }))}
+                        value={brand} disabled={saving} clearable
+                        onChange={(brand) => setBolmaSelection({ vehicle, brand, model: '', categoryId: '' })} />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="bolma-model" className="text-sm font-medium">Model</label>
+                      <SearchableSelect id="bolma-model" placeholder="Wybierz model" options={models.map((label) => ({ id: label, label }))}
+                        value={model} disabled={saving || !brand} clearable
+                        onChange={(model) => setBolmaSelection({ vehicle, brand, model, categoryId: '' })} />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="bolma-type" className="text-sm font-medium">Typ produktu</label>
+                      <SearchableSelect id="bolma-type" placeholder="Wybierz typ produktu" options={productTypes}
+                        value={categoryId} disabled={saving || !model} clearable
+                        onChange={(categoryId) => setBolmaSelection({ vehicle, brand, model, categoryId })} />
+                    </div>
+                  </div>}
             </>}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm font-medium">Długość (cm)
