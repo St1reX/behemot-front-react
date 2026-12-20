@@ -6,7 +6,7 @@ import type { ProductCreateDetailsForm } from '@/types/products/product.schema'
 
 export function ProductCreatePhotos({ photos, onRemove }: {
   photos: ProductCreateDetailsForm['photos']
-  onRemove: (index: number) => void
+  onRemove?: (index: number) => void
 }) {
   const [images, setImages] = useState<{ url: string; name: string }[]>([])
   const [previewIndex, setPreviewIndex] = useState<number>()
@@ -33,10 +33,10 @@ export function ProductCreatePhotos({ photos, onRemove }: {
               onClick={() => setPreviewIndex(index)} className="aspect-square size-full overflow-hidden p-1.5">
               <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" className="size-full rounded-md object-contain" />
             </Button>
-            <Button type="button" variant="outline" size="icon-sm" className="absolute top-1 right-1 bg-card"
+            {onRemove && <Button type="button" variant="outline" size="icon-sm" className="absolute top-1 right-1 bg-card"
               aria-label={`Usuń: ${name}`} onClick={() => onRemove(index)}>
               <X aria-hidden="true" />
-            </Button>
+            </Button>}
           </li>
         ))}
       </ul>

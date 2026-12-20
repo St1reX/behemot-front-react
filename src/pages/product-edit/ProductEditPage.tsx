@@ -3,7 +3,6 @@ import { AlertCircle, ArrowLeft, ChevronDown, Save, Store } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
-import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -61,7 +60,6 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
   const [primaryId, setPrimaryId] = useState(original.primaryFitment?.id)
   const [details, setDetails] = useState<ProductCreateDetails>()
   const [listingChanges, setListingChanges] = useState(new Map<string, { changes: ProductEditListingChange[]; invalid: boolean }>())
-  const [catalogueHandled, setCatalogueHandled] = useState(false)
   const [confirmMissingAllegroDraft, setConfirmMissingAllegroDraft] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -80,9 +78,12 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
     retry: false,
   })
   const retryAfterSave = Boolean(draftToRetry && draftInfo.data?.hasSettings && !draftInfo.isError)
-  const listings = canEditOffers ? original.externalListings.filter(({ integration, externalId, channel }) =>
-    integration.isEnabled && externalId && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
+  const linked = original.externalListings.filter(({ externalId }) => externalId)
+  const listings = canEditOffers ? linked.filter(({ integration, channel, syncStatus }) =>
+    integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
   const listingOptions = useProductEditListings(listings)
+  const priceLocked = (linked.length > 0 && original.priceInListingContent) || linked.length !== listings.length || listingOptions.some(({ data }) => !data?.canEditPrice)
+    || original.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
   listings.forEach((listing, index) => {
     const entry = { listing, query: listingOptions[index] }
@@ -105,45 +106,29 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
   const save = useMutation({
     mutationFn: async () => {
       if (!details) throw new Error('Uzupełnij dane produktu.')
-      if (!catalogueHandled) {
-        const { photos, quantity: _quantity, ...data } = details
-        const productFitments: ProductUpdateInput['productFitments'] = [
-          ...fitments.map(({ id, model, generation }) => ({
-            id: lockedIds.has(id) ? id : undefined, carBrandId: model.carBrand.id, carModelId: model.id,
-            carGenerationId: generation?.id ?? null, isPrimary: id === mainFitmentId,
-          })),
-          ...brandFitments.map(({ id, carBrand }) => ({
-            id, carBrandId: carBrand?.id ?? null, carModelId: null, carGenerationId: null, isPrimary: id === mainFitmentId,
-          })),
-        ]
-        const initialDetails = productEditDetailsSchema.safeParse(initialValues)
-        const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || fitments.some(({ id }) => !lockedIds.has(id))
-        if (fitmentsChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
-          const updated = await productApiClient.update(original.id, {
-            ...data, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
-          }, photos)
-          queryClient.setQueryData(['products', original.id], updated)
-          void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
-        }
-        setCatalogueHandled(true)
+      const changes = [...listingChanges.values()].flatMap((group) =>
+        group.changes.map(({ listing, input }) => ({ listingId: listing.id, input })))
+      let updating = false
+      const { photos, quantity: _quantity, ...data } = details
+      const productFitments: ProductUpdateInput['productFitments'] = [
+        ...fitments.map(({ id, model, generation }) => ({
+          id: lockedIds.has(id) ? id : undefined, carBrandId: model.carBrand.id, carModelId: model.id,
+          carGenerationId: generation?.id ?? null, isPrimary: id === mainFitmentId,
+        })),
+        ...brandFitments.map(({ id, carBrand }) => ({
+          id, carBrandId: carBrand?.id ?? null, carModelId: null, carGenerationId: null, isPrimary: id === mainFitmentId,
+        })),
+      ]
+      const initialDetails = productEditDetailsSchema.safeParse(initialValues)
+      const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || fitments.some(({ id }) => !lockedIds.has(id))
+      if (changes.length || fitmentsChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
+        const updated = await productApiClient.update(original.id, {
+          ...data, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
+        }, photos)
+        updating = updated.externalListings.some(({ externalId, syncStatus }) => externalId && syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+        queryClient.setQueryData(['products', original.id], updated)
+        void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       }
-
-      const failures: string[] = []
-      for (const { changes } of listingChanges.values()) {
-        for (const { listing, input } of changes) {
-          try {
-            const result = await marketplaceOffersApiClient.updateListing(listing.integrationId, listing.id, input)
-            queryClient.setQueryData(['marketplace-listing-details', listing.integrationId, listing.id], result)
-            void queryClient.invalidateQueries({ queryKey: ['product-edit-listing', listing.integrationId, listing.id], refetchType: 'none' })
-            setListingChanges((current) => new Map([...current].map(([key, group]) => [key, {
-              ...group, changes: group.changes.filter((change) => change.listing.id !== listing.id),
-            }])))
-          } catch (error) {
-            failures.push(`${listing.integration.name} · ${listing.externalId}: ${error instanceof Error ? error.message : 'Błąd zapisu oferty.'}`)
-          }
-        }
-      }
-      if (failures.length) throw new Error(`Nie udało się zapisać poniższych ofert:\n${failures.join('\n')}`)
       if (draftToRetry && retryAfterSave) {
         try {
           const updated = await productApiClient.retryListingDraft(original.id, draftToRetry.id, { confirmMissingAllegroDraft })
@@ -155,13 +140,13 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
           return { retryError: error instanceof Error ? error.message : 'Nie udało się ponowić wystawienia szkicu.' }
         }
       }
-      return {}
+      return { updating }
     },
-    onSuccess: ({ queued, retryError }) => {
+    onSuccess: ({ queued, retryError, updating }) => {
       if (retryError) {
         toast.add({ type: 'error', title: 'Zapisano produkt. Nie udało się ponowić wystawienia.', description: retryError })
       } else {
-        toast.add({ type: 'success', title: queued ? 'Zapisano produkt i zlecono ponowienie wystawienia.' : 'Zapisano edycję produktu.' })
+        toast.add({ type: 'success', title: queued ? 'Zapisano produkt i zlecono ponowienie wystawienia.' : updating ? 'Zapisano produkt i zlecono aktualizację ofert.' : 'Zapisano edycję produktu.' })
       }
       void navigate(`/products/${original.id}`, { replace: true })
     },
@@ -182,7 +167,7 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
           <ArrowLeft aria-hidden="true" /> Wróć do produktu
         </Button>
       ) : (
-        <Button type="button" variant="ghost" size="sm" disabled={save.isPending || catalogueHandled}
+        <Button type="button" variant="ghost" size="sm" disabled={save.isPending}
           onClick={() => changeStep(step === 'listings' ? 'details' : 'fitments')}>
           <ArrowLeft aria-hidden="true" /> {step === 'listings' ? 'Wróć do danych produktu' : 'Wróć do dopasowań'}
         </Button>
@@ -194,8 +179,11 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
       <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => changeStep('details')} />
+      {linked.length > 0 && original.priceInListingContent && step === 'details' && (
+        <p className="text-sm text-muted-foreground">Cena jest częścią treści ogłoszenia. Nie można jej zmienić bez aktualizacji treści ofert.</p>
+      )}
       <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId}
-        initialValues={initialValues} hasEmagIntegrations={false}
+        initialValues={initialValues} hasEmagIntegrations={false} linkedOffers={linked.length > 0} priceLocked={priceLocked}
         onBack={() => changeStep('fitments')} onNext={(value) => { setDetails(value); changeStep('listings') }} />
       <div hidden={step !== 'listings'} className="space-y-4">
         {draftToRetry && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
@@ -266,7 +254,7 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
                         onClick={() => { void Promise.all(failures.map(({ query }) => query.refetch())) }}>Ponów pobieranie</Button>
                     </div>}
                     {!pending && !failures.length && [...groups].map(([key, offers]) => (
-                      <ProductEditListingSettings key={key} offers={offers} saving={save.isPending || catalogueHandled}
+                      <ProductEditListingSettings key={key} offers={offers} saving={save.isPending}
                         onChange={(changes, invalid) => setListingChanges((current) => new Map(current).set(key, { changes, invalid }))} />
                     ))}
                   </CardContent>
@@ -280,13 +268,13 @@ function ProductEditForm({ product, retryListingId }: { product: Product; retryL
           {save.error && <p className="whitespace-pre-line wrap-anywhere">{save.error.message}</p>}
         </div>}
         <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-card p-3">
-          <Button type="button" variant="outline" onClick={() => changeStep('details')} disabled={save.isPending || catalogueHandled}>
+          <Button type="button" variant="outline" onClick={() => changeStep('details')} disabled={save.isPending}>
             <ArrowLeft aria-hidden="true" /> Wróć do danych produktu
           </Button>
           <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid || Boolean(draftToRetry && draftInfo.isPending)}
             aria-busy={save.isPending}>
             {save.isPending ? <Spinner aria-hidden="true" /> : <Save aria-hidden="true" />}
-            {save.isPending ? 'Zapisywanie…' : catalogueHandled ? 'Ponów zapis ofert'
+            {save.isPending ? 'Zapisywanie…'
               : retryAfterSave ? 'Zapisz i ponów wystawienie' : 'Zapisz produkt i oferty'}
           </Button>
         </div>

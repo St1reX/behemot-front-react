@@ -29,7 +29,7 @@ export function ProductPublication({ product, listings: externalListings, canPub
       && !(channel === CHANNELS.ERLI && publicationStatus === STATUSES.ENDED))))
   const visibleCount = candidates.filter(({ publicationStatus }) => publicationStatus === STATUSES.ACTIVE).length
   const visible = candidates.length > 0 && visibleCount === candidates.length
-  const blockingDrafts = !visible && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const syncPending = !visible && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const issues = publication.data ?? []
   const showDialog = issues.length > 0 || publication.isError
 
@@ -46,13 +46,13 @@ export function ProductPublication({ product, listings: externalListings, canPub
               : checkingListings ? 'Sprawdzanie bieżącej widoczności…'
                 : visible ? 'Wszystkie dostępne oferty są widoczne.'
                   : visibleCount ? `Widoczność mieszana. Aktywne oferty: ${visibleCount} z ${candidates.length}. Włączenie aktywuje pozostałe.`
-                    : blockingDrafts ? 'Gdy szkice będą gotowe, sprawdź je przed publikacją.'
+                    : syncPending ? 'Poczekaj na zakończenie synchronizacji ofert.'
                       : candidates.length ? 'Oferty są ukryte. Włącz widoczność, aby je opublikować.'
                         : 'Brak ofert gotowych do zmiany widoczności.'}
           </p>
         </div>
         <Switch id={switchId} checked={visible} aria-describedby={`${switchId}-status`}
-          disabled={!candidates.length || publication.isPending || checkingListings || blockingDrafts}
+          disabled={!candidates.length || publication.isPending || checkingListings || syncPending}
           onCheckedChange={(checked) => publication.mutate({ listings, status: checked ? STATUSES.ACTIVE : STATUSES.ENDED })} />
       </div>}
       <Dialog open={showDialog} onOpenChange={(open) => { if (!open) publication.reset() }}>

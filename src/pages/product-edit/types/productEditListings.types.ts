@@ -11,6 +11,7 @@ type ProductEditParameter = MarketplaceListingSetupParameter & {
 
 export interface ProductEditListingOptions {
   listing: ProductExternalListing
+  canEditPrice: boolean
   category: MarketplaceListingOption | null
   categories: MarketplaceListingOption[]
   categoryRestriction?: string

@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS } from '@/constants/marketplaceIntegrations'
 import type {
-  AllegroListingEditOptions, EmagListingEditFeatures, ErliListingEditOptions, ErliParameterChange,
+  AllegroListingEditOptions, EmagListingEditFeatures, EmagListingEditOptions, ErliListingEditOptions, ErliParameterChange,
 } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
 import type { ProductEditListingOptions } from '../types/productEditListings.types'
@@ -20,7 +20,7 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       })),
     )
     return {
-      listing, category: data.category, categories: data.categoryOptions, parameters,
+      listing, canEditPrice: data.price?.currency === 'PLN', category: data.category, categories: data.categoryOptions, parameters,
       warnings: hasUnlinkedProduct
         ? [...data.warnings, 'Edycja parametrów produktu wymaga powiązania każdej pozycji zestawu z Katalogiem Allegro.']
         : data.warnings,
@@ -40,7 +40,8 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       : data.lockedFields.includes('parameters') ? 'ERLI zablokowało zmianę parametrów tej oferty.' : null
     const parameters = settings?.fields.map((field) => ({ ...field, key: field.id, editable: field.editable && !restriction })) ?? []
     return {
-      listing, category: settings?.category ?? null, categories: [], parameters,
+      listing, canEditPrice: !data.archived && !data.lockedFields.includes('grossPrice') && data.price?.currency === 'PLN',
+      category: settings?.category ?? null, categories: [], parameters,
       categoryRestriction: 'Zmiana kategorii przez integrację ERLI jest niedostępna.',
       warnings: [restriction, data.parameterWarning].filter((message): message is string => Boolean(message)),
       buildUpdate: (_, changes) => settings ? {
@@ -56,6 +57,15 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
     }
   }
   if (channel === CHANNELS.EMAG) {
+    const options = await marketplaceOffersApiClient.getListingEditOptions<EmagListingEditOptions>(integrationId, id, signal)
+    const canEditPrice = options.price?.currency === 'PLN'
+    if (!options.documentation?.canLoadParameters) {
+      return {
+        listing, canEditPrice, category: null, categories: [], parameters: [],
+        categoryRestriction: 'Parametry eMAG są niedostępne do edycji.',
+        warnings: options.warnings, buildUpdate: () => ({}),
+      }
+    }
     const [data, details] = await Promise.all([
       marketplaceOffersApiClient.getListingEditFeatures<EmagListingEditFeatures>(integrationId, id, signal),
       marketplaceOffersApiClient.getListingDetails(integrationId, id, signal),
@@ -69,11 +79,11 @@ async function loadOptions(listing: ProductExternalListing, signal: AbortSignal)
       clearable: false,
     }))
     return {
-      listing,
+      listing, canEditPrice,
       category: details.category && { ...details.category, name: data.categoryName ?? details.category.name },
       categories: [], parameters,
       categoryRestriction: 'Zmiana kategorii przez integrację eMAG jest niedostępna.',
-      warnings: data.warnings,
+      warnings: [...options.warnings, ...data.warnings],
       buildUpdate: (_, changes) => ({
         emag: { version: data.version, parameters: parameters.filter(({ key }) => changes.has(key)).map(({ id, key, tag }) => {
           const value = changes.get(key)

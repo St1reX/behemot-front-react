@@ -3,7 +3,7 @@ import type { IntegrationSyncStatus } from '@/constants/integrationSyncStatuses'
 import type { ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 import type { ProductSide } from '@/constants/productSides'
 import type { CarGeneration, CarModel } from '@/types/vehicles/vehicle.types'
-import type { MarketplaceListingCategory, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { MarketplaceListingCategory, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductCreateDetails } from './product.schema'
 
 export interface ProductFitment {
@@ -44,6 +44,7 @@ export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
 }
 
 export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includePhotosInDescription' | 'bolmaPublication' | 'listingCreation' | 'productFitments'> & {
+  listingChanges?: { listingId: string; input: MarketplaceListingUpdate }[]
   descriptionImagesUrls: string[]
   productFitments?: (Omit<ProductCreateInput['productFitments'][number], 'carBrandId' | 'carModelId'> & {
     id?: string
@@ -79,6 +80,7 @@ export interface ProductExternalListing {
   fitmentIds: string[]
   integration: { id: string; name: string; isEnabled: boolean }
   lastSyncedContentVersion: number | null
+  canRetryUpdate?: boolean
   channel: MarketplaceIntegrationChannel
   externalId: string | null
   externalUrl: string | null
@@ -107,6 +109,7 @@ export interface Product {
   imagesUrls: string[]
   descriptionImagesUrls: string[]
   price: string | null
+  priceInListingContent: boolean
   includePhotosInDescription: boolean | null
   bolmaProductId: string | null
   quantity: number | null

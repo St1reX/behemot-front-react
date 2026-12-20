@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
+import { productApiClient } from '@/api/products/ProductApiClient'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
@@ -44,6 +46,17 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
+  const queryClient = useQueryClient()
+  const retryUpdate = useMutation({
+    mutationFn: ({ productId, listingId }: { productId: string; listingId: string }) =>
+      productApiClient.retryListingUpdate(productId, listingId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['products', updated.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+    },
+    onError: (error) => toast.add({ type: 'error', title: 'Nie udało się ponowić aktualizacji.', description: error.message }),
+    retry: false,
+  })
   const accountsQuery = useQuery({
     queryKey: ['marketplaceIntegrations'],
     queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
@@ -102,7 +115,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       const imported = synced && offers.every((listing) => listing.lastSyncedContentVersion === null && listing.lastImportedAt !== null)
       const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
-      const label = failed ? 'Błąd synchronizacji' : pending ? 'Szkice w przygotowaniu' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
+      const label = failed ? 'Błąd synchronizacji' : pending ? 'Synchronizacja w toku' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
       const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
 
       if (compact) {
@@ -171,7 +184,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 }) : []
                 const status = details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
                 let statusLabel = LISTING_PUBLICATION_STATUS_LABELS[status]
-                if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) statusLabel = 'Szkic w przygotowaniu'
+                if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) statusLabel = listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
+                else if (failed && listing.canRetryUpdate) statusLabel = 'Błąd aktualizacji oferty'
                 else if (failed && !listing.externalId) statusLabel = 'Błąd utworzenia szkicu'
                 else if (details?.isFetching) statusLabel = 'Sprawdzanie…'
                 else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
@@ -212,6 +226,13 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {product && canEditProduct && canManageListings && listing.canRetryUpdate && listing.integration.isEnabled && (
+                      <Button type="button" variant="outline" size="sm" disabled={retryUpdate.isPending}
+                        onClick={() => retryUpdate.mutate({ productId: product.id, listingId: listing.id })}>
+                        {retryUpdate.isPending && retryUpdate.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
+                        Ponów aktualizację oferty
+                      </Button>
                     )}
                     {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
                       {product && canEditProduct ? <>
