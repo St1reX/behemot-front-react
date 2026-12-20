@@ -94,7 +94,7 @@ export function ProductDetailsPage() {
       'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO) && 'W Allegro usunie szkice i zakończy wystawione oferty.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
-      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'Aktywne oferty eMAG wyłączy.',
+      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'W eMAG oznaczy oferty i szkice jako End of Life (EOL).',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) && 'Oferty PrestaShop usunie.',
       'Produkt zostanie usunięty po potwierdzeniu operacji przez integracje.',
     ].filter(Boolean).join(' ')
