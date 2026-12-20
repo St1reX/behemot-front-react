@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
@@ -91,23 +92,43 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     setMergeGroup(group)
   }
 
-  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-3 @2xl:grid-cols-2'}>
-    {channels.length === 0 && (!canPrepareOffer || accountsQuery.isSuccess) && (
-      <p className={compact ? 'text-xs text-muted-foreground' : 'col-span-full rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground'}>
-        {compact ? 'Brak ofert' : 'Ten produkt nie ma powiązanych ofert.'}
-      </p>
-    )}
-    {canPrepareOffer && accountsQuery.isPending && (
-      <p role="status" className="col-span-full text-sm text-muted-foreground">Wczytywanie kont integracji…</p>
-    )}
-    {canPrepareOffer && accountsQuery.isError && (
-      <div className="col-span-full flex flex-wrap items-center gap-2">
-        <p role="alert" className="text-sm text-destructive">Nie udało się wczytać kont integracji.</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => { void accountsQuery.refetch() }}>Ponów</Button>
-      </div>
-    )}
-    {channels.map((channel) => {
-      const offers = listings.filter((listing) => listing.channel === channel)
+  const grouped = !compact && product && product.productFitments.length > 1 && listings.length > 0
+  const sections: { id: string; label: string; primary: boolean; offers: ProductExternalListing[] }[] = []
+  if (grouped) {
+    const byFitment = new Map<string, ProductExternalListing[]>()
+    for (const fitment of product.productFitments) {
+      const offers: ProductExternalListing[] = []
+      byFitment.set(fitment.id, offers)
+      sections.push({ id: fitment.id, label: formatFitment(fitment) || 'Dopasowanie bez nazwy', primary: fitment.isPrimary, offers })
+    }
+    sections.sort((a, b) => Number(b.primary) - Number(a.primary))
+    const shared: ProductExternalListing[] = []
+    const unassigned: ProductExternalListing[] = []
+    for (const listing of listings) {
+      const offers = listing.fitmentIds.length > 1 ? shared : byFitment.get(listing.fitmentIds[0]) ?? unassigned
+      offers.push(listing)
+    }
+    sections.push(
+      { id: 'shared', label: 'Oferty dla wielu dopasowań', primary: false, offers: shared },
+      { id: 'unassigned', label: 'Oferty bez dopasowania', primary: false, offers: unassigned },
+    )
+  }
+
+  function renderMergeButton(group: MarketplaceListingsMergeGroup) {
+    return (
+      <Button key={group.integrationId} type="button" variant="outline" size="sm"
+        className={cn('h-auto min-h-7 whitespace-normal', !grouped && 'w-full justify-start')} onClick={() => openMerge(group)}>
+        <Merge aria-hidden="true" /> Scal oferty na koncie {group.accountName}
+        {grouped && ` · ${MARKETPLACE_INTEGRATION_CHANNEL_LABELS[group.channel]}`}
+      </Button>
+    )
+  }
+
+  function renderChannels(rows: ProductExternalListing[], includeAccounts = false) {
+    return channels.map((channel) => {
+      const offers = rows.filter((listing) => listing.channel === channel)
+      const accounts = includeAccounts ? accountsWithoutOffers.filter((account) => account.channel === channel) : []
+      if (!offers.length && !accounts.length) return null
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
       const checking = offers.some(({ id }) => listingDetails?.get(id)?.isFetching)
       const failed = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
@@ -157,12 +178,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
               {label}
             </p>
             {failed && <p className="text-xs text-muted-foreground">Tłumaczenie automatyczne komunikatów może być niedokładne.</p>}
-            {mergeGroups.filter((group) => group.channel === channel).map((group) => (
-              <Button key={group.integrationId} type="button" variant="outline" size="sm" className="h-auto min-h-7 w-full justify-start whitespace-normal"
-                onClick={() => openMerge(group)}>
-                <Merge aria-hidden="true" /> Scal oferty na koncie {group.accountName}
-              </Button>
-            ))}
+            {!grouped && mergeGroups.filter((group) => group.channel === channel).map(renderMergeButton)}
           </div>
           {offers.length > 0 && (
             <ul className="divide-y border-t">
@@ -173,7 +189,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const canRetryDraft = canEditProduct && canManageListings && failed && !listing.externalId
                   && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
-                const fitments = product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
+                const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
                 const savedError = listing.lastError?.trim()
                 const shownMessages = new Set([savedError, ...(savedError?.split('\n').map((line) => line.trim()) ?? [])])
                 const messages = details?.isSuccess && !details.isFetching ? details.data.messages.filter(({ message }) => {
@@ -256,7 +272,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
               })}
             </ul>
           )}
-          {product && accountsWithoutOffers.filter((account) => account.channel === channel).map((account) => (
+          {product && accounts.map((account) => (
             <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3 sm:px-4">
               <p className="min-w-0 text-sm font-medium wrap-anywhere">{account.name}</p>
               <MarketplaceListingCreateDialog account={account} product={product} />
@@ -264,7 +280,66 @@ export function ProductIntegrations({ listings, compact = false, product, listin
           ))}
         </div>
       )
-    })}
+    })
+  }
+
+  return <><div className={compact ? 'flex flex-wrap gap-1.5' : 'grid items-start gap-3 @2xl:grid-cols-2'}>
+    {channels.length === 0 && (!canPrepareOffer || accountsQuery.isSuccess) && (
+      <p className={compact ? 'text-xs text-muted-foreground' : 'col-span-full rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground'}>
+        {compact ? 'Brak ofert' : 'Ten produkt nie ma powiązanych ofert.'}
+      </p>
+    )}
+    {canPrepareOffer && accountsQuery.isPending && (
+      <p role="status" className="col-span-full text-sm text-muted-foreground">Wczytywanie kont integracji…</p>
+    )}
+    {canPrepareOffer && accountsQuery.isError && (
+      <div className="col-span-full flex flex-wrap items-center gap-2">
+        <p role="alert" className="text-sm text-destructive">Nie udało się wczytać kont integracji.</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void accountsQuery.refetch() }}>Ponów</Button>
+      </div>
+    )}
+    {grouped ? <>
+      {mergeGroups.length > 0 && (
+        <div className="col-span-full flex flex-wrap gap-2">
+          {mergeGroups.map(renderMergeButton)}
+        </div>
+      )}
+      {sections.filter(({ offers }) => offers.length).map(({ id, label, primary, offers }, index) => {
+        const active = offers.filter((offer) => offer.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
+        const pending = offers.filter((offer) => offer.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
+        const problems = offers.filter((offer) => {
+          const details = listingDetails?.get(offer.id)
+          return offer.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED || offer.lastError || details?.isError || details?.data?.messages.length
+        }).length
+        return (
+          <Collapsible key={id} defaultOpen={index === 0} className="col-span-full min-w-0 overflow-hidden rounded-xl border">
+            <CollapsibleTrigger render={<Button type="button" variant="ghost"
+              className="group/fitment h-auto min-h-14 w-full justify-start gap-3 rounded-none whitespace-normal px-3 py-3 text-left sm:px-4" />}>
+              <ChevronRight aria-hidden="true" className="shrink-0 text-muted-foreground group-aria-expanded/fitment:rotate-90" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold wrap-anywhere">{label}
+                  {primary && <span className="ml-2 text-xs font-normal text-muted-foreground">Główne dopasowanie</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                  <span>Aktywne: {active}/{offers.length}</span>
+                  {pending > 0 && <span className="flex items-center gap-1"><Clock3 aria-hidden="true" /> W toku: {pending}</span>}
+                  {problems > 0 && <span className="flex items-center gap-1 text-destructive">
+                    <TriangleAlert aria-hidden="true" /> Wymaga uwagi: {problems}
+                  </span>}
+                </span>
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="grid items-start gap-3 border-t p-3 @2xl:grid-cols-2">
+              {renderChannels(offers)}
+            </CollapsibleContent>
+          </Collapsible>
+        )
+      })}
+      {accountsWithoutOffers.length > 0 && <>
+        <h3 className="col-span-full font-semibold">Konta bez ofert</h3>
+        {renderChannels([], true)}
+      </>}
+    </> : renderChannels(listings, true)}
   </div>
     {showMergeNotice && mergeGroups.length > 0 && (
       <Dialog open onOpenChange={setShowMergeNotice}>
