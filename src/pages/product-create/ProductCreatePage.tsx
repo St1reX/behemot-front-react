@@ -77,6 +77,7 @@ export function ProductCreatePage() {
       }, photos)
     },
     onSuccess: (product) => {
+      if (product.bolmaListings.length) void queryClient.invalidateQueries({ queryKey: ['bolma-categories'], refetchType: 'none' })
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       queryClient.setQueryData(['products', product.id], product)
       void navigate(`/products/${product.id}`, { replace: true })
@@ -138,7 +139,7 @@ export function ProductCreatePage() {
               changeStep('listings')
             }} />
           <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canCreateDrafts}
-            includePhotosInDescription={includePhotosInDescription} mainFitment={mainFitment} details={draft?.details}
+            includePhotosInDescription={includePhotosInDescription} fitments={fitments} primaryId={mainFitmentId} details={draft?.details}
             onPhotosSettingChange={setIncludePhotosInDescription} onBack={() => changeStep('details')}
             onSave={(listingSettings, bolmaPublication) => save.mutate({ listingSettings, bolmaPublication })}
             saving={save.isPending} />

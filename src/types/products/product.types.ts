@@ -54,10 +54,16 @@ export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includeP
 }
 
 export interface ProductBolmaPublication {
-  category: { action: 'select'; categoryId: string } | { action: 'create'; branchId: string }
+  fitments: {
+    carModelId: string
+    carGenerationId: string | null
+    category: { action: 'select'; categoryId: string } | { action: 'create'; branchId: string }
+  }[]
   length: number
   weight: number
 }
+
+export type ProductBolmaSelection = { brand: string; model: string; categoryId: string } | { branchId: string }
 
 export interface ProductBolmaCategoryOptions {
   categories: { id: string; label: string }[]

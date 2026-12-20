@@ -17,6 +17,7 @@ import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import { ListingPreviewFrame } from '@/pages/product-listing-templates/components/TemplatePreview'
+import { ProductBolmaListings } from './components/product/ProductBolmaListings'
 import { ProductDetailsEditorDialog } from './components/product/ProductDetailsEditorDialog'
 import { ProductImage } from './components/product/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
@@ -89,14 +90,16 @@ export function ProductDetailsPage() {
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
-  const deleteDescription = listingChannels.size > 0
+  const bolmaCount = product.bolmaListings.length
+  const deleteDescription = listingChannels.size > 0 || bolmaCount > 0
     ? [
-      'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
+      listingChannels.size > 0 && 'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO) && 'W Allegro usunie szkice i zakończy wystawione oferty.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'W eMAG oznaczy oferty i szkice jako End of Life (EOL).',
       listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) && 'Oferty PrestaShop usunie.',
-      'Produkt zostanie usunięty po potwierdzeniu operacji przez integracje.',
+      bolmaCount > 0 && `Z katalogu Bolmy usunie powiązane wpisy (${bolmaCount}) wraz z parametrami. Kategorie pozostaną bez zmian.`,
+      'Produkt zostanie usunięty z Behemota po potwierdzeniu operacji przez integracje.',
     ].filter(Boolean).join(' ')
     : 'Produkt zostanie usunięty z Behemota.'
   const productSubtitle = [product.producer?.name, product.department?.name].filter(Boolean).join(' · ')
@@ -195,6 +198,7 @@ export function ProductDetailsPage() {
                 listingDetails={listingDetails} listingErrors={listingErrors.data} />
             </CardContent>
           </Card>
+          {product.bolmaListings.length > 0 && <ProductBolmaListings product={product} />}
           {(product.listingTemplate || product.description || product.listingContentError) && (
             <Card className="gap-0 py-0">
               <CardHeader className="border-b bg-muted/40 py-3">
@@ -279,10 +283,8 @@ export function ProductDetailsPage() {
           variant="destructive"
           title={`Usunąć produkt „${productName}”?`}
           description={product.isLegacy
-            ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach pozostaną.'
-            : product.bolmaListings.length > 0
-              ? `${deleteDescription} Powiązane wpisy zostaną też usunięte z katalogu Bolmy.`
-              : deleteDescription}
+            ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach i wpisy w Bolmie pozostaną bez zmian.'
+            : deleteDescription}
           confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
