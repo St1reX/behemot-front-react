@@ -21,7 +21,7 @@ const bolmaContent = {
     },
     {
       title: 'Kontrola danych i raport',
-      description: 'Przy powielonym SKU wybierzemy rekord Bolmy o najwyższym ID. Starsze rekordy i brak SKU pominiemy. Wyniki produktów, ostrzeżenia i błędy znajdziesz w arkuszach INFO, WARNING i ERROR. Ten sam plik zawiera wyniki synchronizacji pojazdów i mapowania źródeł.',
+      description: 'Wpisy z tym samym SKU połączymy w jeden produkt. Dane wspólne pobierzemy z wpisu o najwyższym ID, a dopasowania ze wszystkich wpisów. Pominiemy wpisy bez SKU. Wyniki produktów, ostrzeżenia i błędy znajdziesz w arkuszach INFO, WARNING i ERROR. Ten sam plik zawiera wyniki synchronizacji pojazdów i mapowania źródeł.',
     },
   ],
 }

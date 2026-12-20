@@ -111,7 +111,7 @@ export interface Product {
   price: string | null
   priceInListingContent: boolean
   includePhotosInDescription: boolean | null
-  bolmaProductId: string | null
+  bolmaListings: { id: string; externalId: string; categoryId: string; fitmentIds: string[] }[]
   quantity: number | null
   side: ProductSide | null
   weight: string | null

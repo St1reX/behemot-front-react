@@ -280,8 +280,8 @@ export function ProductDetailsPage() {
           title={`Usunąć produkt „${productName}”?`}
           description={product.isLegacy
             ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach pozostaną.'
-            : product.bolmaProductId
-              ? `${deleteDescription} Powiązany produkt zostanie też usunięty z katalogu Bolmy.`
+            : product.bolmaListings.length > 0
+              ? `${deleteDescription} Powiązane wpisy zostaną też usunięte z katalogu Bolmy.`
               : deleteDescription}
           confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
