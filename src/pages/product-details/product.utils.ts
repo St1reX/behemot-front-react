@@ -38,11 +38,19 @@ export function formatMarketplaceListingPrice(price: NonNullable<MarketplaceList
   return `${amount} ${price.currency || '(waluta sklepu)'}`
 }
 
-export function formatFitment(fitment: ProductFitment) {
+export function getFitmentLabels(fitment: ProductFitment) {
   const generation = fitment.carGeneration
   const model = fitment.carModel ?? generation?.carModel
   const brand = fitment.carBrand ?? model?.carBrand
-  return [brand?.name, model?.name, generation ? `${generation.startProduction}–${generation.endProduction ?? 'obecnie'}` : null].filter(Boolean).join(' ')
+  return {
+    vehicle: [brand?.name, model?.name].filter(Boolean).join(' '),
+    years: generation ? `${generation.startProduction}–${generation.endProduction ?? 'obecnie'}` : null,
+  }
+}
+
+export function formatFitment(fitment: ProductFitment) {
+  const { vehicle, years } = getFitmentLabels(fitment)
+  return [vehicle, years].filter(Boolean).join(' ')
 }
 
 export function groupListingsByFitment(product: Product, listings: ProductExternalListing[]) {

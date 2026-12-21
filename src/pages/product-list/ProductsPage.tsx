@@ -2,7 +2,7 @@ import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { ListToolbar } from '@/components/common/ListToolbar'
@@ -17,9 +17,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ProductImage } from '@/pages/product-details/components/product/ProductImage'
 import { ProductIntegrations } from '@/pages/product-details/components/offers/ProductIntegrations'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
-import { formatFitment, formatPrice, hasPendingProductOperations } from '@/pages/product-details/product.utils'
+import { formatFitment, formatPrice, getFitmentLabels, hasPendingProductOperations } from '@/pages/product-details/product.utils'
 
 export function ProductsPage() {
+  const navigate = useNavigate()
   const { requirePrivilege } = useAccess()
   const canCreate = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`)
   const [search, setSearch] = useState('')
@@ -91,47 +92,61 @@ export function ProductsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.slice((currentPage - 1) * DEFAULT_PAGE_SIZE, currentPage * DEFAULT_PAGE_SIZE).map((product) => <TableRow key={product.id}>
-                  <TableCell className="min-w-56 max-w-96 py-3 pl-4">
-                    <div className="flex items-center gap-3">
-                      <ProductImage src={product.imagesUrls[0]} alt="" lazy className="size-11 shrink-0" />
-                      <div className="min-w-0">
-                        <Link to={`/products/${product.id}`} className="-mx-1 block rounded-sm px-1 font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline focus-visible:focus-outline">
-                          {product.customName ?? product.title ?? product.sku}
-                        </Link>
-                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs whitespace-normal text-muted-foreground">
-                          <span className="font-mono wrap-anywhere">{product.sku}</span>
-                          {[product.producer?.name, product.department?.name].filter(Boolean).join(' · ')}
+                {filtered.slice((currentPage - 1) * DEFAULT_PAGE_SIZE, currentPage * DEFAULT_PAGE_SIZE).map((product) => {
+                  const name = product.customName ?? product.title ?? product.sku
+                  const path = `/products/${product.id}`
+                  const fitment = product.primaryFitment && getFitmentLabels(product.primaryFitment)
+                  const additional = product.productFitments.length - (fitment ? 1 : 0)
+
+                  return (
+                    <TableRow key={product.id} className="cursor-pointer" onClick={(event) => {
+                      if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)
+                        || event.target.closest('a, button') || window.getSelection()?.toString()) return
+                      void navigate(path)
+                    }}>
+                      <TableCell className="min-w-64 max-w-96 py-2 pl-4">
+                        <div className="flex items-center gap-3">
+                          <ProductImage src={product.imagesUrls[0]} alt="" lazy className="size-14 shrink-0 [&>img]:object-cover" />
+                          <div className="min-w-0">
+                            <Link to={path} title={name} className="line-clamp-2 rounded-sm font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline focus-visible:focus-outline">
+                              {name}
+                            </Link>
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs whitespace-normal text-muted-foreground">
+                              {name !== product.sku && <span className="rounded bg-muted px-1.5 py-0.5 font-mono wrap-anywhere">{product.sku}</span>}
+                              {[product.producer?.name, product.department?.name].filter(Boolean).join(' · ')}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="min-w-44 max-w-72 whitespace-normal">
-                    <p className="text-sm">
-                      {product.primaryFitment ? formatFitment(product.primaryFitment) : 'Nie przypisano pojazdu'}
-                    </p>
-                    {product.productFitments.length > 1 && <p className="mt-1 text-xs text-muted-foreground">
-                      Łącznie: {product.productFitments.length}
-                    </p>}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <p className="font-medium tabular-nums">
-                      {formatPrice(product.price)}
-                    </p>
-                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                      {product.quantity === null ? 'Stan nieznany' : product.quantity === 0 ? 'Brak na stanie' : `${product.quantity} szt.`}
-                    </p>
-                  </TableCell>
-                  <TableCell className="min-w-44 pl-4">
-                    {product.deletionStatus === 'PENDING' ? <p role="status">Usuwanie…</p>
-                      : product.deletionStatus === 'FAILED' ? <p className="text-destructive">Usuwanie do ponowienia</p>
-                        : <>
-                          <ProductIntegrations listings={product.externalListings} compact />
-                          {product.bolmaSyncStatus === 'FAILED' && <p className="text-xs text-destructive">Błąd aktualizacji Bolmy</p>}
-                          {product.bolmaSyncStatus === 'PENDING' && <p className="text-xs text-muted-foreground">Aktualizacja Bolmy…</p>}
-                        </>}
-                  </TableCell>
-                </TableRow>)}
+                      </TableCell>
+                      <TableCell className="min-w-44 max-w-72 whitespace-normal">
+                        <div className="flex items-center gap-2">
+                          {fitment ? <span className="font-semibold wrap-anywhere">{fitment.vehicle}</span>
+                            : <span className="text-muted-foreground">Nie przypisano pojazdu</span>}
+                          {additional > 0 && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
+                            +{additional}<span className="sr-only"> dodatkowych dopasowań</span>
+                          </span>}
+                        </div>
+                        {fitment?.years && <p className="mt-1 text-xs text-muted-foreground">{fitment.years}</p>}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <p className="font-semibold tabular-nums">{formatPrice(product.price)}</p>
+                        <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                          {product.quantity === null ? 'Stan nieznany' : product.quantity === 0
+                            ? <span className="text-destructive">Brak na stanie</span> : `${product.quantity} szt.`}
+                        </p>
+                      </TableCell>
+                      <TableCell className="min-w-52 px-4">
+                        {product.deletionStatus === 'PENDING' ? <p role="status">Usuwanie…</p>
+                          : product.deletionStatus === 'FAILED' ? <p className="text-destructive">Usuwanie do ponowienia</p>
+                            : <>
+                              <ProductIntegrations listings={product.externalListings} compact />
+                              {product.bolmaSyncStatus === 'FAILED' && <p className="text-xs text-destructive">Błąd aktualizacji Bolmy</p>}
+                              {product.bolmaSyncStatus === 'PENDING' && <p className="text-xs text-muted-foreground">Aktualizacja Bolmy…</p>}
+                            </>}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">

@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, CircleDashed, Clock3, EllipsisVertical, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
+import { ChevronRight, Clock3, EllipsisVertical, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { MarketplaceListingsMergeGroup, Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
@@ -60,28 +61,30 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
 
       if (compact) {
-        const failed = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
-        const synced = offers.length > 0 && offers.every((listing) => Boolean(listing.externalId) && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
+        const failed = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length
+        const pending = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
+        const synced = offers.every((listing) => listing.externalId && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
         const imported = synced && offers.every((listing) => listing.lastSyncedAt === null && listing.lastImportedAt !== null)
-        const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
-        const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
-        const label = failed && offers.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
-          ? 'Częściowa synchronizacja. Sprawdź błędy ofert.' : failed ? 'Błąd synchronizacji' : pending ? 'Synchronizacja w toku' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
+        const label = [
+          `${channelName} · aktywne oferty ${active}/${offers.length}`,
+          failed && `Błędy synchronizacji: ${failed}`,
+          pending && `Synchronizacja w toku: ${pending}`,
+          synced && (imported ? 'Pobrano / powiązano' : 'Synchronizacja zakończona'),
+        ].filter(Boolean).join(' · ')
 
         return (
-          <div
-            key={channel}
-            title={`${channelName} · ${label} · aktywne oferty ${active}/${offers.length}`}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border bg-muted/30 px-2 py-0.5 text-xs',
-              failed && 'border-destructive/25 text-destructive',
-            )}
-          >
-            <Icon aria-hidden="true" className="size-3 shrink-0" />
-            <span className="font-medium">{channelName}</span>
-            <span className="tabular-nums" aria-hidden="true">{active}/{offers.length}</span>
-            <span className="sr-only">{label}. Aktywne oferty: {active} z {offers.length} powiązań.</span>
-          </div>
+          <Tooltip key={channel}>
+            <TooltipTrigger render={<span />} className="inline-flex items-center gap-1.5 text-xs tabular-nums">
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md border bg-card">
+                <MarketplaceLogo channel={channel} className="size-4 object-contain" />
+              </span>
+              <span aria-hidden="true">{active}/{offers.length}</span>
+              {pending > 0 && <Spinner aria-hidden="true" className="size-3.5 text-muted-foreground" />}
+              {failed > 0 && <TriangleAlert aria-hidden="true" className="size-3.5 text-destructive" />}
+              <span className="sr-only">{label}</span>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
         )
       }
 
@@ -211,7 +214,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     })
   }
 
-  return <><div className={compact ? 'flex flex-wrap gap-1.5' : grouped ? 'grid gap-2' : 'divide-y'}>
+  return <><div className={compact ? 'flex flex-wrap gap-x-4 gap-y-1' : grouped ? 'grid gap-2' : 'divide-y'}>
     {channels.length === 0 && (!canPrepareOffer || accountsQuery.isSuccess) && (
       <p className={compact ? 'text-xs text-muted-foreground' : 'col-span-full rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground'}>
         {compact ? 'Brak ofert' : 'Ten produkt nie ma powiązanych ofert.'}
