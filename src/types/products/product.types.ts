@@ -59,8 +59,6 @@ export interface ProductBolmaPublication {
     carGenerationId: string | null
     category: { action: 'select'; categoryId: string } | { action: 'create'; branchId: string }
   }[]
-  length: number
-  weight: number
 }
 
 export type ProductBolmaSelection = { brand: string; model: string; categoryId: string } | { branchId: string }

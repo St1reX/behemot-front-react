@@ -139,7 +139,7 @@ export function ProductCreatePage() {
               changeStep('listings')
             }} />
           <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canCreateDrafts}
-            includePhotosInDescription={includePhotosInDescription} fitments={fitments} primaryId={mainFitmentId} details={draft?.details}
+            includePhotosInDescription={includePhotosInDescription} fitments={fitments} primaryId={mainFitmentId}
             onPhotosSettingChange={setIncludePhotosInDescription} onBack={() => changeStep('details')}
             onSave={(listingSettings, bolmaPublication) => save.mutate({ listingSettings, bolmaPublication })}
             saving={save.isPending} />

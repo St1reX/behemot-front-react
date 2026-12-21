@@ -4,10 +4,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import { productCreateDetailsSchema, type ProductCreateDetails } from '@/types/products/product.schema'
 import type { ProductBolmaPublication, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
 import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/pages/product-details/components/offers/editing/allegro/allegroListingParameter.utils'
 import { useProductCreateBolma } from '../../hooks/useProductCreateBolma'
@@ -15,15 +13,12 @@ import { getCachedProductCreateListingParameters } from '../../hooks/useProductC
 import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
-const bolmaMeasurementsSchema = productCreateDetailsSchema.pick({ length: true, weight: true })
-
 export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [],
-  primaryId, details, onPhotosSettingChange, onBack, onSave, saving, retrySettings, edit }: {
+  primaryId, onPhotosSettingChange, onBack, onSave, saving, retrySettings, edit }: {
   active: boolean
   integrations: MarketplaceIntegrationListItem[]
   canCreateDrafts: boolean
   primaryId?: string
-  details?: ProductCreateDetails
   onBack: () => void
   onSave: (integrations: ProductCreateListingInput[], bolmaPublication?: ProductBolmaPublication) => void
   saving: boolean
@@ -50,13 +45,9 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const [addToBolma, setAddToBolma] = useState(false)
   const bolmaEnabled = Boolean(edit?.reservedCategories.length)
   const publishToBolma = canCreateDrafts && (addToBolma || bolmaEnabled) && fitments.length > 0
-  const [bolmaLength, setBolmaLength] = useState<string>()
-  const [bolmaWeight, setBolmaWeight] = useState<string>()
   const bolma = useProductCreateBolma(fitments, active && publishToBolma, edit?.reservedCategories)
   const entries = bolma.rows.flatMap(({ publication }) => publication ? [publication] : [])
   const incomplete = bolma.rows.find((row) => !row.publication)
-  const length = bolmaLength ?? String(details?.length ?? '')
-  const weight = bolmaWeight ?? String(details?.weight ?? '')
 
   function changeAccountOpen(id: string, open: boolean) {
     setAccountOpen((current) => new Map(current).set(id, open))
@@ -72,12 +63,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
     let bolmaPublication: ProductBolmaPublication | undefined
     if (publishToBolma) {
       if (incomplete || !entries.length) return
-      const measurements = bolmaMeasurementsSchema.safeParse({ length, weight })
-      if (!measurements.success) {
-        setSettingsError('Podaj prawidłową długość w cm (do dwóch miejsc po przecinku) i wagę w kg (do trzech).')
-        return
-      }
-      bolmaPublication = { fitments: entries, ...measurements.data }
+      bolmaPublication = { fitments: entries }
     }
     const offers: ProductCreateListingInput[] = []
     for (const { id, name, requiresListingShippingRate } of integrations) {
@@ -217,20 +203,6 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
                 </>}
               </fieldset>
             ))}
-          </CardContent>
-          <CardContent className="space-y-3 border-t py-4">
-            <p className="text-sm font-medium">Długość i waga dla {bolmaEnabled ? 'nowych' : 'wszystkich'} wpisów</p>
-            {bolmaEnabled && <p className="text-sm text-muted-foreground">
-              Jeśli zmieniasz też długość lub wagę w danych produktu, podana tutaj wartość zmienionego pola trafi do wszystkich wpisów w Bolmie.
-            </p>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-sm font-medium">Długość (cm)
-                <Input inputMode="decimal" value={length} disabled={saving} onChange={(event) => setBolmaLength(event.target.value)} />
-              </label>
-              <label className="space-y-1 text-sm font-medium">Waga (kg)
-                <Input inputMode="decimal" value={weight} disabled={saving} onChange={(event) => setBolmaWeight(event.target.value)} />
-              </label>
-            </div>
           </CardContent>
         </Card>
       )}

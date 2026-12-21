@@ -313,7 +313,7 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
         </div>}
         <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
           includePhotosInDescription={includePhotosInDescription} onPhotosSettingChange={contentLocked ? undefined : setIncludePhotosInDescription}
-          fitments={missingBolma} primaryId={mainFitmentId} details={details} saving={save.isPending}
+          fitments={missingBolma} primaryId={mainFitmentId} saving={save.isPending}
           edit={{
             reservedCategories: original.bolmaListings.map(({ categoryId }) => categoryId), defaults, missingModel,
             blocked: checkingAccounts || invalid || listingPending || incomplete.length > 0
