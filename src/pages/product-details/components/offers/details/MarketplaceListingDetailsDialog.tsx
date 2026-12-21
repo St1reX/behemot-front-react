@@ -29,6 +29,7 @@ import { AllegroListingEditorDialog } from '../editing/allegro/AllegroListingEdi
 import { ErliListingEditorDialog } from '../editing/erli/ErliListingEditorDialog';
 import { EmagListingEditorDialog } from '../editing/emag/EmagListingEditorDialog';
 import { MarketplaceListingDetailsContent } from './MarketplaceListingDetailsContent';
+import { MarketplaceListingStatus } from '../publication/MarketplaceListingStatus';
 import { MarketplaceListingPublicationButton } from '../publication/MarketplaceListingPublicationButton';
 
 const listingEditors = {
@@ -145,10 +146,17 @@ export function MarketplaceListingDetailsDialog({
             </DialogHeader>
             {isEmag && (
                <div className="shrink-0 space-y-2 border-b bg-popover px-4 py-3 sm:px-6">
-                  <div className="flex items-center gap-2 text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                      <Switch id="emag-translation" checked={showTranslation} onCheckedChange={setTranslate}
                         aria-labelledby="emag-translation-label" aria-describedby={showTranslation ? 'emag-translation-note' : undefined} />
                      <label id="emag-translation-label" htmlFor="emag-translation">Pokaż tłumaczenie po polsku</label>
+                     {query.data && !query.error && (
+                        <MarketplaceListingStatus
+                           publicationStatus={(canChangePublication ? publicationChange.publication.data?.publicationStatus : null) ?? query.data.publicationStatus}
+                           emagSaleStatus={query.data.emagSaleStatus}
+                           statusLabel={query.isFetching ? 'Sprawdzanie…' : undefined}
+                        />
+                     )}
                   </div>
                   {showTranslation && (
                      <p id="emag-translation-note" role="status" className="text-sm text-muted-foreground">

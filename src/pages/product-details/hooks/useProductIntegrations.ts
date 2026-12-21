@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
+import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
 import { MARKETPLACE_INTEGRATION_CHANNELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { toast } from '@/lib/toast'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
@@ -119,7 +119,7 @@ export function useProductIntegrations(
       ? listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
       : !failed ? null : listing.canRetryUpdate ? 'Błąd aktualizacji oferty'
         : verifyDraft ? 'Błąd potwierdzenia szkicu' : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
-    let statusLabel = LISTING_PUBLICATION_STATUS_LABELS[status]
+    let statusLabel: string | undefined
     if (details?.isFetching) statusLabel = 'Sprawdzanie…'
     else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
     else if (details?.isError) statusLabel = 'Status niepotwierdzony'

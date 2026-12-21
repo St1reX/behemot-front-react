@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES } from '@/constants/listingPublicationStatuses'
+import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -18,6 +18,7 @@ import { MarketplaceListingCreateDialog } from './management/MarketplaceListingC
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog } from './management/MarketplaceListingsMergeDialog'
 import { ProductIntegrationError } from './ProductIntegrationError'
+import { MarketplaceListingStatus } from './publication/MarketplaceListingStatus'
 
 const offerCountPluralRules = new Intl.PluralRules('pl')
 
@@ -122,9 +123,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         {fitments && <p className="text-sm text-muted-foreground wrap-anywhere">{fitments}</p>}
                         <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
                       </div>
-                      {listing.externalId && <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[status])}>
-                        {statusLabel}
-                      </span>}
+                      {listing.externalId && <MarketplaceListingStatus publicationStatus={status}
+                        emagSaleStatus={details?.data?.emagSaleStatus} statusLabel={statusLabel} />}
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
                       <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
