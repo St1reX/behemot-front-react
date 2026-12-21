@@ -41,6 +41,10 @@ export const productApiClient = {
     )
     return data
   },
+  async retryBolmaUpdate(id: string): Promise<Product> {
+    const { data } = await apiHttp.post<Product>(`/product/${id}/bolma/retry`, {}, { showErrorToast: false, timeout: 120_000 })
+    return data
+  },
   async retryListingDraft(id: string, listingId: string, input: { confirmMissingAllegroDraft?: boolean; settings?: ProductCreateListingInput; price?: number }): Promise<Product> {
     const { data } = await apiHttp.post<Product>(`/product/${id}/listings/${listingId}/retry`, input, { showErrorToast: false, timeout: 120_000 })
     return data

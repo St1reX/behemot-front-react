@@ -1,16 +1,30 @@
-import { skipToken, useQuery } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen } from 'lucide-react'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
+import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { useAccess } from '@/hooks/useAccess'
 import type { Product } from '@/types/products/product.types'
 import { formatFitment } from '../../product.utils'
 
 export function ProductBolmaListings({ product }: { product: Product }) {
   const { requirePrivilege } = useAccess()
+  const queryClient = useQueryClient()
+  const managed = product.isManagedByBehemot && !product.isLegacy
+  const canRetry = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+    && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
+  const retry = useMutation({
+    mutationFn: productApiClient.retryBolmaUpdate,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['products', updated.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+    },
+    onError: () => { void queryClient.invalidateQueries({ queryKey: ['products', product.id] }) },
+    retry: false,
+  })
   const canLoadCategories = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`)
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   // The endpoint returns the entire catalogue for any one model.
@@ -35,6 +49,20 @@ export function ProductBolmaListings({ product }: { product: Product }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {managed && <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
+          {retry.isPending || product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+            ? <p role="status">Trwa aktualizacja wpisów Bolmy…</p>
+            : product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+              ? <p role="alert" className="text-destructive">{product.bolmaLastError ?? 'Aktualizacja Bolmy nie powiodła się.'}</p>
+              : <p className="text-muted-foreground">{product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.SYNCED
+                ? 'Ostatni zapis w Bolmie potwierdzony.' : 'Brak informacji o ostatniej synchronizacji.'}</p>}
+          {canRetry && product.canRetryBolmaUpdate && (
+            <Button type="button" size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(product.id)}>
+              Ponów aktualizację Bolmy
+            </Button>
+          )}
+          {retry.error && <p role="alert" className="text-destructive">{retry.error.message}</p>}
+        </div>}
         {canLoadCategories && catalogue.isError && (
           <div className="flex flex-wrap items-center gap-2 border-b py-2">
             <p role="alert" className="text-sm text-destructive">Nie udało się pobrać nazw kategorii.</p>

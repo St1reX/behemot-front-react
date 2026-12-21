@@ -101,6 +101,9 @@ export interface Product {
   isLegacy: boolean
   isManagedByBehemot: boolean
   contentVersion: number
+  bolmaSyncStatus: IntegrationSyncStatus | null
+  bolmaLastError: string | null
+  canRetryBolmaUpdate: boolean
   sku: string
   ean: string | null
   oem: string[]

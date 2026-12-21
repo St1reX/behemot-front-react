@@ -43,7 +43,8 @@ export function ProductDetailsPage() {
     queryFn: ({ signal }) => productApiClient.get(id!, signal),
     enabled: validId,
     retry: false,
-    refetchInterval: ({ state }) => state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
+    refetchInterval: ({ state }) => state.data?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+      || state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
   })
   const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings)
   const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []
@@ -87,8 +88,10 @@ export function ProductDetailsPage() {
     supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
   )
   const managed = product.isManagedByBehemot && !product.isLegacy
-  const syncing = managed && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
-  const conflicts = managed && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
+  const syncing = managed && (product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING))
+  const conflicts = managed && (product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED))
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
@@ -167,7 +170,9 @@ export function ProductDetailsPage() {
           )}
         </CardContent>
         {conflicts && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">
-          Przed edycją produktu rozwiąż wszystkie konflikty w sekcji ofert. Możesz ponowić operację lub poprawić dane przy błędnej ofercie.
+          {product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+            ? 'Przed edycją produktu ponów aktualizację w sekcji „Katalog Bolmy”.'
+            : 'Przed edycją produktu rozwiąż wszystkie konflikty w sekcji ofert. Możesz ponowić operację lub poprawić dane przy błędnej ofercie.'}
         </p>}
         <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
           {overviewFields.map(({ label, value }) => (

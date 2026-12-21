@@ -56,7 +56,9 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
       queryClient.setQueryData(['products', product.id], updated)
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       const target = updated.externalListings.find(({ id }) => id === listing.id)
-      if (target?.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
+      if (updated.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
+        toast.add({ type: 'error', title: 'Zapisano korektę, ale aktualizacja Bolmy nie powiodła się.', description: updated.bolmaLastError ?? undefined })
+      } else if (target?.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
         toast.add({ type: 'error', title: 'Konflikt nadal występuje.', description: target.lastError ?? undefined })
       } else {
         toast.add({ type: 'success', title: 'Zapisano korektę. Sprawdź status synchronizacji przy ofercie.' })

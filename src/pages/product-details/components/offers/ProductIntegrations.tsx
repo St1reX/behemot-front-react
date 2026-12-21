@@ -47,7 +47,11 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
-  const syncing = product?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const syncing = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+    || product?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const correctionBlocked = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+    ? 'Najpierw ponów aktualizację Bolmy.'
+    : syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : null
   const queryClient = useQueryClient()
   const retryListing = useMutation({
     mutationFn: ({ productId, listingId, verifyDraft }: { productId: string; listingId: string; verifyDraft: boolean }) =>
@@ -265,7 +269,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                       </Button>
                     )}
                     {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
-                      {canResolve && syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : product && canResolve ? <>
+                      {canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? <>
                         <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
                           state={{ retryListingId: listing.id }}>Rozwiąż konflikt</Link>
                         {' lub poproś administratora o pomoc.'}

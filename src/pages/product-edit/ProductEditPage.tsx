@@ -48,7 +48,8 @@ export function ProductEditPage() {
   if (product.data.isLegacy || !product.data.isManagedByBehemot) return <Navigate to={`/products/${id}`} replace />
   const retryListingId = typeof state?.retryListingId === 'string' ? state.retryListingId : undefined
   const listings = product.data.externalListings
-  if (listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)) {
+  if (product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING || product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)) {
     return <Navigate to={`/products/${id}`} replace />
   }
   if (retryListingId || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)) {
@@ -106,7 +107,6 @@ function ProductEditForm({ product }: { product: Product }) {
       if (!details) throw new Error('Uzupełnij dane produktu.')
       const changes = [...listingChanges.values()].flatMap((group) =>
         group.changes.map(({ listing, input }) => ({ listingId: listing.id, input })))
-      let updating = false
       const { photos, quantity: _quantity, ...data } = details
       const productFitments: ProductUpdateInput['productFitments'] = [
         ...fitments.map(({ id, model, generation }) => ({
@@ -123,14 +123,19 @@ function ProductEditForm({ product }: { product: Product }) {
         const updated = await productApiClient.update(original.id, {
           ...data, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
         }, photos)
-        updating = updated.externalListings.some(({ externalId, syncStatus }) => externalId && syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
         queryClient.setQueryData(['products', original.id], updated)
         void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+        return updated
       }
-      return { updating }
+      return original
     },
-    onSuccess: ({ updating }) => {
-      toast.add({ type: 'success', title: updating ? 'Zapisano produkt i zlecono aktualizację ofert.' : 'Zapisano edycję produktu.' })
+    onSuccess: (updated) => {
+      const updating = updated.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+      if (updated.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
+        toast.add({ type: 'error', title: 'Zapisano produkt, ale aktualizacja Bolmy nie powiodła się.', description: updated.bolmaLastError ?? undefined })
+      } else {
+        toast.add({ type: 'success', title: updating ? 'Zapisano produkt i zlecono aktualizację ofert.' : 'Zapisano edycję produktu.' })
+      }
       void navigate(`/products/${original.id}`, { replace: true })
     },
     retry: false,
