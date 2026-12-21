@@ -17,23 +17,34 @@ import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
 const bolmaMeasurementsSchema = productCreateDetailsSchema.pick({ length: true, weight: true })
 
-export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments, primaryId, details, onPhotosSettingChange, onBack, onSave, saving }: {
+export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [], primaryId, details, onPhotosSettingChange, onBack, onSave, saving, retrySettings }: {
   active: boolean
   integrations: MarketplaceIntegrationListItem[]
   canCreateDrafts: boolean
-  includePhotosInDescription: boolean
-  fitments: ProductCreateFitment[]
   primaryId?: string
   details?: ProductCreateDetails
-  onPhotosSettingChange: (value: boolean) => void
   onBack: () => void
   onSave: (integrations: ProductCreateListingInput[], bolmaPublication?: ProductBolmaPublication) => void
   saving: boolean
-}) {
+} & ({
+  retrySettings?: undefined
+  includePhotosInDescription: boolean
+  fitments: ProductCreateFitment[]
+  onPhotosSettingChange: (value: boolean) => void
+} | {
+  retrySettings: ProductCreateListingInput | null
+  includePhotosInDescription?: never
+  fitments?: never
+  onPhotosSettingChange?: never
+})) {
   const queryClient = useQueryClient()
-  const [drafts, setDrafts] = useState(new Map<string, ProductCreateOfferSettings>())
+  const [drafts, setDrafts] = useState(() => new Map<string, ProductCreateOfferSettings>(retrySettings ? [[retrySettings.integrationId, {
+    category: { id: retrySettings.categoryId, name: retrySettings.categoryId, leaf: true },
+    parameterValues: new Map(retrySettings.parameters.map(({ id, value }) => [id, value])),
+  }]] : []))
   const [accountOpen, setAccountOpen] = useState(new Map<string, boolean>())
-  const [shippingRates, setShippingRates] = useState(new Map<string, string>())
+  const [shippingRates, setShippingRates] = useState(() => new Map<string, string>(retrySettings?.shippingRateId
+    ? [[retrySettings.integrationId, retrySettings.shippingRateId]] : []))
   const [settingsError, setSettingsError] = useState<string>()
   const [publishToBolma, setPublishToBolma] = useState(false)
   const [bolmaLength, setBolmaLength] = useState<string>()
@@ -110,7 +121,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
 
   return (
     <div hidden={!active} className="space-y-4">
-      <Card className="gap-0 py-0">
+      {retrySettings === undefined && <Card className="gap-0 py-0">
         <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Opcje publikacji</CardTitle></CardHeader>
         <CardContent className="space-y-3 py-4">
           <div className="flex items-start gap-2">
@@ -129,7 +140,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
             <label htmlFor="publish-to-bolma" className="text-sm font-medium">Dodaj produkt do katalogu Bolmy</label>
           </div>}
         </CardContent>
-      </Card>
+      </Card>}
       {canCreateDrafts && publishToBolma && (
         <Card className="gap-0 py-0">
           <CardHeader className="border-b bg-muted/40 py-3">
@@ -231,9 +242,9 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       </p>}
       {settingsError && <p role="alert" className="text-sm text-destructive">{settingsError}</p>}
       <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-        <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> Wróć do danych produktu</Button>
+        <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> {retrySettings === undefined ? 'Wróć do danych produktu' : 'Wróć do produktu'}</Button>
         <Button type="button" onClick={save} disabled={saving || (canCreateDrafts && publishToBolma && (Boolean(incomplete) || !entries.length))}>
-          {saving ? 'Zapisywanie produktu…' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}
+          {saving ? 'Zapisywanie…' : retrySettings !== undefined ? 'Zapisz i ponów tworzenie szkicu' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}
         </Button>
       </div>
     </div>

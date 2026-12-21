@@ -47,6 +47,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
+  const syncing = product?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const queryClient = useQueryClient()
   const retryListing = useMutation({
     mutationFn: ({ productId, listingId, verifyDraft }: { productId: string; listingId: string; verifyDraft: boolean }) =>
@@ -199,8 +200,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
                 const verifyDraft = Boolean(product?.isManagedByBehemot && !product.isLegacy) && failed && Boolean(listing.externalId) && listing.lastSyncedContentVersion === null
                   && !listing.canRetryUpdate && supportsProductPublication(listing.channel)
-                const canRetryDraft = canEditProduct && canManageListings && failed && !listing.externalId
-                  && listing.integration.isEnabled && supportsProductPublication(listing.channel)
+                const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
                 const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
                 const savedError = listing.lastError?.trim()
@@ -265,9 +265,9 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                       </Button>
                     )}
                     {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
-                      {product && canEditProduct ? <>
+                      {canResolve && syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : product && canResolve ? <>
                         <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
-                          state={canRetryDraft ? { retryListingId: listing.id } : undefined}>Popraw dane w edycji produktu</Link>
+                          state={{ retryListingId: listing.id }}>Rozwiąż konflikt</Link>
                         {' lub poproś administratora o pomoc.'}
                       </> : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
                     </p>}

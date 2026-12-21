@@ -2,7 +2,8 @@ import { apiHttp } from '@/api/http'
 import { createMultipartFormData } from '@/api/files/multipart'
 import type { ProductCreateDetails, ProductCreateListingPreviewInput, ProductDetailsUpdate } from '@/types/products/product.schema'
 import type { ListingTemplatePreview } from '@/types/product-listing-templates/productListingTemplate.types'
-import type { EmagListingTranslations, Product, ProductBolmaCategoryOptions, ProductCreateInput, ProductListingErrors, ProductUpdateInput } from '@/types/products/product.types'
+import type { EmagListingTranslations, Product, ProductBolmaCategoryOptions, ProductCreateInput, ProductCreateListingInput, ProductListingErrors, ProductUpdateInput } from '@/types/products/product.types'
+import type { MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export const productApiClient = {
   async create(input: ProductCreateInput, photos: ProductCreateDetails['photos']): Promise<Product> {
@@ -35,17 +36,17 @@ export const productApiClient = {
     return data
   },
   async getListingDraftSettings(id: string, listingId: string, signal?: AbortSignal) {
-    const { data } = await apiHttp.get<{ hasSettings: boolean; allegroReference: string | null }>(
+    const { data } = await apiHttp.get<{ settings: ProductCreateListingInput | null; allegroReference: string | null }>(
       `/product/${id}/listings/${listingId}/draft-settings`, { signal, showErrorToast: false },
     )
     return data
   },
-  async retryListingDraft(id: string, listingId: string, input: { confirmMissingAllegroDraft?: boolean }): Promise<Product> {
+  async retryListingDraft(id: string, listingId: string, input: { confirmMissingAllegroDraft?: boolean; settings?: ProductCreateListingInput; price?: number }): Promise<Product> {
     const { data } = await apiHttp.post<Product>(`/product/${id}/listings/${listingId}/retry`, input, { showErrorToast: false, timeout: 120_000 })
     return data
   },
-  async retryListingUpdate(id: string, listingId: string): Promise<Product> {
-    const { data } = await apiHttp.post<Product>(`/product/${id}/listings/${listingId}/retry-update`, {}, { showErrorToast: false })
+  async retryListingUpdate(id: string, listingId: string, correction: { price?: number; input?: MarketplaceListingUpdate } = {}): Promise<Product> {
+    const { data } = await apiHttp.post<Product>(`/product/${id}/listings/${listingId}/retry-update`, correction, { showErrorToast: false, timeout: 120_000 })
     return data
   },
   async remove(id: string): Promise<void> {

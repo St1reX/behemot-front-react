@@ -87,6 +87,8 @@ export function ProductDetailsPage() {
     supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
   )
   const managed = product.isManagedByBehemot && !product.isLegacy
+  const syncing = managed && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const conflicts = managed && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
@@ -143,7 +145,9 @@ export function ProductDetailsPage() {
           </div>
           {(canEdit || canDelete) && (
             <div className="col-span-full flex flex-wrap gap-2 @3xl:col-span-1 @3xl:justify-end">
-              {canEdit && (managed
+              {canEdit && (syncing || conflicts
+                ? <Button size="sm" disabled>{syncing ? 'Trwa synchronizacja' : 'Edycja zablokowana'}</Button>
+                : managed
                 ? <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
                   <Pencil aria-hidden="true" /> Edytuj produkt i oferty
                 </Button>
@@ -162,6 +166,9 @@ export function ProductDetailsPage() {
             </div>
           )}
         </CardContent>
+        {conflicts && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">
+          Przed edycją produktu rozwiąż wszystkie konflikty w sekcji ofert. Możesz ponowić operację lub poprawić dane przy błędnej ofercie.
+        </p>}
         <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
           {overviewFields.map(({ label, value }) => (
             <div key={label} className="min-w-0">
