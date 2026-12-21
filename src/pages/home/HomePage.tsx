@@ -2,7 +2,9 @@ import { Activity, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth.store'
 import { ImportStatusCard } from './components/ImportStatusCard'
-import { DashboardPlaceholders, IndicatorPlaceholder } from './components/DashboardPlaceholders'
+import { AllegroStatusCard } from './components/AllegroStatusCard'
+import { CatalogOverviewCard } from './components/CatalogOverviewCard'
+import { RecentActivityCard } from './components/RecentActivityCard'
 
 export function HomePage() {
   const username = useAuthStore((state) => state.user?.username)
@@ -30,17 +32,20 @@ export function HomePage() {
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <Activity aria-hidden="true" className="size-3.5" />
-            Odświeżanie co 30 s
+            Odczyt statusów co 30 s
           </span>
         </div>
         <div className="grid gap-5 @2xl/dashboard:grid-cols-2 @4xl/dashboard:grid-cols-3">
           <ImportStatusCard source="bolma" />
           <ImportStatusCard source="optima" />
-          <IndicatorPlaceholder />
+          <AllegroStatusCard />
         </div>
       </section>
 
-      <DashboardPlaceholders />
+      <section aria-label="Przegląd katalogu i ostatnia aktywność" className="grid gap-5 @4xl/dashboard:grid-cols-7">
+        <CatalogOverviewCard />
+        <RecentActivityCard />
+      </section>
     </div>
   )
 }
