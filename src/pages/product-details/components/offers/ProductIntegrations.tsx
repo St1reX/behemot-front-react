@@ -149,7 +149,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       const checking = offers.some(({ id }) => listingDetails?.get(id)?.isFetching)
       const failed = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
       const synced = offers.length > 0 && offers.every((listing) => Boolean(listing.externalId) && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
-      const imported = synced && offers.every((listing) => listing.lastSyncedContentVersion === null && listing.lastImportedAt !== null)
+      const imported = synced && offers.every((listing) => listing.lastSyncedAt === null && listing.lastImportedAt !== null)
       const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
       const label = failed && offers.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
@@ -203,8 +203,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const details = listingDetails?.get(listing.id)
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
                 const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-                const verifyDraft = product?.isLegacy === false && failed && Boolean(listing.externalId) && listing.lastSyncedContentVersion === null
-                  && !listing.canRetryUpdate && supportsProductPublication(listing.channel)
+                const verifyDraft = listing.canVerifyDraft && supportsProductPublication(listing.channel)
                 const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
                 const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')

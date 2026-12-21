@@ -83,7 +83,7 @@ export interface ProductExternalListing {
   integrationId: string
   fitmentIds: string[]
   integration: { id: string; name: string; isEnabled: boolean }
-  lastSyncedContentVersion: number | null
+  canVerifyDraft: boolean
   canRetryUpdate?: boolean
   channel: MarketplaceIntegrationChannel
   externalId: string | null
@@ -97,7 +97,7 @@ export interface ProductExternalListing {
 export interface Product {
   id: string
   isLegacy: boolean
-  contentVersion: number
+  version: number
   deletionStatus: 'PENDING' | 'FAILED' | null
   deletionError: string | null
   bolmaSyncStatus: IntegrationSyncStatus | null
