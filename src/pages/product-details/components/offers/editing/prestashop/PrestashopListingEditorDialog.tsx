@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { FormActions } from '@/components/common/FormActions'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -11,8 +11,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import '@/pages/product-listing-templates/listing-template.css'
-import type { MarketplaceListingEditOptions, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { listingEditQueryOptions, useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/product-details/hooks/useMarketplaceListingEditor'
+import type { MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { listingEditQueryOptions, useMarketplaceListingEditor, useMarketplaceListingImages, type MarketplaceListingEditorProps } from '@/pages/product-details/hooks/useMarketplaceListingEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import { ProductImage } from '@/pages/product-details/components/product/ProductImage'
 
@@ -28,15 +28,13 @@ const descriptionFields = [
 type OfferTextField = typeof contentFields[number]['name'] | typeof descriptionFields[number]['name'] | 'grossPrice' | 'quantity'
 
 export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {
-  const queryClient = useQueryClient()
   const [selectedCategory, setSelectedCategory] = useState<string>()
   const [selectedFeatures, setSelectedFeatures] = useState<Record<string, string>>({})
   const [values, setValues] = useState<Partial<Record<OfferTextField, string>>>({})
-  const [selectedCover, setSelectedCover] = useState<string>()
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [deletingImage, setDeletingImage] = useState<string | null>(null)
-  const imageInput = useRef<HTMLInputElement>(null)
   const { options, optionsKey, save } = useMarketplaceListingEditor(listing, onSaved)
+  const {
+    selectedCover, setSelectedCover, deletingImage, setDeletingImage, imageFile, setImageFile, imageInput, imageChange,
+  } = useMarketplaceListingImages(listing, optionsKey)
   const data = options.data
   const languageId = data?.languageId ?? undefined
   const categories = useQuery({
@@ -49,28 +47,6 @@ export function PrestashopListingEditorDialog({ listing, onClose, onSaved }: Mar
     queryKey: [...optionsKey, 'features'],
     queryFn: ({ signal }) => marketplaceOffersApiClient.getListingEditFeatures(listing.integrationId, listing.id, signal),
     ...listingEditQueryOptions,
-  })
-  const imageChange = useMutation({
-    mutationFn: async (change: { file: File } | { imageId: string }) => 'file' in change
-      ? marketplaceOffersApiClient.addListingImage(listing.integrationId, listing.id, change.file)
-      : marketplaceOffersApiClient.deleteListingImage(listing.integrationId, listing.id, change.imageId),
-    onSuccess: (images, change) => {
-      if (images) {
-        queryClient.setQueryData<MarketplaceListingEditOptions>(optionsKey, (previous) => previous ? { ...previous, ...images } : previous)
-        setImageFile(null)
-        if (imageInput.current) imageInput.current.value = ''
-      } else if ('imageId' in change) {
-        queryClient.setQueryData<MarketplaceListingEditOptions>(optionsKey, (previous) => previous && {
-          ...previous,
-          images: previous.images.filter(({ id }) => id !== change.imageId),
-          coverImageId: previous.coverImageId === change.imageId ? null : previous.coverImageId,
-        })
-        setSelectedCover((current) => current === change.imageId ? undefined : current)
-        setDeletingImage(null)
-        void queryClient.invalidateQueries({ queryKey: optionsKey, exact: true })
-      }
-    },
-    retry: false,
   })
   const isPending = save.isPending || imageChange.isPending
   const categoryOptions = categories.data ?? []

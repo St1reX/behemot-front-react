@@ -3,26 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { EmagListingParameter } from '@/types/marketplaceIntegrations/offers/offers.types'
+import { getEmagParameterKey } from '../../../../listingParameters'
 import { MarketplaceListingParameterField } from '@/components/shared/MarketplaceListingParameterField'
-
-function getParameterKey({ id, tag }: EmagListingParameter) {
-  return `${id}:${tag ?? ''}`
-}
-
-export function getEmagParameterChanges(fields: EmagListingParameter[], drafts: Record<string, string[]>) {
-  let error: string | undefined
-  const changes = fields.flatMap((field) => {
-    const draft = drafts[getParameterKey(field)]
-    if (!draft) return []
-    const values = field.allowCustomValues ? draft.map((value) => value.trim()).filter(Boolean) : draft
-    if (JSON.stringify([...values].sort()) === JSON.stringify([...field.values].sort())) return []
-    if (values.length === 0 || values.length > 100 || new Set(values).size !== values.length) {
-      error ??= `Podaj różne, niepuste wartości parametru „${field.name}”.`
-    }
-    return [{ id: field.id, tag: field.tag ?? undefined, values }]
-  })
-  return { changes, error }
-}
 
 export function EmagListingParametersEditor({ fields, category, drafts, disabled, onChange }: {
   fields: EmagListingParameter[]
@@ -51,7 +33,7 @@ export function EmagListingParametersEditor({ fields, category, drafts, disabled
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
           {matchingFields.map((field) => {
-            const key = getParameterKey(field)
+            const key = getEmagParameterKey(field)
             const name = field.tag ? `${field.name} (${field.tag})` : field.name
             const draft = drafts[key]
             const values = draft ?? field.values

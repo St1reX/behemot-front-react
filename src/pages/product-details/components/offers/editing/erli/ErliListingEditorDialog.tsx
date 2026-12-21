@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { FormActions } from '@/components/common/FormActions'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
 import { TemplateFieldEditor } from '@/pages/product-listing-templates/components/TemplateFieldEditor'
 import type { ListingPlaceholder } from '@/types/product-listing-templates/productListingTemplate.types'
 import type { ErliListingEditOptions, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/product-details/hooks/useMarketplaceListingEditor'
+import { MarketplaceListingEditorDialog } from '../MarketplaceListingEditorDialog'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { ProductImage } from '@/pages/product-details/components/product/ProductImage'
-import { ErliListingParametersEditor, getErliParameterChanges } from './ErliListingParametersEditor'
+import { getErliParameterChanges } from '../../../../listingParameters'
+import { ErliListingParametersEditor } from './ErliListingParametersEditor'
 
 const fieldLabels = {
   title: 'Nazwa oferty',
@@ -49,7 +49,8 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
     const urls = images.map(({ url }) => url)
     const changedGallery = gallery !== undefined && JSON.stringify(urls) !== JSON.stringify(data.images.map(({ url }) => url))
     const categoryParameters = data.categoryParameters
-    const changes = categoryParameters ? getErliParameterChanges(categoryParameters.fields, parameterDrafts) : []
+    const { changes, error } = getErliParameterChanges(categoryParameters?.fields ?? [], parameterDrafts)
+    parameterError = error
     if (changedDescription || changedGallery || changes.length > 0) {
       input.erli = {
         description: changedDescription ? description : undefined,
@@ -57,18 +58,6 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
         parameters: categoryParameters && changes.length > 0
           ? { categoryId: categoryParameters.category.id, version: categoryParameters.version, changes } : undefined,
       }
-    }
-    for (const { id, value } of changes) {
-      const field = categoryParameters?.fields.find((parameter) => parameter.id === id)
-      if (!field) continue
-      if (!value && !field.clearable) parameterError = `Uzupełnij parametr „${field.name}”.`
-      else if (value && 'rangeValue' in value && (!value.rangeValue.from || !value.rangeValue.to)) {
-        parameterError = `Podaj obie granice parametru „${field.name}”.`
-      } else if (value && ('values' in value ? value.values.length : 'valuesIds' in value ? value.valuesIds.length : 1)
-        > field.restrictions.allowedNumberOfValues) {
-        parameterError = `Parametr „${field.name}” przyjmuje maksymalnie ${field.restrictions.allowedNumberOfValues} wartości.`
-      }
-      if (parameterError) break
     }
     if (changedDescription && Array.isArray(description) && Array.isArray(data.description)) {
       const originalDescription = data.description
@@ -101,133 +90,116 @@ export function ErliListingEditorDialog({ listing, onClose, onSaved }: Marketpla
   }
 
   return (
-    <Dialog open onOpenChange={(open, event) => {
-      if (open) return
-      if (save.isPending) event.cancel()
-      else onClose()
-    }}>
-      <DialogContent className="flex max-h-[92dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(70rem,calc(100%_-_3rem))]" showCloseButton={!save.isPending}>
-        <DialogHeader className="shrink-0 border-b p-5 pr-12">
-          <DialogTitle>Edytuj ofertę</DialogTitle>
-          <DialogDescription>ERLI · {listing.integration.name}</DialogDescription>
-        </DialogHeader>
-        {options.isPending && <p role="status" className="flex items-center justify-center gap-2 p-8"><Spinner /> Pobieramy dane oferty…</p>}
-        {options.error && (
-          <div className="space-y-3 p-5">
-            <p role="alert" className="text-sm text-destructive">{options.error.message}</p>
-            <Button type="button" variant="outline" disabled={options.isFetching} onClick={() => { void options.refetch() }}>Ponów pobieranie</Button>
-          </div>
-        )}
-        {data?.archived && <p className="p-5 text-sm text-muted-foreground">{LISTING_PUBLICATION_STATUS_LABELS.ENDED}</p>}
-        {data && !data.archived && (
-          <form className="flex min-h-0 min-w-0 flex-col" onSubmit={(event) => {
-            event.preventDefault()
-            if (!save.isPending && hasChanges && !validationError) save.mutate(input)
-          }}>
-            <fieldset disabled={save.isPending} className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-5">
-              {data.lockedFields.length > 0 && (
-                <p className="rounded-lg border border-amber-500/30 p-3 text-sm text-muted-foreground">
-                  Pola zamrożone w ERLI: {data.lockedFields.map((field) => fieldLabels[field]).join(', ')}.
-                </p>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label htmlFor="erli-listing-title" className="font-medium">{fieldLabels.title}</label>
-                  <Input id="erli-listing-title" value={fields.title ?? data.title} maxLength={128}
-                    disabled={isLocked('title')} required onChange={(event) => updateField('title', event.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="erli-listing-reference" className="font-medium">{fieldLabels.reference}</label>
-                  <Input id="erli-listing-reference" value={data.reference} readOnly placeholder="Nie podano"
-                    aria-describedby="erli-listing-reference-hint" className="bg-muted/40" />
-                  <p id="erli-listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="erli-listing-price" className="font-medium">{fieldLabels.grossPrice} {data.price?.currency && '(' + data.price.currency + ')'}</label>
-                  <Input id="erli-listing-price" value={fields.grossPrice ?? data.price?.amount.replace('.', ',') ?? ''}
-                    inputMode="decimal" pattern="[0-9]{1,10}([.,][0-9]{1,2})?" disabled={isLocked('grossPrice')} required={fields.grossPrice !== undefined}
-                    onChange={(event) => updateField('grossPrice', event.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="erli-listing-quantity" className="font-medium">{fieldLabels.quantity}</label>
-                  <Input id="erli-listing-quantity" value={fields.quantity ?? data.quantity} type="number" min={0} step={1} max={2147483647}
-                    disabled={isLocked('quantity')} required onChange={(event) => updateField('quantity', event.target.value)} />
-                </div>
+    <MarketplaceListingEditorDialog listing={listing} options={options} pending={save.isPending} onClose={onClose}>
+      {data?.archived && <p className="p-5 text-sm text-muted-foreground">{LISTING_PUBLICATION_STATUS_LABELS.ENDED}</p>}
+      {data && !data.archived && (
+        <form className="flex min-h-0 min-w-0 flex-col" onSubmit={(event) => {
+          event.preventDefault()
+          if (!save.isPending && hasChanges && !validationError) save.mutate(input)
+        }}>
+          <fieldset disabled={save.isPending} className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-5">
+            {data.lockedFields.length > 0 && (
+              <p className="rounded-lg border border-amber-500/30 p-3 text-sm text-muted-foreground">
+                Pola zamrożone w ERLI: {data.lockedFields.map((field) => fieldLabels[field]).join(', ')}.
+              </p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label htmlFor="erli-listing-title" className="font-medium">{fieldLabels.title}</label>
+                <Input id="erli-listing-title" value={fields.title ?? data.title} maxLength={128}
+                  disabled={isLocked('title')} required onChange={(event) => updateField('title', event.target.value)} />
               </div>
-
-              {!isLocked('description') && (
-                typeof data.description === 'string' ? (
-                  <TemplateFieldEditor id="erli-listing-description" label={fieldLabels.description} richText allowImages format="erli"
-                    placeholders={noPlaceholders} disabled={save.isPending} onChange={setDescription}
-                    value={typeof description === 'string' ? description : data.description} />
-                ) : (
-                  <MarketplaceListingDescriptionEditor initial={data.description} images={images.map((image) => ({ ...image, id: image.url }))}
-                    disabled={save.isPending} onChange={setDescription} format="erli" />
-                )
-              )}
-
-              {data.categoryParameters && (
-                <ErliListingParametersEditor options={data.categoryParameters} changes={parameterDrafts} disabled={save.isPending}
-                  onChange={(id, value) => setParameterDrafts((current) => {
-                    if (value !== undefined) return { ...current, [id]: value }
-                    const next = { ...current }
-                    delete next[id]
-                    return next
-                  })} />
-              )}
-              {data.parameterWarning && (
-                <section className="space-y-2 border-t pt-4">
-                  <h3 className="font-semibold">{fieldLabels.parameters}</h3>
-                  <p role="status" className="text-sm text-muted-foreground">{data.parameterWarning}</p>
-                </section>
-              )}
-
-              <section className="space-y-3 border-t pt-4">
-                <h3 className="font-semibold">{fieldLabels.gallery}</h3>
-                {images.length > 0 && (
-                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {images.map((image, index) => (
-                      <li key={image.url} className="space-y-2 rounded-lg border p-2">
-                        <ProductImage src={image.previewUrl} alt={'Zdjęcie oferty ' + (index + 1)} className="aspect-square" lazy />
-                        <div className="flex flex-wrap gap-2">
-                          <Button type="button" size="sm" variant={index === 0 ? 'secondary' : 'outline'} disabled={isLocked('gallery') || index === 0}
-                            onClick={() => setGallery([image, ...images.filter(({ url }) => url !== image.url)])}>
-                            {index === 0 ? 'Główne' : 'Ustaw jako główne'}
-                          </Button>
-                          <Button type="button" size="sm" variant="ghost" disabled={isLocked('gallery')} aria-label={'Usuń zdjęcie ' + (index + 1)}
-                            onClick={() => setGallery(images.filter(({ url }) => url !== image.url))}>Usuń</Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!isLocked('gallery') && (
-                  <div className="space-y-1.5">
-                    <label htmlFor="erli-listing-image" className="font-medium">Publiczny adres zdjęcia</label>
-                    <div className="flex flex-wrap gap-2">
-                      <Input id="erli-listing-image" type="text" inputMode="url" maxLength={2048} value={imageUrl} className="min-w-40 flex-1"
-                        aria-invalid={Boolean(imageError)} aria-describedby={imageError ? 'erli-listing-image-error' : undefined}
-                        onChange={(event) => { setImageUrl(event.target.value); setImageError(undefined) }}
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Enter') return
-                          event.preventDefault()
-                          if (imageUrl.trim() && images.length < 100) addImage()
-                        }} />
-                      <Button type="button" variant="outline" disabled={!imageUrl.trim() || images.length >= 100} onClick={addImage}>Dodaj zdjęcie</Button>
-                    </div>
-                    {imageError && <p role="alert" id="erli-listing-image-error" className="text-sm text-destructive">{imageError}</p>}
-                  </div>
-                )}
-              </section>
-            </fieldset>
-            <div className="shrink-0 space-y-2 border-t p-4">
-              <FormActions onCancel={onClose} isPending={save.isPending} pendingLabel="Czekamy na potwierdzenie ERLI…"
-                submitDisabled={!hasChanges || Boolean(validationError)}
-                error={validationError ?? save.error?.message} />
+              <div className="space-y-1.5">
+                <label htmlFor="erli-listing-reference" className="font-medium">{fieldLabels.reference}</label>
+                <Input id="erli-listing-reference" value={data.reference} readOnly placeholder="Nie podano"
+                  aria-describedby="erli-listing-reference-hint" className="bg-muted/40" />
+                <p id="erli-listing-reference-hint" className="text-xs text-muted-foreground">Tylko do odczytu</p>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="erli-listing-price" className="font-medium">{fieldLabels.grossPrice} {data.price?.currency && '(' + data.price.currency + ')'}</label>
+                <Input id="erli-listing-price" value={fields.grossPrice ?? data.price?.amount.replace('.', ',') ?? ''}
+                  inputMode="decimal" pattern="[0-9]{1,10}([.,][0-9]{1,2})?" disabled={isLocked('grossPrice')} required={fields.grossPrice !== undefined}
+                  onChange={(event) => updateField('grossPrice', event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="erli-listing-quantity" className="font-medium">{fieldLabels.quantity}</label>
+                <Input id="erli-listing-quantity" value={fields.quantity ?? data.quantity} type="number" min={0} step={1} max={2147483647}
+                  disabled={isLocked('quantity')} required onChange={(event) => updateField('quantity', event.target.value)} />
+              </div>
             </div>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+
+            {!isLocked('description') && (
+              typeof data.description === 'string' ? (
+                <TemplateFieldEditor id="erli-listing-description" label={fieldLabels.description} richText allowImages format="erli"
+                  placeholders={noPlaceholders} disabled={save.isPending} onChange={setDescription}
+                  value={typeof description === 'string' ? description : data.description} />
+              ) : (
+                <MarketplaceListingDescriptionEditor initial={data.description} images={images.map((image) => ({ ...image, id: image.url }))}
+                  disabled={save.isPending} onChange={setDescription} format="erli" />
+              )
+            )}
+
+            {data.categoryParameters && (
+              <ErliListingParametersEditor options={data.categoryParameters} changes={parameterDrafts} disabled={save.isPending}
+                onChange={(id, value) => setParameterDrafts((current) => {
+                  if (value !== undefined) return { ...current, [id]: value }
+                  const next = { ...current }
+                  delete next[id]
+                  return next
+                })} />
+            )}
+            {data.parameterWarning && (
+              <section className="space-y-2 border-t pt-4">
+                <h3 className="font-semibold">{fieldLabels.parameters}</h3>
+                <p role="status" className="text-sm text-muted-foreground">{data.parameterWarning}</p>
+              </section>
+            )}
+
+            <section className="space-y-3 border-t pt-4">
+              <h3 className="font-semibold">{fieldLabels.gallery}</h3>
+              {images.length > 0 && (
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {images.map((image, index) => (
+                    <li key={image.url} className="space-y-2 rounded-lg border p-2">
+                      <ProductImage src={image.previewUrl} alt={'Zdjęcie oferty ' + (index + 1)} className="aspect-square" lazy />
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" size="sm" variant={index === 0 ? 'secondary' : 'outline'} disabled={isLocked('gallery') || index === 0}
+                          onClick={() => setGallery([image, ...images.filter(({ url }) => url !== image.url)])}>
+                          {index === 0 ? 'Główne' : 'Ustaw jako główne'}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={isLocked('gallery')} aria-label={'Usuń zdjęcie ' + (index + 1)}
+                          onClick={() => setGallery(images.filter(({ url }) => url !== image.url))}>Usuń</Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!isLocked('gallery') && (
+                <div className="space-y-1.5">
+                  <label htmlFor="erli-listing-image" className="font-medium">Publiczny adres zdjęcia</label>
+                  <div className="flex flex-wrap gap-2">
+                    <Input id="erli-listing-image" type="text" inputMode="url" maxLength={2048} value={imageUrl} className="min-w-40 flex-1"
+                      aria-invalid={Boolean(imageError)} aria-describedby={imageError ? 'erli-listing-image-error' : undefined}
+                      onChange={(event) => { setImageUrl(event.target.value); setImageError(undefined) }}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Enter') return
+                        event.preventDefault()
+                        if (imageUrl.trim() && images.length < 100) addImage()
+                      }} />
+                    <Button type="button" variant="outline" disabled={!imageUrl.trim() || images.length >= 100} onClick={addImage}>Dodaj zdjęcie</Button>
+                  </div>
+                  {imageError && <p role="alert" id="erli-listing-image-error" className="text-sm text-destructive">{imageError}</p>}
+                </div>
+              )}
+            </section>
+          </fieldset>
+          <div className="shrink-0 space-y-2 border-t p-4">
+            <FormActions onCancel={onClose} isPending={save.isPending} pendingLabel="Czekamy na potwierdzenie ERLI…"
+              submitDisabled={!hasChanges || Boolean(validationError)}
+              error={validationError ?? save.error?.message} />
+          </div>
+        </form>
+      )}
+    </MarketplaceListingEditorDialog>
   )
 }

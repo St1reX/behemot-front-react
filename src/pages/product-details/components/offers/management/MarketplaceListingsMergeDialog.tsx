@@ -8,16 +8,9 @@ import { LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS }
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { cn } from '@/lib/utils'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import type { MarketplaceListingsMergeGroup } from '@/types/products/product.types'
 import { formatMarketplaceListingPrice } from '../../../product.utils'
 import { ProductImage } from '../../product/ProductImage'
-
-export interface MarketplaceListingsMergeGroup {
-  integrationId: string
-  accountName: string
-  channel: ProductExternalListing['channel']
-  listings: ProductExternalListing[]
-}
 
 const outcomeLabels = {
   deactivated: 'Dezaktywowana',

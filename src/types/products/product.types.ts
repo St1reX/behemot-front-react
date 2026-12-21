@@ -78,6 +78,13 @@ export interface ProductListingDraftInput {
 
 export type ProductListingErrors = Record<string, { original: string | null; polish: string | null }>
 
+export interface MarketplaceListingsMergeGroup {
+  integrationId: string
+  accountName: string
+  channel: ProductExternalListing['channel']
+  listings: ProductExternalListing[]
+}
+
 export interface ProductExternalListing {
   id: string
   integrationId: string

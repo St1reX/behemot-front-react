@@ -1,73 +1,33 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { z } from 'zod'
+import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/errors'
-import { productApiClient } from '@/api/products/ProductApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
-import { useAccess } from '@/hooks/useAccess'
-import { toast } from '@/lib/toast'
 import { ListingPreviewFrame } from '@/components/shared/ListingPreviewFrame'
 import { ProductBolmaListings } from './components/product/ProductBolmaListings'
 import { ProductDetailsEditorDialog } from './components/product/ProductDetailsEditorDialog'
 import { ProductImage } from './components/product/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
 import { ProductPublication } from './components/offers/publication/ProductPublication'
-import { useProductListingDetails } from './hooks/useProductListingDetails'
+import { useProductDetails } from './hooks/useProductDetails'
 import { formatFitment, formatPrice, hasPendingProductOperations } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
-  const navigate = useNavigate()
   const offersRef = useRef<HTMLDivElement>(null)
-  const queryClient = useQueryClient()
   const [editingProductId, setEditingProductId] = useState<string | null>(null)
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null)
-  const { requirePrivilege } = useAccess()
-  const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canReadListings = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
-    && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  const canPublish = canEdit && canReadListings && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const validId = z.uuid().safeParse(id).success
-  const query = useQuery({
-    queryKey: ['products', id],
-    queryFn: ({ signal }) => productApiClient.get(id!, signal),
-    enabled: validId,
-    retry: false,
-    refetchInterval: ({ state }) => !state.error && state.data && hasPendingProductOperations(state.data) ? 3000 : false,
-  })
-  const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings && !query.data?.deletionStatus)
-  const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []
-  const listingErrors = useQuery({
-    queryKey: ['product-listing-errors', id, errors],
-    queryFn: ({ signal }) => productApiClient.getListingErrors(id!, signal),
-    enabled: validId && errors.length > 0,
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
-  const deletion = useMutation({
-    mutationFn: productApiClient.remove,
-    retry: false,
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ['products'] })
-    },
-    onSuccess: (_, productId) => {
-      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
-      void queryClient.invalidateQueries({ queryKey: ['products', productId], exact: true, refetchType: 'none' })
-      toast.add({ type: 'success', title: 'Usunięto produkt.' })
-      void navigate('/products', { replace: true })
-    },
-  })
+  const {
+    validId, query, deletion, listings, listingDetails, listingErrors,
+    checkingPublication, canEdit, canPublish, canRetry, canDelete,
+  } = useProductDetails(id)
+
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
   if (query.error && (!query.data || (query.error instanceof ApiError && query.error.status === 404))) return <div className="space-y-3">
     <p role="alert" className="text-destructive">
@@ -79,14 +39,6 @@ export function ProductDetailsPage() {
   if (!query.data) return <ListSkeleton message="Wczytywanie produktu…" />
 
   const product = query.data
-  const listings = product.externalListings.map((listing) => {
-    const details = listingDetails.get(listing.id)
-    if (details?.isError) return { ...listing, publicationStatus: LISTING_PUBLICATION_STATUSES.UNKNOWN }
-    return details?.data ? { ...listing, publicationStatus: details.data.publicationStatus } : listing
-  })
-  const checkingPublication = listings.some(({ id, channel }) =>
-    PRODUCT_PUBLICATION_CHANNELS.has(channel) && listingDetails.get(id)?.isFetching,
-  )
   const managed = !product.isLegacy
   const deleting = Boolean(product.deletionStatus) || deletion.isPending
   const deletionPending = product.deletionStatus === 'PENDING' || deletion.isPending
@@ -96,10 +48,6 @@ export function ProductDetailsPage() {
   const bolmaFailed = product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
   const syncing = hasPendingProductOperations(product)
   const conflicts = managed && (bolmaFailed || failed > 0)
-  const canRetry = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
-    && (product.isLegacy || (!listings.length && !product.bolmaListings.length && !product.deletionStatus)
-      || requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`))
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
   const bolmaCount = product.bolmaListings.length
@@ -218,7 +166,7 @@ export function ProductDetailsPage() {
             <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-4 py-4">
               {deleting ? null : managed ? (
                 <ProductPublication key={product.id} product={product} listings={listings} canPublish={canPublish}
-                  checkingListings={checkingPublication} listingErrors={listingErrors.data} offersRef={offersRef} />
+                  checkingListings={checkingPublication} listingErrors={listingErrors} offersRef={offersRef} />
               ) : product.isLegacy ? (
                 <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -229,7 +177,7 @@ export function ProductDetailsPage() {
                 </div>
               ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
               <ProductIntegrations key={product.id} product={product} listings={listings}
-                listingDetails={listingDetails} listingErrors={listingErrors.data} />
+                listingDetails={listingDetails} listingErrors={listingErrors} />
             </CardContent>
           </Card>
           {product.bolmaListings.length > 0 && <ProductBolmaListings product={product} />}

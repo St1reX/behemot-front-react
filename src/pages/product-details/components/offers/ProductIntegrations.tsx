@@ -1,29 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleCheck, CircleDashed, Clock3, ExternalLink, Eye, Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
-import { productApiClient } from '@/api/products/ProductApiClient'
-import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES, LISTING_PUBLICATION_STATUS_LABELS } from '@/constants/listingPublicationStatuses'
+import { LISTING_PUBLICATION_STATUSES, LISTING_PUBLICATION_STATUS_CLASSES } from '@/constants/listingPublicationStatuses'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
-import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
-import { useAccess } from '@/hooks/useAccess'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
+import type { MarketplaceListingsMergeGroup, Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
 import type { useProductListingDetails } from '../../hooks/useProductListingDetails'
-import { formatFitment } from '../../product.utils'
+import { useProductIntegrations } from '../../hooks/useProductIntegrations'
+import { formatFitment, groupListingsByFitment } from '../../product.utils'
 import { MarketplaceListingCreateDialog } from './management/MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
-import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './management/MarketplaceListingsMergeDialog'
+import { MarketplaceListingsMergeDialog } from './management/MarketplaceListingsMergeDialog'
 import { ProductIntegrationError } from './ProductIntegrationError'
 
 const offerCountPluralRules = new Intl.PluralRules('pl')
@@ -37,101 +30,14 @@ export function ProductIntegrations({ listings, compact = false, product, listin
 }) {
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null)
   const selectedListing = listings.find(({ id }) => id === selectedListingId)
-  const [showMergeNotice, setShowMergeNotice] = useState(true)
-  const [mergeGroup, setMergeGroup] = useState<MarketplaceListingsMergeGroup | null>(null)
-  const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
-  const { requirePrivilege } = useAccess()
-  const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  const canManageListings = !compact && Boolean(product) && !product?.deletionStatus && canReadDetails
-    && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canEditProduct = product?.isLegacy === false
-    && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canPrepareOffer = canManageListings && product?.isLegacy === true
-  const syncing = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-    || product?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
-  const correctionBlocked = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-    ? 'Użyj edycji produktu, aby ponowić również aktualizację Bolmy.'
-    : syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : null
-  const queryClient = useQueryClient()
-  const retryListing = useMutation({
-    mutationFn: ({ productId, listingId, action }: { productId: string; listingId: string; action: 'draft' | 'verify' | 'update' }) =>
-      action === 'update' ? productApiClient.retryListingUpdate(productId, listingId) : productApiClient.retryListingDraft(productId, listingId, {}),
-    onSuccess: (updated, { listingId, action }) => {
-      queryClient.setQueryData(['products', updated.id], updated)
-      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
-      if (action === 'verify') {
-        void listingDetails?.get(listingId)?.refetch()
-        const listing = updated.externalListings.find(({ id }) => id === listingId)
-        if (listing?.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED) {
-          toast.add({ type: 'success', title: 'Potwierdzono dane szkicu.' })
-        } else {
-          toast.add({ type: 'error', title: 'Nie potwierdzono danych szkicu.', description: listing?.lastError ?? undefined })
-        }
-      }
-    },
-    onError: (error, { action, productId }) => {
-      void queryClient.invalidateQueries({ queryKey: ['products', productId] })
-      toast.add({
-        type: 'error', title: action === 'verify' ? 'Nie udało się sprawdzić szkicu.' : 'Nie udało się ponowić operacji.', description: error.message,
-      })
-    },
-    retry: false,
-  })
-  const accountsQuery = useQuery({
-    queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
-    enabled: canPrepareOffer,
-    retry: false,
-  })
-  const linkedAccountIds = new Set(listings.map((listing) => listing.integrationId))
-  const accountsWithoutOffers = canPrepareOffer
-    ? accountsQuery.data?.filter((account) => account.isEnabled && !linkedAccountIds.has(account.id)) ?? []
-    : []
-  const groupsByAccount = new Map<string, MarketplaceListingsMergeGroup>()
-  if (canManageListings) {
-    for (const listing of listings) {
-      const details = listingDetails?.get(listing.id)
-      if (!listing.integration.isEnabled || !listing.externalId || listing.publicationStatus !== LISTING_PUBLICATION_STATUSES.ACTIVE
-        || details?.isFetching || details?.isPaused || mergeOutcomes.has(listing.id)) continue
-
-      const group = groupsByAccount.get(listing.integrationId)
-      if (group) group.listings.push(listing)
-      else groupsByAccount.set(listing.integrationId, {
-        integrationId: listing.integrationId, accountName: listing.integration.name, channel: listing.channel, listings: [listing],
-      })
-    }
-  }
-  const mergeGroups = [...groupsByAccount.values()].filter((group) => group.listings.length > 1)
-  const channels = Object.values(MARKETPLACE_INTEGRATION_CHANNELS).filter((channel) =>
-    listings.some((listing) => listing.channel === channel) || accountsWithoutOffers.some((account) => account.channel === channel),
-  )
-
-  function openMerge(group: MarketplaceListingsMergeGroup) {
-    setShowMergeNotice(false)
-    setMergeGroup(group)
-  }
+  const {
+    accountsQuery, accountsWithoutOffers, channels, canPrepareOffer, canManageListings,
+    mergeGroups, mergeGroup, setMergeGroup, openMerge, showMergeNotice, setShowMergeNotice, completeMerge,
+    getListingState, retryListing, syncing, correctionBlocked,
+  } = useProductIntegrations(listings, compact, product, listingDetails)
 
   const grouped = !compact && product && product.productFitments.length > 1 && listings.length > 0
-  const sections: { id: string; label: string; primary: boolean; offers: ProductExternalListing[] }[] = []
-  if (grouped) {
-    const byFitment = new Map<string, ProductExternalListing[]>()
-    for (const fitment of product.productFitments) {
-      const offers: ProductExternalListing[] = []
-      byFitment.set(fitment.id, offers)
-      sections.push({ id: fitment.id, label: formatFitment(fitment) || 'Dopasowanie bez nazwy', primary: fitment.isPrimary, offers })
-    }
-    sections.sort((a, b) => Number(b.primary) - Number(a.primary))
-    const shared: ProductExternalListing[] = []
-    const unassigned: ProductExternalListing[] = []
-    for (const listing of listings) {
-      const offers = listing.fitmentIds.length > 1 ? shared : byFitment.get(listing.fitmentIds[0]) ?? unassigned
-      offers.push(listing)
-    }
-    sections.push(
-      { id: 'shared', label: 'Oferty dla wielu dopasowań', primary: false, offers: shared },
-      { id: 'unassigned', label: 'Oferty bez dopasowania', primary: false, offers: unassigned },
-    )
-  }
+  const sections = grouped ? groupListingsByFitment(product, listings) : []
 
   function renderMergeButton(group: MarketplaceListingsMergeGroup) {
     return (
@@ -203,31 +109,10 @@ export function ProductIntegrations({ listings, compact = false, product, listin
           {offers.length > 0 && (
             <ul className="divide-y border-t">
               {offers.map((listing) => {
-                const details = listingDetails?.get(listing.id)
-                const canOpenDetails = canReadDetails && Boolean(listing.externalId)
-                const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-                const verifyDraft = listing.canVerifyDraft && PRODUCT_PUBLICATION_CHANNELS.has(listing.channel)
-                const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && PRODUCT_PUBLICATION_CHANNELS.has(listing.channel)
-                const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
+                const {
+                  details, canOpenDetails, failed, verifyDraft, canRetry, canResolve, messages, status, syncLabel, statusLabel,
+                } = getListingState(listing)
                 const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
-                const savedError = listing.lastError?.trim()
-                const shownMessages = new Set([savedError, ...(savedError?.split('\n').map((line) => line.trim()) ?? [])])
-                const messages = details?.isSuccess && !details.isFetching ? details.data.messages.filter(({ message }) => {
-                  const text = message.trim()
-                  if (shownMessages.has(text)) return false
-                  shownMessages.add(text)
-                  return true
-                }) : []
-                const status = details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
-                const syncLabel = listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-                  ? listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
-                  : !failed ? null : listing.canRetryUpdate ? 'Błąd aktualizacji oferty'
-                    : verifyDraft ? 'Błąd potwierdzenia szkicu' : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
-                let statusLabel = LISTING_PUBLICATION_STATUS_LABELS[status]
-                if (details?.isFetching) statusLabel = 'Sprawdzanie…'
-                else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
-                else if (details?.isError) statusLabel = 'Status niepotwierdzony'
-                else if (awaitingDeactivation) statusLabel = 'Zlecono dezaktywację'
 
                 return (
                   <li key={listing.id} className="space-y-2.5 px-3 py-3 sm:px-4">
@@ -265,7 +150,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         ))}
                       </ul>
                     )}
-                    {product && canEditProduct && canManageListings && (listing.canRetryUpdate || verifyDraft || listing.canRetryPending) && listing.integration.isEnabled && (
+                    {product && canRetry && (
                       <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || (syncing && !listing.canRetryPending)}
                         onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, action: verifyDraft ? 'verify' : listing.externalId ? 'update' : 'draft' })}>
                         {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
@@ -404,13 +289,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     )}
     {canManageListings && product && mergeGroup && (
       <MarketplaceListingsMergeDialog group={mergeGroup} productId={product.id} onClose={() => setMergeGroup(null)}
-        onCompleted={(outcomes) => setMergeOutcomes((previous) => {
-          const next = new Map(previous)
-          for (const { listingId, status } of outcomes) {
-            if (status !== 'failed') next.set(listingId, status)
-          }
-          return next
-        })} />
+        onCompleted={completeMerge} />
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
       allowPublication={!product?.deletionStatus && (product?.isLegacy !== false || !PRODUCT_PUBLICATION_CHANNELS.has(selectedListing.channel))}

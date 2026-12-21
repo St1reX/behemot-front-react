@@ -3,19 +3,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import type { ErliListingEditOptions, ErliListingParameter, ErliParameterChange, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
+import type { ErliListingEditOptions, MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { MarketplaceListingParameterField } from '@/components/shared/MarketplaceListingParameterField'
-
-function normalizeValue(value: MarketplaceListingParameterValue | null, type: ErliListingParameter['type']): ErliParameterChange['value'] {
-  if (value?.rangeValue) {
-    const from = value.rangeValue.from.trim().replace(',', '.')
-    const to = value.rangeValue.to.trim().replace(',', '.')
-    return from || to ? { rangeValue: { from, to } } : null
-  }
-  if (value?.valuesIds?.length) return { valuesIds: value.valuesIds }
-  const values = value?.values?.map((entry) => type === 'number' ? entry.trim().replace(',', '.') : entry.trim()).filter(Boolean)
-  return values?.length ? { values } : null
-}
 
 export function ErliListingParametersEditor({ options, changes, disabled, onChange }: {
   options: NonNullable<ErliListingEditOptions['categoryParameters']>
@@ -76,13 +65,4 @@ export function ErliListingParametersEditor({ options, changes, disabled, onChan
       )}
     </section>
   )
-}
-
-export function getErliParameterChanges(fields: ErliListingParameter[], drafts: Record<string, MarketplaceListingParameterValue | null>) {
-  return fields.flatMap((field) => {
-    if (!Object.hasOwn(drafts, field.id)) return []
-    const value = normalizeValue(drafts[field.id], field.type)
-    if (JSON.stringify(value) === JSON.stringify(normalizeValue(field.value, field.type))) return []
-    return [{ id: field.id, value }]
-  })
 }
