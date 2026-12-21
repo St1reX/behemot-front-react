@@ -87,7 +87,7 @@ export function ProductDetailsPage() {
   const checkingPublication = listings.some(({ id, channel }) =>
     supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
   )
-  const managed = product.isManagedByBehemot && !product.isLegacy
+  const managed = !product.isLegacy
   const deleting = Boolean(product.deletionStatus) || deletion.isPending
   const deletionPending = product.deletionStatus === 'PENDING' || deletion.isPending
   const failed = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length

@@ -13,7 +13,7 @@ import { formatFitment } from '../../product.utils'
 export function ProductBolmaListings({ product }: { product: Product }) {
   const { requirePrivilege } = useAccess()
   const queryClient = useQueryClient()
-  const managed = product.isManagedByBehemot && !product.isLegacy
+  const managed = !product.isLegacy
   const canRetry = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   const retry = useMutation({

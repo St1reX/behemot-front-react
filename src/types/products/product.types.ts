@@ -99,7 +99,6 @@ export interface ProductExternalListing {
 export interface Product {
   id: string
   isLegacy: boolean
-  isManagedByBehemot: boolean
   contentVersion: number
   deletionStatus: 'PENDING' | 'FAILED' | null
   deletionError: string | null

@@ -44,7 +44,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
   const canManageListings = !compact && Boolean(product) && !product?.deletionStatus && canReadDetails
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
-  const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
+  const canEditProduct = product?.isLegacy === false
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
   const syncing = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
@@ -203,7 +203,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const details = listingDetails?.get(listing.id)
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
                 const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-                const verifyDraft = Boolean(product?.isManagedByBehemot && !product.isLegacy) && failed && Boolean(listing.externalId) && listing.lastSyncedContentVersion === null
+                const verifyDraft = product?.isLegacy === false && failed && Boolean(listing.externalId) && listing.lastSyncedContentVersion === null
                   && !listing.canRetryUpdate && supportsProductPublication(listing.channel)
                 const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
@@ -411,8 +411,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
         })} />
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
-      allowPublication={!product?.deletionStatus && (!product?.isManagedByBehemot || product.isLegacy || !supportsProductPublication(selectedListing.channel))}
-      allowEdit={!product?.deletionStatus && (!product?.isManagedByBehemot || product.isLegacy)}
+      allowPublication={!product?.deletionStatus && (product?.isLegacy !== false || !supportsProductPublication(selectedListing.channel))}
+      allowEdit={!product?.deletionStatus && (product?.isLegacy !== false)}
       onClose={() => setSelectedListingId(null)} />}
   </>
 }
