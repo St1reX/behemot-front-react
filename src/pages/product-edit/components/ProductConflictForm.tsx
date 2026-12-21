@@ -7,11 +7,9 @@ import { productApiClient } from '@/api/products/ProductApiClient'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { toast } from '@/lib/toast'
 import { ProductCreateListingsStep } from '@/pages/product-create/components/offers/ProductCreateListingsStep'
-import { productEditDetailsSchema } from '@/types/products/product.schema'
 import type { Product, ProductCreateListingInput, ProductExternalListing } from '@/types/products/product.types'
 import { useProductEditListings } from '../hooks/useProductEditListings'
 import type { ProductEditListingChange } from '../types/productEditListings.types'
@@ -20,8 +18,6 @@ import { ProductEditListingSettings } from './offers/ProductEditListingSettings'
 export function ProductConflictForm({ product, listing }: { product: Product; listing: ProductExternalListing }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [price, setPrice] = useState(product.price ?? '')
-  const [sendCurrentPrice, setSendCurrentPrice] = useState(false)
   const [change, setChange] = useState<ProductEditListingChange>()
   const [invalid, setInvalid] = useState(false)
   const [confirmMissingAllegroDraft, setConfirmMissingAllegroDraft] = useState(false)
@@ -40,24 +36,19 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
     retry: false,
   })
   const account = accounts.data?.find(({ id }) => id === listing.integrationId)
-  const parsed = productEditDetailsSchema.shape.price.safeParse(price)
-  const correctedPrice = parsed.success && (sendCurrentPrice || parsed.data !== Number(product.price)) ? parsed.data : undefined
   const back = `/products/${product.id}`
   const save = useMutation({
     mutationFn: async (settings?: ProductCreateListingInput) => {
-      if (!parsed.success || parsed.data <= 0) throw new Error('Podaj dodatnią cenę z maksymalnie dwoma miejscami po przecinku.')
       if (listing.externalId) {
-        return productApiClient.retryListingUpdate(product.id, listing.id, { price: correctedPrice, input: change?.input })
+        return productApiClient.retryListingUpdate(product.id, listing.id, { input: change?.input })
       }
-      return productApiClient.retryListingDraft(product.id, listing.id, { price: correctedPrice, settings, confirmMissingAllegroDraft })
+      return productApiClient.retryListingDraft(product.id, listing.id, { settings, confirmMissingAllegroDraft })
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(['products', product.id], updated)
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
       const target = updated.externalListings.find(({ id }) => id === listing.id)
-      if (updated.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
-        toast.add({ type: 'error', title: 'Zapisano korektę, ale aktualizacja Bolmy nie powiodła się.', description: updated.bolmaLastError ?? undefined })
-      } else if (target?.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
+      if (target?.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
         toast.add({ type: 'error', title: 'Konflikt nadal występuje.', description: target.lastError ?? undefined })
       } else {
         toast.add({ type: 'success', title: 'Zapisano korektę. Sprawdź status synchronizacji przy ofercie.' })
@@ -73,29 +64,23 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
       <Button nativeButton={false} variant="ghost" size="sm" render={<Link to={back} />}>
         <ArrowLeft aria-hidden="true" /> Wróć do produktu
       </Button>
-      <PageHeader title="Rozwiąż konflikt" description={`${product.sku} · ${listing.integration.name}`} />
+      <PageHeader title={listing.externalId ? 'Popraw ustawienia oferty' : 'Popraw ustawienia szkicu'} description={`${product.sku} · ${listing.integration.name}`} />
       {listing.lastError && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm whitespace-pre-line wrap-anywhere text-destructive">{listing.lastError}</p>}
-      <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
-        <label htmlFor="conflict-price" className="font-medium">Cena brutto produktu (PLN)</label>
-        <Input id="conflict-price" className="max-w-48" inputMode="decimal" value={price} disabled={save.isPending}
-          onChange={(event) => { setPrice(event.target.value); setSendCurrentPrice(false) }} />
-        {listing.externalId && parsed.success && parsed.data === Number(product.price) && <label className="flex items-center gap-2">
-          <Checkbox checked={sendCurrentPrice} disabled={save.isPending} onCheckedChange={setSendCurrentPrice} />
-          Wyślij bieżącą cenę ponownie do tej oferty
-        </label>}
-        <p className="text-muted-foreground">Zmiana ceny obejmie wszystkie powiązane oferty.{product.priceInListingContent && ' Behemot zaktualizuje również cenę w treści ogłoszeń.'} Pozostałe poprawki dotyczą tylko tej oferty.</p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Tutaj zmieniasz ustawienia tylko tej oferty. Cenę, treść i zdjęcia poprawisz w{' '}
+        <Link className="font-medium text-primary underline underline-offset-2" to={`${back}/edit`} replace>edycji produktu</Link>.
+      </p>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {listing.externalId ? <>
         {listing.canRetryUpdate && <p className="text-sm text-muted-foreground">
-          Formularz pokazuje dane z marketplace. Nowa korekta parametrów lub kategorii zastąpi poprzednie niezapisane zmiany tej oferty. Wprowadź wszystkie potrzebne poprawki.
+          Formularz pokazuje dane z marketplace. Behemot połączy poprawki z oczekującymi zmianami. Zmiana kategorii zastąpi parametry poprzedniej kategorii.
         </p>}
         {options.isPending && <p role="status">Wczytywanie danych oferty…</p>}
         {options.error && <p role="alert" className="text-sm text-destructive">{options.error.message}</p>}
         {options.data && <ProductEditListingSettings offers={[options.data]} saving={save.isPending}
           onChange={([next], invalid) => { setChange(next); setInvalid(invalid) }} />}
         {invalid && <p role="alert" className="text-sm text-destructive">Uzupełnij wymagane wartości i granice zakresów.</p>}
-        <Button disabled={save.isPending || invalid || (!change && correctedPrice === undefined)} onClick={() => save.mutate(undefined)}>
+        <Button disabled={save.isPending || invalid || !change} onClick={() => save.mutate(undefined)}>
           {save.isPending ? 'Zapisywanie…' : 'Zapisz korektę i synchronizuj'}
         </Button>
       </> : <>
@@ -107,7 +92,7 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
           <Checkbox checked={confirmMissingAllegroDraft} disabled={save.isPending} onCheckedChange={setConfirmMissingAllegroDraft} />
           Sprawdziłem w Allegro, że oferta o sygnaturze {draft.data.allegroReference} nie istnieje. Pozostaw puste, aby odszukać istniejącą ofertę.
         </label>}
-        {draft.data?.settings && correctedPrice === undefined && (
+        {draft.data?.settings && (
           <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate(undefined)}>
             Ponów z poprzednimi ustawieniami
           </Button>

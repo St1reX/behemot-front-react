@@ -50,7 +50,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const syncing = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
     || product?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const correctionBlocked = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-    ? 'Najpierw ponów aktualizację Bolmy.'
+    ? 'Użyj edycji produktu, aby ponowić również aktualizację Bolmy.'
     : syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : null
   const queryClient = useQueryClient()
   const retryListing = useMutation({
@@ -264,18 +264,17 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                       </ul>
                     )}
                     {product && canEditProduct && canManageListings && (listing.canRetryUpdate || verifyDraft) && listing.integration.isEnabled && (
-                      <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending}
+                      <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || syncing}
                         onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, verifyDraft })}>
                         {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
                         {verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
                       </Button>
                     )}
                     {!product?.deletionStatus && (failed || listing.lastError) && <p className="text-sm text-muted-foreground">
-                      {!listing.integration.isEnabled ? 'Włącz konto integracji, aby ponowić operację.' : canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? <>
+                      {!listing.integration.isEnabled ? 'Włącz konto integracji, aby ponowić operację.' : canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? (
                         <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
-                          state={{ retryListingId: listing.id }}>{listing.externalId ? 'Popraw dane oferty' : 'Popraw i ponów tworzenie szkicu'}</Link>
-                        {' lub poproś administratora o pomoc.'}
-                      </> : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
+                          state={{ retryListingId: listing.id }}>{listing.externalId ? 'Popraw ustawienia oferty' : 'Popraw ustawienia szkicu'}</Link>
+                      ) : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
                     </p>}
                     {(canOpenDetails || listing.externalUrl) && (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

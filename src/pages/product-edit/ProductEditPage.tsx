@@ -50,11 +50,14 @@ export function ProductEditPage() {
   if (product.data.deletionStatus || product.data.isLegacy || !product.data.isManagedByBehemot) return <Navigate to={`/products/${id}`} replace />
   const retryListingId = typeof state?.retryListingId === 'string' ? state.retryListingId : undefined
   const listings = product.data.externalListings
-  if (product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING || product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+  const failed = product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
+  if (product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+    || (failed && !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`))
     || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)) {
     return <Navigate to={`/products/${id}`} replace />
   }
-  if (retryListingId || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)) {
+  if (retryListingId) {
     const target = listings.find(({ id, syncStatus }) => id === retryListingId && syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
     if (!target?.integration.isEnabled || !supportsProductPublication(target.channel)
       || !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) || !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)) {
@@ -62,10 +65,10 @@ export function ProductEditPage() {
     }
     return <ProductConflictForm key={target.id} product={product.data} listing={target} />
   }
-  return <ProductEditForm key={product.data.id} product={product.data} />
+  return <ProductEditForm key={product.data.id} product={product.data} retryFailures={failed} />
 }
 
-function ProductEditForm({ product }: { product: Product }) {
+function ProductEditForm({ product, retryFailures }: { product: Product; retryFailures: boolean }) {
   const [original] = useState(product)
   const heading = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<ProductFormStep>('fitments')
@@ -86,8 +89,8 @@ function ProductEditForm({ product }: { product: Product }) {
     integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
   const listingOptions = useProductEditListings(listings)
   const contentLocked = linked.length !== listings.length
-  const priceLocked = contentLocked || listingOptions.some(({ data }) => !data?.canEditPrice)
-    || original.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const priceLocked = contentLocked || listingOptions.some(({ data, isError }, index) =>
+    !data?.canEditPrice && !(isError && listings[index].syncStatus === INTEGRATION_SYNC_STATUSES.FAILED))
   const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
   listings.forEach((listing, index) => {
     const entry = { listing, query: listingOptions[index] }
@@ -153,7 +156,7 @@ function ProductEditForm({ product }: { product: Product }) {
       const initialDetails = productEditDetailsSchema.safeParse(initialValues)
       const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || added.length > 0
       const photosSettingChanged = includePhotosInDescription !== (original.includePhotosInDescription ?? false)
-      if (bolmaPublication || changes.length || fitmentsChanged || photosSettingChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
+      if (retryFailures || bolmaPublication || changes.length || fitmentsChanged || photosSettingChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
         const updated = await productApiClient.update(original.id, {
           ...data, includePhotosInDescription, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
           bolmaPublication, listingCreation: settings.length ? { integrations: settings, emagTranslations: translations } : undefined,
@@ -202,12 +205,24 @@ function ProductEditForm({ product }: { product: Product }) {
       <div ref={heading} tabIndex={-1} className="outline-none">
         <PageHeader title="Edytuj produkt i oferty" description={original.customName ?? original.title ?? original.sku} />
       </div>
+      {retryFailures && <div role="status" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+        <p className="font-medium">Zapis ponowi również nieudane synchronizacje na włączonych kontach.</p>
+        <p className="text-muted-foreground">Popraw dane wspólne w formularzu produktu. Parametry ofert zmienisz w ostatnim kroku.</p>
+        {original.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED && <p>Bolma · {original.bolmaLastError}</p>}
+        {original.externalListings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).map((listing) => (
+          <p key={listing.id} className="wrap-anywhere">{listing.integration.name} · {listing.externalId ?? 'Szkic'} · {listing.lastError}
+            {!listing.integration.isEnabled && ' Włącz konto, aby ponowić synchronizację.'}</p>
+        ))}
+      </div>}
       <ProductFormProgress step={step} />
       <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => changeStep('details')} />
       {linked.length > 0 && !contentLocked && step === 'details' && (
-        <p className="text-sm text-muted-foreground">Behemot wygeneruje tytuły i opisy dla każdego dopasowania i wyśle zmiany do powiązanych ofert.</p>
+        <p className="text-sm text-muted-foreground">
+          Behemot wygeneruje tytuły i opisy dla każdego dopasowania i wyśle zmiany do powiązanych ofert.
+          {original.priceInListingContent && ' Obecny szablon zawiera cenę produktu.'}
+        </p>
       )}
       {step !== 'fitments' && checkingAccounts && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
         {availableAccounts.isError ? <>

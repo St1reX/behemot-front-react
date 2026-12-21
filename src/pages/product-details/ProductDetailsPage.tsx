@@ -96,6 +96,7 @@ export function ProductDetailsPage() {
   const bolmaFailed = product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
   const syncing = hasPendingProductOperations(product)
   const conflicts = managed && (bolmaFailed || failed > 0)
+  const canRetry = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
     && (product.isLegacy || (!listings.length && !product.bolmaListings.length && !product.deletionStatus)
       || requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`))
@@ -154,7 +155,7 @@ export function ProductDetailsPage() {
           </div>
           {(canEdit || canDelete) && (
             <div className="col-span-full flex flex-wrap gap-2 @3xl:col-span-1 @3xl:justify-end">
-              {canEdit && !deleting && ((managed && syncing) || conflicts
+              {canEdit && !deleting && ((managed && syncing) || (conflicts && !canRetry)
                 ? <Button size="sm" disabled>{syncing ? 'Trwa synchronizacja' : 'Edycja zablokowana'}</Button>
                 : managed
                 ? <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
@@ -189,8 +190,10 @@ export function ProductDetailsPage() {
               Synchronizacja ofert · Potwierdzone {synced} z {listings.length} · W toku {pending} · Błędy {failed}
             </p>}
             {product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING && <p>Trwa aktualizacja Bolmy.</p>}
-            {bolmaFailed && <p className="text-destructive">Ponów aktualizację w sekcji „Katalog Bolmy”.</p>}
-            {failed > 0 && <p className="text-destructive">Przed edycją produktu rozwiąż konflikty przy ofertach poniżej.</p>}
+            {bolmaFailed && <p className="text-destructive">Aktualizacja Bolmy nie powiodła się.</p>}
+            {conflicts && <p>{canRetry && canEdit
+              ? 'Popraw dane w edycji produktu. Zapis ponowi nieudane operacje na włączonych kontach. Możesz też ponowić pojedynczą operację poniżej.'
+              : 'Poproś osobę z uprawnieniami do edycji produktu i integracji o ponowienie synchronizacji.'}</p>}
           </div>
         )}
         <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
