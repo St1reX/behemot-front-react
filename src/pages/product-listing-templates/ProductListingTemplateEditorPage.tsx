@@ -46,7 +46,7 @@ function getTemplateValues(template?: ProductListingTemplate): ProductListingTem
 export function ProductListingTemplateEditorPage() {
   const { id } = useParams()
   const { requirePrivilege } = useAccess()
-  const canEdit = requirePrivilege(`${ENTITIES.PRODUCT_LISTING_TEMPLATE}:${id ? ACTIONS.UPDATE : ACTIONS.CREATE}`)
+  const hasEditAccess = requirePrivilege(`${ENTITIES.PRODUCT_LISTING_TEMPLATE}:${id ? ACTIONS.UPDATE : ACTIONS.CREATE}`)
   const canReadDepartments = requirePrivilege(`${ENTITIES.DEPARTMENT}:${ACTIONS.READ}`)
   const validId = !id || z.uuid().safeParse(id).success
   const template = useQuery({
@@ -58,6 +58,7 @@ export function ProductListingTemplateEditorPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+  const canEdit = hasEditAccess && !template.data?.isAssigned
   const placeholders = useQuery({
     queryKey: ['listing-template-placeholders'],
     queryFn: ({ signal }) => productListingTemplateApiClient.placeholders(signal),
@@ -159,7 +160,9 @@ function TemplateForm({ template, placeholders, departments, canEdit }: {
   return (
     <div className="space-y-6">
       <PageHeader title={template ? canEdit ? 'Edytuj szablon' : 'Podgląd szablonu' : 'Nowy szablon ogłoszenia'}
-        description="Połącz własną treść z danymi produktu. Zmienne zostaną uzupełnione podczas generowania ogłoszenia."
+        description={template?.isAssigned
+          ? 'Szablon jest przypisany do produktów. Edycja i usuwanie będą dostępne po odłączeniu go od wszystkich produktów.'
+          : 'Połącz własną treść z danymi produktu. Zmienne zostaną uzupełnione podczas generowania ogłoszenia.'}
         actions={<FormActions layout="inline" isPending={mutation.isPending}
           onCancel={() => { void navigate('/listing-templates') }}
           cancelLabel={<><ArrowLeft aria-hidden="true" />Wróć do listy</>}

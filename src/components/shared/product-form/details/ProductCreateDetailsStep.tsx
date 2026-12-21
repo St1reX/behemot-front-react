@@ -139,7 +139,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
 
   function renderTextField({ name, label, inputMode }: typeof identificationFields[number] | typeof stockFields[number] | typeof dimensionFields[number]) {
     const error = errors[name]?.message
-    const readOnly = name === 'price' ? priceLocked : linkedOffers || (Boolean(initialValues) && (name === 'quantity' || name === 'sku'))
+    const readOnly = name === 'price' ? priceLocked : linkedOffers || (Boolean(initialValues) && (name === 'quantity' || name === 'sku' || name === 'ean'))
     const fieldId = `create-${name}`
     const description = [readOnly ? `${fieldId}-hint` : null, error ? `${fieldId}-error` : null].filter(Boolean).join(' ')
     return (

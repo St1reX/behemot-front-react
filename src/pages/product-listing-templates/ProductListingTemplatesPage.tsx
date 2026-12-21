@@ -27,6 +27,7 @@ export function ProductListingTemplatesPage() {
   const query = useQuery({
     queryKey: ['product-listing-templates'],
     queryFn: ({ signal }) => productListingTemplateApiClient.list(signal),
+    refetchOnMount: 'always',
     enabled: requirePrivilege(`${ENTITIES.PRODUCT_LISTING_TEMPLATE}:${ACTIONS.READ}`),
     retry: false,
   })
@@ -68,15 +69,16 @@ export function ProductListingTemplatesPage() {
               <TableBody>{filtered.map((template) => <TableRow key={template.id}>
                 <TableCell className="max-w-xs pl-5">
                   <Link to={`/listing-templates/${template.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{template.name}</Link>
+                  {template.isAssigned && <p className="text-xs text-muted-foreground">W użyciu · tylko podgląd</p>}
                 </TableCell>
                 <TableCell>{template.department?.name ?? 'Globalny'}</TableCell>
                 <TableCell className="hidden text-muted-foreground lg:table-cell">{new Date(template.updatedAt).toLocaleDateString('pl-PL')}</TableCell>
                 <TableCell className="pr-5"><div className="flex justify-end gap-1">
                   <Button variant="ghost" size="icon" render={<Link to={`/listing-templates/${template.id}`} />} nativeButton={false}
-                    title={canUpdate ? 'Edytuj' : 'Podgląd'} aria-label={`${canUpdate ? 'Edytuj' : 'Pokaż'} ${template.name}`}>
-                    {canUpdate ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    title={canUpdate && !template.isAssigned ? 'Edytuj' : 'Podgląd'} aria-label={`${canUpdate && !template.isAssigned ? 'Edytuj' : 'Pokaż'} ${template.name}`}>
+                    {canUpdate && !template.isAssigned ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
                   </Button>
-                  {canDelete && <Button type="button" variant="ghost" size="icon" title="Usuń" aria-label={`Usuń ${template.name}`}
+                  {canDelete && !template.isAssigned && <Button type="button" variant="ghost" size="icon" title="Usuń" aria-label={`Usuń ${template.name}`}
                     className="text-destructive hover:text-destructive" onClick={() => setDeleting(template)}><Trash2 aria-hidden="true" /></Button>}
                 </div></TableCell>
               </TableRow>)}</TableBody>
