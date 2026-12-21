@@ -3,6 +3,7 @@ import { ArrowLeft, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
+import { ApiError } from '@/api/errors'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
@@ -23,7 +24,7 @@ import { ProductImage } from './components/product/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
 import { ProductPublication } from './components/offers/publication/ProductPublication'
 import { useProductListingDetails } from './hooks/useProductListingDetails'
-import { formatFitment, formatPrice, supportsProductPublication } from './product.utils'
+import { formatFitment, formatPrice, hasPendingProductOperations, supportsProductPublication } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
@@ -43,10 +44,9 @@ export function ProductDetailsPage() {
     queryFn: ({ signal }) => productApiClient.get(id!, signal),
     enabled: validId,
     retry: false,
-    refetchInterval: ({ state }) => state.data?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-      || state.data?.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) ? 3000 : false,
+    refetchInterval: ({ state }) => !state.error && state.data && hasPendingProductOperations(state.data) ? 3000 : false,
   })
-  const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings)
+  const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings && !query.data?.deletionStatus)
   const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []
   const listingErrors = useQuery({
     queryKey: ['product-listing-errors', id, errors],
@@ -69,7 +69,7 @@ export function ProductDetailsPage() {
     },
   })
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
-  if (query.error && !query.data) return <div className="space-y-3">
+  if (query.error && (!query.data || (query.error instanceof ApiError && query.error.status === 404))) return <div className="space-y-3">
     <p role="alert" className="text-destructive">
       {query.error.message}
     </p>
@@ -88,11 +88,17 @@ export function ProductDetailsPage() {
     supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
   )
   const managed = product.isManagedByBehemot && !product.isLegacy
-  const syncing = managed && (product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING))
-  const conflicts = managed && (product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED))
+  const deleting = Boolean(product.deletionStatus) || deletion.isPending
+  const deletionPending = product.deletionStatus === 'PENDING' || deletion.isPending
+  const failed = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length
+  const pending = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
+  const synced = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED).length
+  const bolmaFailed = product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+  const syncing = hasPendingProductOperations(product)
+  const conflicts = managed && (bolmaFailed || failed > 0)
   const canDelete = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.DELETE}`)
+    && (product.isLegacy || (!listings.length && !product.bolmaListings.length && !product.deletionStatus)
+      || requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`))
   const productName = product.customName ?? product.title ?? product.sku
   const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
   const bolmaCount = product.bolmaListings.length
@@ -148,7 +154,7 @@ export function ProductDetailsPage() {
           </div>
           {(canEdit || canDelete) && (
             <div className="col-span-full flex flex-wrap gap-2 @3xl:col-span-1 @3xl:justify-end">
-              {canEdit && (syncing || conflicts
+              {canEdit && !deleting && ((managed && syncing) || conflicts
                 ? <Button size="sm" disabled>{syncing ? 'Trwa synchronizacja' : 'Edycja zablokowana'}</Button>
                 : managed
                 ? <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
@@ -159,21 +165,34 @@ export function ProductDetailsPage() {
                 </Button>
               )}
               {canDelete && (
-                <Button type="button" variant="destructive" size="sm" onClick={() => {
+                <Button type="button" variant="destructive" size="sm" disabled={syncing || deletionPending} onClick={() => {
                   deletion.reset()
                   setDeletingProductId(product.id)
                 }}>
-                  <Trash2 aria-hidden="true" /> Usuń produkt
+                  <Trash2 aria-hidden="true" /> {deletionPending ? 'Usuwanie…' : deleting ? 'Ponów usuwanie' : 'Usuń produkt'}
                 </Button>
               )}
             </div>
           )}
         </CardContent>
-        {conflicts && <p role="alert" className="border-t px-4 py-3 text-sm text-destructive">
-          {product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-            ? 'Przed edycją produktu ponów aktualizację w sekcji „Katalog Bolmy”.'
-            : 'Przed edycją produktu rozwiąż wszystkie konflikty w sekcji ofert. Możesz ponowić operację lub poprawić dane przy błędnej ofercie.'}
-        </p>}
+        {deleting ? (
+          <div role={deletionPending ? 'status' : 'alert'} className="space-y-1 border-t px-4 py-3 text-sm">
+            <p className="font-medium">{deletionPending ? 'Trwa usuwanie produktu.' : 'Nie zakończono usuwania produktu.'}</p>
+            {!deletionPending && <p className="text-destructive wrap-anywhere">{product.deletionError}</p>}
+            <p>Edycja i publikacja są zablokowane.{!deletionPending && (canDelete
+              ? ' Ponów usuwanie, aby sprawdzić pozostałe powiązania i dokończyć operację.'
+              : ' Poproś osobę z uprawnieniami do usuwania produktu i edycji integracji o dokończenie operacji.')}</p>
+          </div>
+        ) : managed && (syncing || conflicts) && (
+          <div role={conflicts ? 'alert' : 'status'} className="space-y-1 border-t px-4 py-3 text-sm">
+            {(pending > 0 || failed > 0) && <p className="font-medium">
+              Synchronizacja ofert · Potwierdzone {synced} z {listings.length} · W toku {pending} · Błędy {failed}
+            </p>}
+            {product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING && <p>Trwa aktualizacja Bolmy.</p>}
+            {bolmaFailed && <p className="text-destructive">Ponów aktualizację w sekcji „Katalog Bolmy”.</p>}
+            {failed > 0 && <p className="text-destructive">Przed edycją produktu rozwiąż konflikty przy ofertach poniżej.</p>}
+          </div>
+        )}
         <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
           {overviewFields.map(({ label, value }) => (
             <div key={label} className="min-w-0">
@@ -194,7 +213,7 @@ export function ProductDetailsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-4 py-4">
-              {managed ? (
+              {deleting ? null : managed ? (
                 <ProductPublication key={product.id} product={product} listings={listings} canPublish={canPublish}
                   checkingListings={checkingPublication} listingErrors={listingErrors.data} offersRef={offersRef} />
               ) : product.isLegacy ? (
@@ -286,10 +305,10 @@ export function ProductDetailsPage() {
           )}
         </aside>
       </div>
-      {canEdit && editingProductId === product.id && (
+      {canEdit && !deleting && editingProductId === product.id && (
         <ProductDetailsEditorDialog key={product.id} product={product} onClose={() => setEditingProductId(null)} />
       )}
-      {canDelete && deletingProductId === product.id && (
+      {canDelete && deletingProductId === product.id && (!syncing || deletion.isPending) && (
         <ConfirmDialog
           open
           variant="destructive"
@@ -297,12 +316,12 @@ export function ProductDetailsPage() {
           description={product.isLegacy
             ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach i wpisy w Bolmie pozostaną bez zmian.'
             : deleteDescription}
-          confirmLabel={deletion.isError ? 'Ponów usuwanie' : 'Usuń produkt'}
+          confirmLabel={deletion.isError || product.deletionStatus === 'FAILED' ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
           error={deletion.error?.message}
           onOpenChange={(open) => { if (!open) setDeletingProductId(null) }}
-          onConfirm={() => { if (!deletion.isPending) deletion.mutate(product.id) }}
+          onConfirm={() => { if (!deletionPending && !syncing) deletion.mutate(product.id) }}
         />
       )}
     </div>

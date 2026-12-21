@@ -47,7 +47,7 @@ export function ProductEditPage() {
     <Button type="button" variant="outline" onClick={() => { void product.refetch() }}>Ponów odczyt</Button>
   </div>
   if (!product.data) return <ListSkeleton message="Wczytywanie produktu…" />
-  if (product.data.isLegacy || !product.data.isManagedByBehemot) return <Navigate to={`/products/${id}`} replace />
+  if (product.data.deletionStatus || product.data.isLegacy || !product.data.isManagedByBehemot) return <Navigate to={`/products/${id}`} replace />
   const retryListingId = typeof state?.retryListingId === 'string' ? state.retryListingId : undefined
   const listings = product.data.externalListings
   if (product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING || product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED

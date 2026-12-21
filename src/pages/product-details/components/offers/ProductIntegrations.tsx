@@ -42,7 +42,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
   const { requirePrivilege } = useAccess()
   const canReadDetails = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`)
-  const canManageListings = !compact && Boolean(product) && canReadDetails
+  const canManageListings = !compact && Boolean(product) && !product?.deletionStatus && canReadDetails
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canEditProduct = Boolean(product?.isManagedByBehemot && !product.isLegacy)
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
@@ -152,7 +152,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       const imported = synced && offers.every((listing) => listing.lastSyncedContentVersion === null && listing.lastImportedAt !== null)
       const pending = offers.some((listing) => listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       const Icon = failed ? TriangleAlert : pending ? Clock3 : synced ? CircleCheck : CircleDashed
-      const label = failed ? 'Błąd synchronizacji' : pending ? 'Synchronizacja w toku' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
+      const label = failed && offers.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
+        ? 'Częściowa synchronizacja. Sprawdź błędy ofert.' : failed ? 'Błąd synchronizacji' : pending ? 'Synchronizacja w toku' : imported ? 'Pobrano / powiązano' : synced ? 'Synchronizacja zakończona' : offers.length ? 'Powiązane oferty' : 'Brak ofert'
       const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
 
       if (compact) {
@@ -216,12 +217,12 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                   return true
                 }) : []
                 const status = details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
+                const syncLabel = listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+                  ? listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
+                  : !failed ? null : listing.canRetryUpdate ? 'Błąd aktualizacji oferty'
+                    : verifyDraft ? 'Błąd potwierdzenia szkicu' : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
                 let statusLabel = LISTING_PUBLICATION_STATUS_LABELS[status]
-                if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) statusLabel = listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
-                else if (failed && listing.canRetryUpdate) statusLabel = 'Błąd aktualizacji oferty'
-                else if (verifyDraft) statusLabel = 'Błąd potwierdzenia szkicu'
-                else if (failed && !listing.externalId) statusLabel = 'Błąd utworzenia szkicu'
-                else if (details?.isFetching) statusLabel = 'Sprawdzanie…'
+                if (details?.isFetching) statusLabel = 'Sprawdzanie…'
                 else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
                 else if (details?.isError) statusLabel = 'Status niepotwierdzony'
                 else if (awaitingDeactivation) statusLabel = 'Zlecono dezaktywację'
@@ -234,14 +235,15 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         {fitments && <p className="text-sm text-muted-foreground wrap-anywhere">{fitments}</p>}
                         <p className="text-xs text-muted-foreground wrap-anywhere">ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
                       </div>
-                      <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[status])}>
+                      {listing.externalId && <span className={cn('rounded-md px-2 py-1 text-xs font-medium', LISTING_PUBLICATION_STATUS_CLASSES[status])}>
                         {statusLabel}
-                      </span>
+                      </span>}
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
                       <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
                       {listing.lastSyncedAt && <p>Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}</p>}
                     </div>
+                    {syncLabel && <p className={cn('text-sm font-medium', failed ? 'text-destructive' : 'text-muted-foreground')}>{syncLabel}</p>}
                     {listing.lastError && <ProductIntegrationError message={listing.lastError} translation={listingErrors?.[listing.id]} />}
                     {details?.error && !details.isFetching && (
                       <div className="space-y-2">
@@ -268,10 +270,10 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         {verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
                       </Button>
                     )}
-                    {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
-                      {canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? <>
+                    {!product?.deletionStatus && (failed || listing.lastError) && <p className="text-sm text-muted-foreground">
+                      {!listing.integration.isEnabled ? 'Włącz konto integracji, aby ponowić operację.' : canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? <>
                         <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
-                          state={{ retryListingId: listing.id }}>Rozwiąż konflikt</Link>
+                          state={{ retryListingId: listing.id }}>{listing.externalId ? 'Popraw dane oferty' : 'Popraw i ponów tworzenie szkicu'}</Link>
                         {' lub poproś administratora o pomoc.'}
                       </> : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
                     </p>}
@@ -410,8 +412,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
         })} />
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
-      allowPublication={!product?.isManagedByBehemot || product.isLegacy || !supportsProductPublication(selectedListing.channel)}
-      allowEdit={!product?.isManagedByBehemot || product.isLegacy}
+      allowPublication={!product?.deletionStatus && (!product?.isManagedByBehemot || product.isLegacy || !supportsProductPublication(selectedListing.channel))}
+      allowEdit={!product?.deletionStatus && (!product?.isManagedByBehemot || product.isLegacy)}
       onClose={() => setSelectedListingId(null)} />}
   </>
 }

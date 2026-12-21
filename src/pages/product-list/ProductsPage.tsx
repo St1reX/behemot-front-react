@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ProductImage } from '@/pages/product-details/components/product/ProductImage'
 import { ProductIntegrations } from '@/pages/product-details/components/offers/ProductIntegrations'
 import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
-import { formatFitment, formatPrice } from '@/pages/product-details/product.utils'
+import { formatFitment, formatPrice, hasPendingProductOperations } from '@/pages/product-details/product.utils'
 
 export function ProductsPage() {
   const { requirePrivilege } = useAccess()
@@ -26,7 +26,12 @@ export function ProductsPage() {
   const [channel, setChannel] = useState('')
   const [stock, setStock] = useState('')
   const [page, setPage] = useState(1)
-  const query = useQuery({ queryKey: ['products'], queryFn: ({ signal }) => productApiClient.list(signal), retry: false })
+  const query = useQuery({
+    queryKey: ['products'],
+    queryFn: ({ signal }) => productApiClient.list(signal),
+    retry: false,
+    refetchInterval: ({ state }) => !state.error && state.data?.some(hasPendingProductOperations) ? 5000 : false,
+  })
   const products = query.data ?? []
   const phrase = search.trim().toLocaleLowerCase('pl-PL')
   const filtered = products.filter((product) => {
@@ -118,7 +123,13 @@ export function ProductsPage() {
                     </p>
                   </TableCell>
                   <TableCell className="min-w-44 pl-4">
-                    <ProductIntegrations listings={product.externalListings} compact />
+                    {product.deletionStatus === 'PENDING' ? <p role="status">Usuwanie…</p>
+                      : product.deletionStatus === 'FAILED' ? <p className="text-destructive">Usuwanie do ponowienia</p>
+                        : <>
+                          <ProductIntegrations listings={product.externalListings} compact />
+                          {product.bolmaSyncStatus === 'FAILED' && <p className="text-xs text-destructive">Błąd aktualizacji Bolmy</p>}
+                          {product.bolmaSyncStatus === 'PENDING' && <p className="text-xs text-muted-foreground">Aktualizacja Bolmy…</p>}
+                        </>}
                   </TableCell>
                 </TableRow>)}
               </TableBody>

@@ -31,6 +31,7 @@ export function ProductPublication({ product, listings: externalListings, canPub
   const visible = candidates.length > 0 && visibleCount === candidates.length
   const syncPending = !visible && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const issues = publication.data ?? []
+  const publishing = publication.variables?.status === STATUSES.ACTIVE
   const showDialog = issues.length > 0 || publication.isError
 
   if (!listings.length && !showDialog) return null
@@ -58,9 +59,10 @@ export function ProductPublication({ product, listings: externalListings, canPub
       <Dialog open={showDialog} onOpenChange={(open) => { if (!open) publication.reset() }}>
         <DialogContent finalFocus={offersRef} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader className="pr-8">
-            <DialogTitle>Problemy przy zmianie widoczności ofert</DialogTitle>
+            <DialogTitle>{publishing ? 'Nie udało się opublikować wszystkich ofert' : 'Nie udało się wyłączyć wszystkich ofert'}</DialogTitle>
             <DialogDescription>
-              Sprawdź komunikaty poszczególnych kont przed ponowieniem.
+              {issues.length > 0 && `Wymaga uwagi ${issues.length} z ${publication.variables?.listings.length} ofert. `}
+              Sprawdź komunikaty przy kontach przed ponowieniem.
             </DialogDescription>
           </DialogHeader>
           {publication.error && <p role="alert" className="text-sm text-destructive">{publication.error.message}</p>}
@@ -88,6 +90,15 @@ export function ProductPublication({ product, listings: externalListings, canPub
             </ul>
           </div>}
           <DialogFooter>
+            {canPublish && issues.length > 0 && publication.variables && <Button type="button" variant="outline"
+              disabled={checkingListings || syncPending}
+              onClick={() => {
+                const remaining = listings.filter(({ id }) => issues.some(({ listing }) => listing.id === id))
+                if (remaining.length && publication.variables) publication.mutate({ listings: remaining, status: publication.variables.status })
+                else publication.reset()
+              }}>
+              {publishing ? 'Ponów publikację' : 'Ponów wyłączenie'}
+            </Button>}
             <Button type="button" onClick={() => publication.reset()}>Przejdź do ofert</Button>
           </DialogFooter>
         </DialogContent>

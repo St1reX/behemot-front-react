@@ -49,7 +49,7 @@ export function ProductBolmaListings({ product }: { product: Product }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {managed && <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
+        {managed && !product.deletionStatus && <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
           {retry.isPending || product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
             ? <p role="status">Trwa aktualizacja wpisów Bolmy…</p>
             : product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
