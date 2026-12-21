@@ -6,10 +6,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES as STATUSES } from '@/constants/listingPublicationStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
 import { useProductListingPublication } from '../../../hooks/useProductListingPublication'
-import { formatFitment } from '../../../product.utils'
+import { formatFitment, getListingActivationError } from '../../../product.utils'
 import { ProductIntegrationError } from '../ProductIntegrationError'
 
 export function ProductPublication({ product, listings: externalListings, canPublish, checkingListings, offersRef, listingErrors }: {
@@ -23,13 +23,16 @@ export function ProductPublication({ product, listings: externalListings, canPub
   const switchId = useId()
   const publication = useProductListingPublication(product.id)
   const listings = externalListings.filter(({ channel }) => PRODUCT_PUBLICATION_CHANNELS.has(channel))
-  const candidates = listings.filter(({ integration, externalId, syncStatus, publicationStatus, channel, lastError }) =>
-    integration.isEnabled && externalId && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING
-    && (publicationStatus === STATUSES.ACTIVE || (!lastError && syncStatus !== INTEGRATION_SYNC_STATUSES.FAILED
-      && !(channel === CHANNELS.ERLI && publicationStatus === STATUSES.ENDED))))
-  const visibleCount = candidates.filter(({ publicationStatus }) => publicationStatus === STATUSES.ACTIVE).length
-  const visible = candidates.length > 0 && visibleCount === candidates.length
-  const syncPending = !visible && listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const linked = listings.filter(({ externalId }) => externalId)
+  const activeCount = linked.filter(({ publicationStatus }) => publicationStatus === STATUSES.ACTIVE).length
+  const allActive = activeCount > 0 && activeCount === listings.length
+  const canDeactivate = linked.some(({ integration, syncStatus, publicationStatus }) =>
+    integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && publicationStatus === STATUSES.ACTIVE)
+  const canActivate = linked.some((listing) => !getListingActivationError(listing))
+  const syncPending = listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const busy = publication.isPending || checkingListings
+  const activationHint = syncPending ? 'Trwa synchronizacja ofert.'
+    : canActivate ? 'Włącz, aby aktywować pozostałe dostępne oferty.' : 'Brak ofert gotowych do aktywacji.'
   const issues = publication.data ?? []
   const publishing = publication.variables?.status === STATUSES.ACTIVE
   const showDialog = issues.length > 0 || publication.isError
@@ -41,32 +44,33 @@ export function ProductPublication({ product, listings: externalListings, canPub
       {canPublish && listings.length > 0 && <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 sm:p-4">
         <Eye className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
-          <label htmlFor={switchId} className="font-semibold">Widoczność ofert</label>
+          <label htmlFor={switchId} className="font-semibold">Aktywność ofert</label>
           <p id={`${switchId}-status`} role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            {publication.isPending ? <><Spinner className="shrink-0 text-primary" aria-hidden="true" /> Sprawdzanie i zmiana widoczności…</>
-              : checkingListings ? 'Sprawdzanie bieżącej widoczności…'
-                : visible ? 'Wszystkie dostępne oferty są widoczne.'
-                  : visibleCount ? `Widoczność mieszana. Aktywne oferty: ${visibleCount} z ${candidates.length}. Włączenie aktywuje pozostałe.`
-                    : syncPending ? 'Poczekaj na zakończenie synchronizacji ofert.'
-                      : candidates.length ? 'Oferty są ukryte. Włącz widoczność, aby je opublikować.'
-                        : 'Brak ofert gotowych do zmiany widoczności.'}
+            {publication.isPending ? <><Spinner className="shrink-0 text-primary" aria-hidden="true" /> {publishing ? 'Aktywowanie ofert…' : 'Dezaktywowanie ofert…'}</>
+              : checkingListings ? 'Sprawdzanie statusów ofert…'
+                : allActive ? 'Wszystkie oferty są aktywne.'
+                  : `Aktywne oferty: ${activeCount} z ${listings.length}. ${activationHint}`}
           </p>
+          {!allActive && canDeactivate && <Button type="button" size="sm" variant="outline" disabled={busy}
+            onClick={() => publication.mutate({ listings: linked, status: STATUSES.ENDED })}>
+            Dezaktywuj wszystkie
+          </Button>}
         </div>
-        <Switch id={switchId} checked={visible} aria-describedby={`${switchId}-status`}
-          disabled={!candidates.length || publication.isPending || checkingListings || syncPending}
-          onCheckedChange={(checked) => publication.mutate({ listings, status: checked ? STATUSES.ACTIVE : STATUSES.ENDED })} />
+        <Switch id={switchId} checked={allActive} aria-describedby={`${switchId}-status`}
+          disabled={busy || (allActive ? !canDeactivate : !canActivate || syncPending)}
+          onCheckedChange={(checked) => publication.mutate({ listings: checked ? listings : linked, status: checked ? STATUSES.ACTIVE : STATUSES.ENDED })} />
       </div>}
       <Dialog open={showDialog} onOpenChange={(open) => { if (!open) publication.reset() }}>
         <DialogContent finalFocus={offersRef} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader className="pr-8">
             <DialogTitle>{publishing ? 'Nie udało się opublikować wszystkich ofert' : 'Nie udało się wyłączyć wszystkich ofert'}</DialogTitle>
             <DialogDescription>
-              {issues.length > 0 && `Wymaga uwagi ${issues.length} z ${publication.variables?.listings.length} ofert. `}
+              {issues.length > 0 && publication.variables && `Oferty w oczekiwanym stanie: ${publication.variables.listings.length - issues.length} z ${publication.variables.listings.length}. Wymagają uwagi: ${issues.length}. `}
               Sprawdź komunikaty przy kontach przed ponowieniem.
             </DialogDescription>
           </DialogHeader>
           {publication.error && <p role="alert" className="text-sm text-destructive">{publication.error.message}</p>}
-          {product.listingContentError && <div role="alert" className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          {publishing && product.listingContentError && <div role="alert" className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
             <p className="font-semibold text-destructive">Popraw dane używane w szablonie ogłoszenia</p>
             <p className="whitespace-pre-line wrap-anywhere">{product.listingContentError}</p>
           </div>}
@@ -91,7 +95,7 @@ export function ProductPublication({ product, listings: externalListings, canPub
           </div>}
           <DialogFooter>
             {canPublish && issues.length > 0 && publication.variables && <Button type="button" variant="outline"
-              disabled={checkingListings || syncPending}
+              disabled={checkingListings || (publishing && syncPending)}
               onClick={() => {
                 const remaining = listings.filter(({ id }) => issues.some(({ listing }) => listing.id === id))
                 if (remaining.length && publication.variables) publication.mutate({ listings: remaining, status: publication.variables.status })

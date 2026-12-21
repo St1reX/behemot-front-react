@@ -2,25 +2,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES as STATUSES } from '@/constants/listingPublicationStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceListingPublication, MarketplaceListingPublicationTarget } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductExternalListing } from '@/types/products/product.types'
+import { getListingActivationError } from '../product.utils'
 
 export function useProductListingPublication(productId: string) {
   const queryClient = useQueryClient()
 
   async function changeListing(listing: ProductExternalListing, target: MarketplaceListingPublicationTarget) {
-    const { id, integrationId, integration, channel, publicationStatus, externalId, syncStatus, lastError } = listing
+    const { id, integrationId, integration, externalId, syncStatus, lastError } = listing
     const publish = target === STATUSES.ACTIVE
     if (!publish && !externalId) return
-    if (!integration.isEnabled) {
-      if (!publish && (publicationStatus === STATUSES.INACTIVE || publicationStatus === STATUSES.ENDED)) return
-      return 'Włącz konto integracji, aby zmienić widoczność tej oferty.'
-    }
-    if (publish && (syncStatus === INTEGRATION_SYNC_STATUSES.FAILED || lastError)) {
-      return lastError ?? 'Popraw błąd synchronizacji tej oferty przed publikacją.'
-    }
-    if (!externalId) return 'Oferta wymaga utworzenia szkicu przed publikacją.'
+    if (!integration.isEnabled) return 'Włącz konto integracji, aby potwierdzić status tej oferty.'
+    if (!externalId) return lastError || 'Oferta wymaga utworzenia szkicu przed publikacją.'
     if (syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) return 'Poczekaj na zakończenie synchronizacji tej oferty.'
 
     const queryKey = ['marketplace-listing-publication', integrationId, id]
@@ -57,21 +51,23 @@ export function useProductListingPublication(productId: string) {
 
     try {
       const current = await waitForStatus(await read(queryClient.getQueryData<MarketplaceListingPublication>(queryKey)?.operationId ?? undefined))
-      if (current.error && (publish || current.operationId || current.publicationStatus === STATUSES.ACTIVATING)) return current.error
+      if (current.error && (current.operationId || current.publicationStatus === STATUSES.ACTIVATING)) return current.error
       if (reachedTarget(current.publicationStatus)) return
+      if (current.error && publish) return current.error
       if (current.publicationStatus === null || current.publicationStatus === STATUSES.UNKNOWN) {
-        return 'Nie udało się potwierdzić aktualnej widoczności. Sprawdź status oferty w integracji.'
+        return current.error || 'Nie udało się potwierdzić statusu oferty. Sprawdź ją w integracji.'
       }
-      if (publish && channel === CHANNELS.ERLI && current.publicationStatus === STATUSES.ENDED) {
-        return 'Sprawdź ofertę w ERLI. Zarchiwizowanej oferty nie można aktywować.'
+      if (publish) {
+        const activationError = getListingActivationError(listing, current.publicationStatus)
+        if (activationError) return activationError
       }
       const response = await marketplaceOffersApiClient.setListingPublication(integrationId, id, target)
       queryClient.setQueryData(queryKey, response)
       const result = await waitForStatus(response)
       if (result.error) return result.error
-      if (!reachedTarget(result.publicationStatus)) return 'Integracja nie potwierdziła zmiany widoczności. Sprawdź aktualny status oferty.'
+      if (!reachedTarget(result.publicationStatus)) return 'Integracja nie potwierdziła zmiany statusu oferty.'
     } catch (error) {
-      return error instanceof Error ? error.message : 'Nie udało się potwierdzić widoczności oferty.'
+      return error instanceof Error ? error.message : 'Nie udało się potwierdzić statusu oferty.'
     } finally {
       void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
     }

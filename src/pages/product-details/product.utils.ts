@@ -1,10 +1,28 @@
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
+import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
+import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { Product, ProductExternalListing, ProductFitment } from '@/types/products/product.types'
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types'
 
 export function hasPendingProductOperations(product: Product) {
   return product.deletionStatus === 'PENDING' || product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
     || product.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+}
+
+export function getListingActivationError(listing: ProductExternalListing, status = listing.publicationStatus) {
+  if (!listing.integration.isEnabled) return 'Włącz konto integracji, aby aktywować ofertę.'
+  if (!listing.externalId) return listing.lastError || 'Oferta wymaga utworzenia szkicu przed publikacją.'
+  if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) return 'Poczekaj na zakończenie synchronizacji tej oferty.'
+  if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED || listing.lastError) {
+    return listing.lastError || 'Popraw błąd synchronizacji tej oferty przed publikacją.'
+  }
+  if (status === LISTING_PUBLICATION_STATUSES.ENDED && listing.channel === MARKETPLACE_INTEGRATION_CHANNELS.ERLI) {
+    return 'Zarchiwizowanej oferty ERLI nie można aktywować.'
+  }
+  if (status !== LISTING_PUBLICATION_STATUSES.INACTIVE && status !== LISTING_PUBLICATION_STATUSES.ENDED) {
+    return 'Aktualny status oferty nie pozwala na aktywację.'
+  }
+  return null
 }
 
 export function formatPrice(price: string | number | null) {
