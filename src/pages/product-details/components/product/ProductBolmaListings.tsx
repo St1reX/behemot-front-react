@@ -25,7 +25,7 @@ export function ProductBolmaListings({ product }: { product: Product }) {
     onError: () => { void queryClient.invalidateQueries({ queryKey: ['products', product.id] }) },
     retry: false,
   })
-  const canLoadCategories = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`)
+  const canLoadCategories = (requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.CREATE}`) || requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`))
     && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
   // The endpoint returns the entire catalogue for any one model.
   const vehicle = product.productFitments.find(({ carModel }) => carModel)

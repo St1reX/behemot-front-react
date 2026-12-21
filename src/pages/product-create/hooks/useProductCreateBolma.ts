@@ -4,7 +4,7 @@ import { productApiClient } from '@/api/products/ProductApiClient'
 import type { ProductBolmaPublication, ProductBolmaSelection, ProductCreateFitment } from '@/types/products/product.types'
 import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
 
-export function useProductCreateBolma(fitments: ProductCreateFitment[], enabled: boolean) {
+export function useProductCreateBolma(fitments: ProductCreateFitment[], enabled: boolean, reserved: string[] = []) {
   const [selections, setSelections] = useState(new Map<string, ProductBolmaSelection>())
   const queries = useQueries({
     queries: fitments.map(({ model, generation }) => ({
@@ -25,10 +25,10 @@ export function useProductCreateBolma(fitments: ProductCreateFitment[], enabled:
   }
 
   // Reserve manual choices before assigning automatic matches in fitment order.
-  const owners = new Map<string, string>()
+  const owners = new Map<string, string>(reserved.map((categoryId) => [categoryId, '']))
   for (const { id } of fitments) {
     const selection = selections.get(id)
-    if (selection && 'categoryId' in selection && selection.categoryId) owners.set(selection.categoryId, id)
+    if (selection && 'categoryId' in selection && selection.categoryId && !owners.has(selection.categoryId)) owners.set(selection.categoryId, id)
   }
   queries.forEach(({ data }, index) => {
     const id = fitments[index].id

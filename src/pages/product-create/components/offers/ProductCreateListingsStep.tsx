@@ -17,7 +17,8 @@ import { ProductCreateListingSettings } from './ProductCreateListingSettings'
 const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
 const bolmaMeasurementsSchema = productCreateDetailsSchema.pick({ length: true, weight: true })
 
-export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [], primaryId, details, onPhotosSettingChange, onBack, onSave, saving, retrySettings }: {
+export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [],
+  primaryId, details, onPhotosSettingChange, onBack, onSave, saving, retrySettings, edit }: {
   active: boolean
   integrations: MarketplaceIntegrationListItem[]
   canCreateDrafts: boolean
@@ -26,17 +27,17 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   onBack: () => void
   onSave: (integrations: ProductCreateListingInput[], bolmaPublication?: ProductBolmaPublication) => void
   saving: boolean
-} & ({
-  retrySettings?: undefined
-  includePhotosInDescription: boolean
-  fitments: ProductCreateFitment[]
-  onPhotosSettingChange: (value: boolean) => void
-} | {
-  retrySettings: ProductCreateListingInput | null
-  includePhotosInDescription?: never
-  fitments?: never
-  onPhotosSettingChange?: never
-})) {
+  retrySettings?: ProductCreateListingInput | null
+  includePhotosInDescription?: boolean
+  fitments?: ProductCreateFitment[]
+  onPhotosSettingChange?: (value: boolean) => void
+  edit?: {
+    reservedCategories: string[]
+    defaults: Map<string, ProductCreateOfferSettings>
+    blocked: boolean
+    missingModel: boolean
+  }
+}) {
   const queryClient = useQueryClient()
   const [drafts, setDrafts] = useState(() => new Map<string, ProductCreateOfferSettings>(retrySettings ? [[retrySettings.integrationId, {
     category: { id: retrySettings.categoryId, name: retrySettings.categoryId, leaf: true },
@@ -46,10 +47,12 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const [shippingRates, setShippingRates] = useState(() => new Map<string, string>(retrySettings?.shippingRateId
     ? [[retrySettings.integrationId, retrySettings.shippingRateId]] : []))
   const [settingsError, setSettingsError] = useState<string>()
-  const [publishToBolma, setPublishToBolma] = useState(false)
+  const [addToBolma, setAddToBolma] = useState(false)
+  const bolmaEnabled = Boolean(edit?.reservedCategories.length)
+  const publishToBolma = canCreateDrafts && (addToBolma || bolmaEnabled) && fitments.length > 0
   const [bolmaLength, setBolmaLength] = useState<string>()
   const [bolmaWeight, setBolmaWeight] = useState<string>()
-  const bolma = useProductCreateBolma(fitments, active && canCreateDrafts && publishToBolma)
+  const bolma = useProductCreateBolma(fitments, active && publishToBolma, edit?.reservedCategories)
   const entries = bolma.rows.flatMap(({ publication }) => publication ? [publication] : [])
   const incomplete = bolma.rows.find((row) => !row.publication)
   const length = bolmaLength ?? String(details?.length ?? '')
@@ -67,7 +70,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   function save() {
     setSettingsError(undefined)
     let bolmaPublication: ProductBolmaPublication | undefined
-    if (canCreateDrafts && publishToBolma) {
+    if (publishToBolma) {
       if (incomplete || !entries.length) return
       const measurements = bolmaMeasurementsSchema.safeParse({ length, weight })
       if (!measurements.success) {
@@ -78,7 +81,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
     }
     const offers: ProductCreateListingInput[] = []
     for (const { id, name, requiresListingShippingRate } of integrations) {
-      const { category, parameterValues } = drafts.get(id) ?? emptySettings
+      const { category, parameterValues } = drafts.get(id) ?? edit?.defaults.get(id) ?? emptySettings
       if (!category) {
         showAccountError(id, `Wybierz kategorię oferty dla konta „${name}”.`)
         return
@@ -121,10 +124,10 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
 
   return (
     <div hidden={!active} className="space-y-4">
-      {retrySettings === undefined && <Card className="gap-0 py-0">
+      {retrySettings === undefined && (!edit || canCreateDrafts) && <Card className="gap-0 py-0">
         <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Opcje publikacji</CardTitle></CardHeader>
         <CardContent className="space-y-3 py-4">
-          <div className="flex items-start gap-2">
+          {onPhotosSettingChange && <div className="flex items-start gap-2">
             <Checkbox id="include-photos-in-description" checked={includePhotosInDescription} onCheckedChange={onPhotosSettingChange}
               aria-describedby="include-photos-in-description-hint" className="mt-0.5" />
             <div className="space-y-1">
@@ -133,15 +136,17 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
                 Na Allegro i ERLI zdjęcia pojawią się pod opisem, jedno po drugim.
               </p>
             </div>
-          </div>
-          {canCreateDrafts && <div className="flex items-start gap-2">
-            <Checkbox id="publish-to-bolma" checked={publishToBolma} disabled={saving}
-              onCheckedChange={(checked) => { setPublishToBolma(checked); setSettingsError(undefined) }} />
-            <label htmlFor="publish-to-bolma" className="text-sm font-medium">Dodaj produkt do katalogu Bolmy</label>
           </div>}
+          {canCreateDrafts && <div className="flex items-start gap-2">
+            <Checkbox id="publish-to-bolma" checked={bolmaEnabled || addToBolma} disabled={saving || bolmaEnabled || !fitments.length || edit?.missingModel}
+              onCheckedChange={(checked) => { setAddToBolma(checked); setSettingsError(undefined) }} />
+            <label htmlFor="publish-to-bolma" className="text-sm font-medium">{bolmaEnabled ? 'Produkt jest w katalogu Bolmy' : 'Dodaj produkt do katalogu Bolmy'}</label>
+          </div>}
+          {edit?.missingModel && <p className="text-sm text-muted-foreground">Bolma wymaga modelu dla każdego dopasowania bez wpisu.</p>}
+          {edit && publishToBolma && <p className="text-sm text-muted-foreground">Wybierz kategorie dla wszystkich dopasowań bez wpisu. Po zapisaniu nie można wyłączyć Bolmy.</p>}
         </CardContent>
       </Card>}
-      {canCreateDrafts && publishToBolma && (
+      {publishToBolma && (
         <Card className="gap-0 py-0">
           <CardHeader className="border-b bg-muted/40 py-3">
             <CardTitle className="flex flex-wrap items-center justify-between gap-2">
@@ -214,7 +219,10 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
             ))}
           </CardContent>
           <CardContent className="space-y-3 border-t py-4">
-            <p className="text-sm font-medium">Długość i waga dla wszystkich wpisów</p>
+            <p className="text-sm font-medium">Długość i waga dla {bolmaEnabled ? 'nowych' : 'wszystkich'} wpisów</p>
+            {bolmaEnabled && <p className="text-sm text-muted-foreground">
+              Jeśli zmieniasz też długość lub wagę w danych produktu, podana tutaj wartość zmienionego pola trafi do wszystkich wpisów w Bolmie.
+            </p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm font-medium">Długość (cm)
                 <Input inputMode="decimal" value={length} disabled={saving} onChange={(event) => setBolmaLength(event.target.value)} />
@@ -226,25 +234,25 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
           </CardContent>
         </Card>
       )}
-      {!canCreateDrafts && <p className="text-sm text-muted-foreground">Masz możliwość zapisania produktu w Behemocie. Tworzenie szkiców wymaga uprawnień do integracji.</p>}
-      {canCreateDrafts && integrations.length === 0 && (
+      {!edit && !canCreateDrafts && <p className="text-sm text-muted-foreground">Masz możliwość zapisania produktu w Behemocie. Tworzenie szkiców wymaga uprawnień do integracji.</p>}
+      {!edit && canCreateDrafts && integrations.length === 0 && (
         <p className="text-sm text-muted-foreground">Brak włączonych kont Allegro, ERLI lub eMAG.</p>
       )}
       {integrations.map((integration, index) => (
         <ProductCreateListingSettings key={integration.id} integration={integration} active={active}
           open={accountOpen.get(integration.id) ?? (index === 0)} onOpenChange={(open) => changeAccountOpen(integration.id, open)}
-          settings={drafts.get(integration.id) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(integration.id, value))}
+          settings={drafts.get(integration.id) ?? edit?.defaults.get(integration.id) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(integration.id, value))}
           shippingRate={shippingRates.get(integration.id) ?? ''}
           onShippingRateChange={(value) => setShippingRates((current) => new Map(current).set(integration.id, value))} />
       ))}
-      {canCreateDrafts && publishToBolma && incomplete && <p role="status" className="text-sm text-muted-foreground">
+      {publishToBolma && incomplete && <p role="status" className="text-sm text-muted-foreground">
         {incomplete.query.isPending ? 'Wczytywanie kategorii Bolmy…' : `Uzupełnij kategorię Bolmy dla pojazdu ${incomplete.label}.`}
       </p>}
       {settingsError && <p role="alert" className="text-sm text-destructive">{settingsError}</p>}
       <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onBack} disabled={saving}><ArrowLeft aria-hidden="true" /> {retrySettings === undefined ? 'Wróć do danych produktu' : 'Wróć do produktu'}</Button>
-        <Button type="button" onClick={save} disabled={saving || (canCreateDrafts && publishToBolma && (Boolean(incomplete) || !entries.length))}>
-          {saving ? 'Zapisywanie…' : retrySettings !== undefined ? 'Zapisz i ponów tworzenie szkicu' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : 'Zapisz produkt'}
+        <Button type="button" onClick={save} disabled={saving || edit?.blocked || (publishToBolma && (Boolean(incomplete) || !entries.length))}>
+          {saving ? 'Zapisywanie…' : retrySettings !== undefined ? 'Zapisz i ponów tworzenie szkicu' : integrations.length ? 'Zapisz produkt i przygotuj szkice' : edit ? 'Zapisz produkt i oferty' : 'Zapisz produkt'}
         </Button>
       </div>
     </div>

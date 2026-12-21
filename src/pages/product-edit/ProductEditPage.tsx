@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, ChevronDown, Save, Store } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ChevronDown, Store } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
+import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
 import { ProductCreateDetailsStep } from '@/components/shared/product-form/details/ProductCreateDetailsStep'
@@ -21,8 +22,9 @@ import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNEL
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
 import { supportsProductPublication } from '@/pages/product-details/product.utils'
+import { ProductCreateListingsStep } from '@/pages/product-create/components/offers/ProductCreateListingsStep'
 import { productEditDetailsSchema, type ProductCreateDetails, type ProductCreateDetailsForm } from '@/types/products/product.schema'
-import type { Product, ProductCreateFitment, ProductExternalListing, ProductUpdateInput } from '@/types/products/product.types'
+import type { Product, ProductBolmaPublication, ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings, ProductExternalListing, ProductUpdateInput } from '@/types/products/product.types'
 import { ProductEditListingSettings } from './components/offers/ProductEditListingSettings'
 import { useProductEditListings } from './hooks/useProductEditListings'
 import type { ProductEditListingChange, ProductEditListingOptions } from './types/productEditListings.types'
@@ -72,6 +74,7 @@ function ProductEditForm({ product }: { product: Product }) {
   ))
   const [primaryId, setPrimaryId] = useState(original.primaryFitment?.id)
   const [details, setDetails] = useState<ProductCreateDetails>()
+  const [translations, setTranslations] = useState<ProductCreateEmagTranslation[]>()
   const [listingChanges, setListingChanges] = useState(new Map<string, { changes: ProductEditListingChange[]; invalid: boolean }>())
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -92,6 +95,33 @@ function ProductEditForm({ product }: { product: Product }) {
   })
   const lockedIds = new Set(original.productFitments.map(({ id }) => id))
   const brandFitments = original.productFitments.filter(({ carModel }) => !carModel)
+  const added = fitments.filter(({ id }) => !lockedIds.has(id))
+  const linkedToBolma = new Set(original.bolmaListings.flatMap(({ fitmentIds }) => fitmentIds))
+  const missingBolma = fitments.filter(({ id }) => !linkedToBolma.has(id))
+  const missingModel = brandFitments.some(({ id }) => !linkedToBolma.has(id))
+  const availableAccounts = useQuery({
+    queryKey: ['marketplaceIntegrations'],
+    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
+    enabled: canEditOffers && added.length > 0,
+    retry: false,
+  })
+  const integrations = added.length && canEditOffers
+    ? availableAccounts.data?.filter(({ isEnabled, channel }) => isEnabled && supportsProductPublication(channel)) ?? [] : []
+  const incomplete = integrations.filter(({ publicationDefaultsConfigured }) => publicationDefaultsConfigured === false)
+  const hasEmag = integrations.some(({ channel }) => channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG)
+  const checkingAccounts = added.length > 0 && canEditOffers && (availableAccounts.isFetching || !availableAccounts.isSuccess)
+  const defaults = new Map<string, ProductCreateOfferSettings>()
+  for (const { id } of integrations) {
+    const offers = accounts.get(id)?.map(({ query }) => query.data) ?? []
+    const first = offers[0]
+    if (!first?.category || !offers.every((offer) => offer?.category?.id === first.category?.id)) continue
+    const category = first.category
+    const parameterValues = new Map(first.parameters.flatMap(({ key, id, value }) => {
+      if (!value || !offers.every((offer) => JSON.stringify(offer?.parameters.find((field) => field.key === key)?.value) === JSON.stringify(value))) return []
+      return [[id, value] as const]
+    }))
+    defaults.set(id, { category: { id: category.id, name: category.name ?? category.id, leaf: true }, parameterValues })
+  }
   const mainFitmentId = [...fitments, ...brandFitments].some(({ id }) => id === primaryId)
     ? primaryId : fitments[0]?.id ?? brandFitments[0]?.id
   const initialValues: ProductCreateDetailsForm = {
@@ -103,8 +133,9 @@ function ProductEditForm({ product }: { product: Product }) {
     departmentId: original.department?.id ?? '', listingTemplateId: original.listingTemplate?.id ?? '', photos: original.imagesUrls,
   }
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ settings, bolmaPublication }: { settings: ProductCreateListingInput[]; bolmaPublication?: ProductBolmaPublication }) => {
       if (!details) throw new Error('Uzupełnij dane produktu.')
+      if (hasEmag && !translations) throw new Error('Wróć do danych produktu i przygotuj tłumaczenia dla nowych dopasowań.')
       const changes = [...listingChanges.values()].flatMap((group) =>
         group.changes.map(({ listing, input }) => ({ listingId: listing.id, input })))
       const { photos, quantity: _quantity, ...data } = details
@@ -118,10 +149,11 @@ function ProductEditForm({ product }: { product: Product }) {
         })),
       ]
       const initialDetails = productEditDetailsSchema.safeParse(initialValues)
-      const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || fitments.some(({ id }) => !lockedIds.has(id))
-      if (changes.length || fitmentsChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
+      const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || added.length > 0
+      if (bolmaPublication || changes.length || fitmentsChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
         const updated = await productApiClient.update(original.id, {
           ...data, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
+          bolmaPublication, listingCreation: settings.length ? { integrations: settings, emagTranslations: translations } : undefined,
         }, photos)
         queryClient.setQueryData(['products', original.id], updated)
         void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
@@ -133,6 +165,10 @@ function ProductEditForm({ product }: { product: Product }) {
       const updating = updated.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
       if (updated.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED) {
         toast.add({ type: 'error', title: 'Zapisano produkt, ale aktualizacja Bolmy nie powiodła się.', description: updated.bolmaLastError ?? undefined })
+      } else if (updated.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)) {
+        toast.add({ type: 'error', title: 'Zapisano produkt. Sprawdź błędy przy ofertach.' })
+      } else if (integrations.length) {
+        toast.add({ type: 'success', title: 'Zapisano produkt i zlecono przygotowanie szkiców dla nowych dopasowań.' })
       } else {
         toast.add({ type: 'success', title: updating ? 'Zapisano produkt i zlecono aktualizację ofert.' : 'Zapisano edycję produktu.' })
       }
@@ -170,14 +206,33 @@ function ProductEditForm({ product }: { product: Product }) {
       {linked.length > 0 && original.priceInListingContent && step === 'details' && (
         <p className="text-sm text-muted-foreground">Cena jest częścią treści ogłoszenia. Nie można jej zmienić bez aktualizacji treści ofert.</p>
       )}
-      <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId}
-        initialValues={initialValues} hasEmagIntegrations={false} linkedOffers={linked.length > 0} priceLocked={priceLocked}
-        onBack={() => changeStep('fitments')} onNext={(value) => { setDetails(value); changeStep('listings') }} />
+      {step !== 'fitments' && checkingAccounts && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+        {availableAccounts.isError ? <>
+          <p role="alert">{availableAccounts.error.message}</p>
+          <Button type="button" variant="outline" onClick={() => { void availableAccounts.refetch() }}>Ponów pobieranie kont</Button>
+        </> : <p role="status">Sprawdzanie kont dla nowych dopasowań…</p>}
+      </div>}
+      <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId} checkingAccounts={checkingAccounts}
+        initialValues={initialValues} hasEmagIntegrations={hasEmag} emagFitments={added} linkedOffers={linked.length > 0} priceLocked={priceLocked}
+        onBack={() => changeStep('fitments')} onNext={(value, translations) => {
+          setDetails(value)
+          setTranslations(translations)
+          changeStep('listings')
+        }} />
       <div hidden={step !== 'listings'} className="space-y-4">
-        {accounts.size === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
+        {added.length > 0 && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <h2 className="font-semibold">Nowe dopasowania: {added.length}</h2>
+          {!canEditOffers ? <p role="alert">Dodanie dopasowań wymaga uprawnień do integracji.</p>
+            : integrations.length ? <p>Powstaną szkice na wszystkich aktywnych kontach Allegro, ERLI i eMAG. Ustawienia konta dotyczą wszystkich nowych dopasowań. Sprawdź wspólne wartości z istniejących ofert i uzupełnij brakujące pola.</p>
+              : checkingAccounts ? null
+              : <p>Brak aktywnych kont do tworzenia szkiców.</p>}
+          {incomplete.length > 0 && <p role="alert" className="text-destructive">Uzupełnij ustawienia publikacji na kontach: {incomplete.map(({ name }) => name).join(', ')}.</p>}
+          {listingPending && <p role="status">Wczytywanie ustawień istniejących ofert…</p>}
+        </div>}
+        {!added.length && accounts.size === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
           {canEditOffers ? 'Brak ofert do edycji na włączonych kontach.' : 'Edycja ustawień ofert wymaga dostępu do integracji.'}
         </p>}
-        {details && [...accounts].map(([accountId, entries], index) => {
+        {details && (!added.length || listingChanges.size > 0) && [...accounts].map(([accountId, entries], index) => {
           const { integration, channel } = entries[0].listing
           const pending = entries.some(({ query }) => query.isPending)
           const failures = entries.filter(({ query }) => query.isError && !query.data)
@@ -238,16 +293,14 @@ function ProductEditForm({ product }: { product: Product }) {
           {invalid && <p>Uzupełnij wymagane wartości i obie granice edytowanych zakresów.</p>}
           {save.error && <p className="whitespace-pre-line wrap-anywhere">{save.error.message}</p>}
         </div>}
-        <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-card p-3">
-          <Button type="button" variant="outline" onClick={() => changeStep('details')} disabled={save.isPending}>
-            <ArrowLeft aria-hidden="true" /> Wróć do danych produktu
-          </Button>
-          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || listingPending || invalid}
-            aria-busy={save.isPending}>
-            {save.isPending ? <Spinner aria-hidden="true" /> : <Save aria-hidden="true" />}
-            {save.isPending ? 'Zapisywanie…' : 'Zapisz produkt i oferty'}
-          </Button>
-        </div>
+        <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
+          fitments={missingBolma} primaryId={mainFitmentId} details={details} saving={save.isPending}
+          edit={{
+            reservedCategories: original.bolmaListings.map(({ categoryId }) => categoryId), defaults, missingModel,
+            blocked: checkingAccounts || invalid || listingPending || incomplete.length > 0
+              || (added.length > 0 && (!canEditOffers || (missingModel && original.bolmaListings.length > 0))),
+          }}
+          onBack={() => changeStep('details')} onSave={(settings, bolmaPublication) => save.mutate({ settings, bolmaPublication })} />
       </div>
     </div>
   )

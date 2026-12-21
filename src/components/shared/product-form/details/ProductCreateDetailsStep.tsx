@@ -37,9 +37,12 @@ const dimensionFields = [
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagIntegrations, initialValues, linkedOffers = false, priceLocked = false, onBack, onNext }: {
+export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitments, primaryId, hasEmagIntegrations, initialValues,
+  linkedOffers = false, priceLocked = false, checkingAccounts = false, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
+  emagFitments?: ProductCreateFitment[]
+  checkingAccounts?: boolean
   primaryId?: string
   hasEmagIntegrations: boolean
   initialValues?: ProductCreateDetailsForm
@@ -73,7 +76,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagI
     control,
     compute: ({ photos: _photos, internalNote: _note, warehouseId: _warehouse, ...source }) => JSON.stringify(source),
   })
-  const translationFitments = fitments.map(({ model, generation }) => ({
+  const translationFitments = emagFitments.map(({ model, generation }) => ({
     carModelId: model.id, carGenerationId: generation?.id ?? null,
   }))
   const translationKey = JSON.stringify([translationSource, translationFitments])
@@ -93,7 +96,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagI
     },
   })
   const preparedTranslations = translation.variables?.key === translationKey ? translation.data : undefined
-  const canContinue = (Boolean(initialValues) || fitments.length > 0) && (!hasEmagIntegrations || Boolean(preparedTranslations))
+  const canContinue = !checkingAccounts && (Boolean(initialValues) || fitments.length > 0) && (!hasEmagIntegrations || Boolean(preparedTranslations))
   const scopedTemplates = templates.data?.filter((template) => !template.department || template.department.id === departmentId) ?? []
   const relationFields = [
     { name: 'departmentId', label: 'Dział', query: departments, canRead: canReadDepartments },
@@ -305,9 +308,9 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagI
             <CardHeader className="border-b bg-muted/40 py-3"><CardTitle>Tłumaczenia ofert eMAG</CardTitle></CardHeader>
             <CardContent className="space-y-3 py-4">
               <p className="text-sm text-muted-foreground">
-                Przygotuj tytuł i opis z wybranego szablonu dla każdego dopasowania na rynki RO, HU i BG.
+                Przygotuj tytuł i opis z wybranego szablonu dla {initialValues ? 'nowych dopasowań' : 'każdego dopasowania'} na rynki RO, HU i BG.
               </p>
-              <Button type="button" variant="outline" disabled={!fitments.length || translation.isPending || Boolean(preparedTranslations)}
+              <Button type="button" variant="outline" disabled={!emagFitments.length || translation.isPending || Boolean(preparedTranslations)}
                 onClick={handleSubmit((details) => translation.mutate({ details, fitments: translationFitments, key: translationKey }))}>
                 {translation.isPending ? <Spinner aria-hidden="true" /> : <Languages aria-hidden="true" />}
                 {translation.isPending ? 'Tłumaczenie tytułu i opisu…' : 'Przygotuj tłumaczenia dla eMAG'}
@@ -344,7 +347,7 @@ export function ProductCreateDetailsStep({ active, fitments, primaryId, hasEmagI
         </div>
       </form>
       {active && hasEmagIntegrations && showEmagPreview && preparedTranslations && (
-        <ProductCreateEmagPreview translations={preparedTranslations} fitments={fitments}
+        <ProductCreateEmagPreview translations={preparedTranslations} fitments={emagFitments}
           primaryId={primaryId} onClose={() => setShowEmagPreview(false)} />
       )}
     </div>
