@@ -38,7 +38,7 @@ const dimensionFields = [
 ] as const
 
 export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitments, primaryId, hasEmagIntegrations, initialValues,
-  linkedOffers = false, priceLocked = false, checkingAccounts = false, onBack, onNext }: {
+  contentLocked = false, priceLocked = false, checkingAccounts = false, onBack, onNext }: {
   active: boolean
   fitments: ProductCreateFitment[]
   emagFitments?: ProductCreateFitment[]
@@ -46,7 +46,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
   primaryId?: string
   hasEmagIntegrations: boolean
   initialValues?: ProductCreateDetailsForm
-  linkedOffers?: boolean
+  contentLocked?: boolean
   priceLocked?: boolean
   onBack: () => void
   onNext: (details: ProductCreateDetails, emagTranslations?: ProductCreateEmagTranslation[]) => void
@@ -139,7 +139,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
 
   function renderTextField({ name, label, inputMode }: typeof identificationFields[number] | typeof stockFields[number] | typeof dimensionFields[number]) {
     const error = errors[name]?.message
-    const readOnly = name === 'price' ? priceLocked : linkedOffers || (Boolean(initialValues) && (name === 'quantity' || name === 'sku' || name === 'ean'))
+    const readOnly = name === 'price' ? priceLocked : contentLocked || (Boolean(initialValues) && (name === 'quantity' || name === 'sku' || name === 'ean'))
     const fieldId = `create-${name}`
     const description = [readOnly ? `${fieldId}-hint` : null, error ? `${fieldId}-error` : null].filter(Boolean).join(' ')
     return (
@@ -160,7 +160,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
     return (
       <div key={name} className="space-y-1.5">
         <label htmlFor={fieldId} className="text-sm font-medium">{label}</label>
-        <NativeSelect id={fieldId} className="w-full" disabled={!canRead || loading || (linkedOffers && name !== 'warehouseId')}
+        <NativeSelect id={fieldId} className="w-full" disabled={!canRead || loading || (contentLocked && name !== 'warehouseId')}
           aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${fieldId}-error` : undefined}
           {...register(name, {
             onChange: name === 'departmentId' ? () => {
@@ -197,11 +197,11 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
           <CardContent className="@container space-y-5 py-4">
             <div className="space-y-1.5">
               <label htmlFor="create-name" className="text-sm font-medium">Nazwa produktu</label>
-              <Input id="create-name" readOnly={linkedOffers} maxLength={255} placeholder="Np. Reperaturka progu"
+              <Input id="create-name" readOnly={contentLocked} maxLength={255} placeholder="Np. Reperaturka progu"
                 aria-describedby={errors.customName ? 'create-name-hint create-name-error' : 'create-name-hint'}
                 aria-invalid={Boolean(errors.customName)} {...register('customName')} />
               <p id="create-name-hint" className="text-sm text-muted-foreground">
-                {linkedOffers ? 'Dane wpływające na treść i zdjęcia powiązanych ofert są tylko do odczytu. Parametry ofert zmienisz w następnym kroku.'
+                {contentLocked ? 'Zmiana treści i zdjęć wymaga dostępu do edycji wszystkich powiązanych ofert na włączonych kontach.'
                   : 'Podaj nazwę części. Behemot uzupełni tytuł danymi z dopasowania zgodnie z szablonem.'}
               </p>
               {errors.customName && <p id="create-name-error" className="text-sm text-destructive">{errors.customName.message}</p>}
@@ -211,7 +211,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
               {relationFields.map(renderRelationField)}
               <div className="space-y-1.5">
                 <label htmlFor="create-side" className="text-sm font-medium">Strona produktu</label>
-                <NativeSelect id="create-side" disabled={linkedOffers} className="w-full" aria-invalid={Boolean(errors.side)}
+                <NativeSelect id="create-side" disabled={contentLocked} className="w-full" aria-invalid={Boolean(errors.side)}
                   aria-describedby={errors.side ? 'create-side-error' : undefined} {...register('side')}>
                   <NativeSelectOption value="">Wybierz stronę</NativeSelectOption>
                   {Object.values(PRODUCT_SIDES).map((side) => <NativeSelectOption key={side} value={side}>{PRODUCT_SIDE_LABELS[side]}</NativeSelectOption>)}
@@ -254,7 +254,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
             <Controller control={control} name="photos" render={({ field }) => (
               <div className="space-y-2">
                 <label htmlFor="create-photos" className="text-sm font-medium">Zdjęcia produktu ({field.value.length}/20)</label>
-                <Input id="create-photos" disabled={linkedOffers} type="file" accept=".jpg,.jpeg,.png,.webp" multiple ref={field.ref} onBlur={field.onBlur}
+                <Input id="create-photos" disabled={contentLocked} type="file" accept=".jpg,.jpeg,.png,.webp" multiple ref={field.ref} onBlur={field.onBlur}
                   aria-invalid={Boolean(photoError)} aria-describedby={photoError ? 'create-photos-hint create-photos-error' : 'create-photos-hint'}
                   onChange={(event) => {
                     field.onChange([...field.value, ...Array.from(event.currentTarget.files ?? [])])
@@ -263,7 +263,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
                 <p id="create-photos-hint" className="text-sm text-muted-foreground">Od 1 do 20 zdjęć w formacie JPG, PNG lub WebP, maksymalnie 10 MB każde.</p>
                 {photoError && <p id="create-photos-error" className="text-sm text-destructive">{photoError}</p>}
                 {field.value.length > 0 && <ProductCreatePhotos photos={field.value}
-                  onRemove={linkedOffers ? undefined : (index) => field.onChange(field.value.filter((_, position) => position !== index))} />}
+                  onRemove={contentLocked ? undefined : (index) => field.onChange(field.value.filter((_, position) => position !== index))} />}
               </div>
             )} />
           </CardContent>
@@ -278,7 +278,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
               <p id="create-template-hint" className="text-sm text-muted-foreground">
                 Szablon łączy dane produktu i dopasowanie pojazdu. Poniżej zobaczysz, jak ułoży z nich treść oferty.
               </p>
-              <NativeSelect id="create-template" className="w-full" disabled={linkedOffers || !canReadTemplates || templates.isPending}
+              <NativeSelect id="create-template" className="w-full" disabled={contentLocked || !canReadTemplates || templates.isPending}
                 value={listingTemplateId}
                 aria-invalid={Boolean(errors.listingTemplateId)}
                 aria-describedby={errors.listingTemplateId ? 'create-template-hint create-template-error' : 'create-template-hint'}

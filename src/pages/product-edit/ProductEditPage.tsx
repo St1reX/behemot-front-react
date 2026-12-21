@@ -73,6 +73,7 @@ function ProductEditForm({ product }: { product: Product }) {
     fitment.carModel ? [{ id: fitment.id, model: fitment.carModel, generation: fitment.carGeneration }] : [],
   ))
   const [primaryId, setPrimaryId] = useState(original.primaryFitment?.id)
+  const [includePhotosInDescription, setIncludePhotosInDescription] = useState(original.includePhotosInDescription ?? false)
   const [details, setDetails] = useState<ProductCreateDetails>()
   const [translations, setTranslations] = useState<ProductCreateEmagTranslation[]>()
   const [listingChanges, setListingChanges] = useState(new Map<string, { changes: ProductEditListingChange[]; invalid: boolean }>())
@@ -84,7 +85,8 @@ function ProductEditForm({ product }: { product: Product }) {
   const listings = canEditOffers ? linked.filter(({ integration, channel, syncStatus }) =>
     integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
   const listingOptions = useProductEditListings(listings)
-  const priceLocked = (linked.length > 0 && original.priceInListingContent) || linked.length !== listings.length || listingOptions.some(({ data }) => !data?.canEditPrice)
+  const contentLocked = linked.length !== listings.length
+  const priceLocked = contentLocked || listingOptions.some(({ data }) => !data?.canEditPrice)
     || original.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
   listings.forEach((listing, index) => {
@@ -150,9 +152,10 @@ function ProductEditForm({ product }: { product: Product }) {
       ]
       const initialDetails = productEditDetailsSchema.safeParse(initialValues)
       const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || added.length > 0
-      if (bolmaPublication || changes.length || fitmentsChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
+      const photosSettingChanged = includePhotosInDescription !== (original.includePhotosInDescription ?? false)
+      if (bolmaPublication || changes.length || fitmentsChanged || photosSettingChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
         const updated = await productApiClient.update(original.id, {
-          ...data, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
+          ...data, includePhotosInDescription, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
           bolmaPublication, listingCreation: settings.length ? { integrations: settings, emagTranslations: translations } : undefined,
         }, photos)
         queryClient.setQueryData(['products', original.id], updated)
@@ -203,8 +206,8 @@ function ProductEditForm({ product }: { product: Product }) {
       <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => changeStep('details')} />
-      {linked.length > 0 && original.priceInListingContent && step === 'details' && (
-        <p className="text-sm text-muted-foreground">Cena jest częścią treści ogłoszenia. Nie można jej zmienić bez aktualizacji treści ofert.</p>
+      {linked.length > 0 && !contentLocked && step === 'details' && (
+        <p className="text-sm text-muted-foreground">Behemot wygeneruje tytuły i opisy dla każdego dopasowania i wyśle zmiany do powiązanych ofert.</p>
       )}
       {step !== 'fitments' && checkingAccounts && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
         {availableAccounts.isError ? <>
@@ -213,7 +216,7 @@ function ProductEditForm({ product }: { product: Product }) {
         </> : <p role="status">Sprawdzanie kont dla nowych dopasowań…</p>}
       </div>}
       <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId} checkingAccounts={checkingAccounts}
-        initialValues={initialValues} hasEmagIntegrations={hasEmag} emagFitments={added} linkedOffers={linked.length > 0} priceLocked={priceLocked}
+        initialValues={initialValues} hasEmagIntegrations={hasEmag} emagFitments={added} contentLocked={contentLocked} priceLocked={priceLocked}
         onBack={() => changeStep('fitments')} onNext={(value, translations) => {
           setDetails(value)
           setTranslations(translations)
@@ -294,6 +297,7 @@ function ProductEditForm({ product }: { product: Product }) {
           {save.error && <p className="whitespace-pre-line wrap-anywhere">{save.error.message}</p>}
         </div>}
         <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
+          includePhotosInDescription={includePhotosInDescription} onPhotosSettingChange={contentLocked ? undefined : setIncludePhotosInDescription}
           fitments={missingBolma} primaryId={mainFitmentId} details={details} saving={save.isPending}
           edit={{
             reservedCategories: original.bolmaListings.map(({ categoryId }) => categoryId), defaults, missingModel,

@@ -40,7 +40,6 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
     retry: false,
   })
   const account = accounts.data?.find(({ id }) => id === listing.integrationId)
-  const priceLocked = product.priceInListingContent && product.externalListings.some(({ externalId }) => externalId)
   const parsed = productEditDetailsSchema.shape.price.safeParse(price)
   const correctedPrice = parsed.success && (sendCurrentPrice || parsed.data !== Number(product.price)) ? parsed.data : undefined
   const back = `/products/${product.id}`
@@ -78,14 +77,13 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
       {listing.lastError && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm whitespace-pre-line wrap-anywhere text-destructive">{listing.lastError}</p>}
       <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
         <label htmlFor="conflict-price" className="font-medium">Cena brutto produktu (PLN)</label>
-        <Input id="conflict-price" className="max-w-48" inputMode="decimal" value={price} disabled={priceLocked || save.isPending}
+        <Input id="conflict-price" className="max-w-48" inputMode="decimal" value={price} disabled={save.isPending}
           onChange={(event) => { setPrice(event.target.value); setSendCurrentPrice(false) }} />
         {listing.externalId && parsed.success && parsed.data === Number(product.price) && <label className="flex items-center gap-2">
           <Checkbox checked={sendCurrentPrice} disabled={save.isPending} onCheckedChange={setSendCurrentPrice} />
           Wyślij bieżącą cenę ponownie do tej oferty
         </label>}
-        <p className="text-muted-foreground">{priceLocked ? 'Cena jest częścią treści ogłoszenia.'
-          : 'Zmiana ceny obejmie wszystkie powiązane oferty. Pozostałe poprawki dotyczą tylko tej oferty.'}</p>
+        <p className="text-muted-foreground">Zmiana ceny obejmie wszystkie powiązane oferty.{product.priceInListingContent && ' Behemot zaktualizuje również cenę w treści ogłoszeń.'} Pozostałe poprawki dotyczą tylko tej oferty.</p>
       </div>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {listing.externalId ? <>

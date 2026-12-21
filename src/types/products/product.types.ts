@@ -43,7 +43,7 @@ export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
   }
 }
 
-export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'includePhotosInDescription' | 'productFitments'> & {
+export type ProductUpdateInput = Omit<ProductCreateInput, 'quantity' | 'productFitments'> & {
   listingChanges?: { listingId: string; input: MarketplaceListingUpdate }[]
   descriptionImagesUrls: string[]
   productFitments?: (Omit<ProductCreateInput['productFitments'][number], 'carBrandId' | 'carModelId'> & {
