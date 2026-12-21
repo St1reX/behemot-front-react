@@ -54,12 +54,12 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     : syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : null
   const queryClient = useQueryClient()
   const retryListing = useMutation({
-    mutationFn: ({ productId, listingId, verifyDraft }: { productId: string; listingId: string; verifyDraft: boolean }) =>
-      verifyDraft ? productApiClient.retryListingDraft(productId, listingId, {}) : productApiClient.retryListingUpdate(productId, listingId),
-    onSuccess: (updated, { listingId, verifyDraft }) => {
+    mutationFn: ({ productId, listingId, action }: { productId: string; listingId: string; action: 'draft' | 'verify' | 'update' }) =>
+      action === 'update' ? productApiClient.retryListingUpdate(productId, listingId) : productApiClient.retryListingDraft(productId, listingId, {}),
+    onSuccess: (updated, { listingId, action }) => {
       queryClient.setQueryData(['products', updated.id], updated)
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
-      if (verifyDraft) {
+      if (action === 'verify') {
         void listingDetails?.get(listingId)?.refetch()
         const listing = updated.externalListings.find(({ id }) => id === listingId)
         if (listing?.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED) {
@@ -69,9 +69,12 @@ export function ProductIntegrations({ listings, compact = false, product, listin
         }
       }
     },
-    onError: (error, { verifyDraft }) => toast.add({
-      type: 'error', title: verifyDraft ? 'Nie udało się sprawdzić szkicu.' : 'Nie udało się ponowić aktualizacji.', description: error.message,
-    }),
+    onError: (error, { action, productId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['products', productId] })
+      toast.add({
+        type: 'error', title: action === 'verify' ? 'Nie udało się sprawdzić szkicu.' : 'Nie udało się ponowić operacji.', description: error.message,
+      })
+    },
     retry: false,
   })
   const accountsQuery = useQuery({
@@ -262,11 +265,11 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         ))}
                       </ul>
                     )}
-                    {product && canEditProduct && canManageListings && (listing.canRetryUpdate || verifyDraft) && listing.integration.isEnabled && (
-                      <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || syncing}
-                        onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, verifyDraft })}>
+                    {product && canEditProduct && canManageListings && (listing.canRetryUpdate || verifyDraft || listing.canRetryPending) && listing.integration.isEnabled && (
+                      <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || (syncing && !listing.canRetryPending)}
+                        onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, action: verifyDraft ? 'verify' : listing.externalId ? 'update' : 'draft' })}>
                         {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
-                        {verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
+                        {listing.canRetryPending ? 'Sprawdź i ponów przerwane zadanie' : verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
                       </Button>
                     )}
                     {!product?.deletionStatus && (failed || listing.lastError) && <p className="text-sm text-muted-foreground">
