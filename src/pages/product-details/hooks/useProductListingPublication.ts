@@ -29,7 +29,14 @@ export function useProductListingPublication(productId: string) {
       while (!result.error && (result.operationId || result.publicationStatus === STATUSES.ACTIVATING)) {
         const delay = Math.max(1000, result.retryAfterMs || 3000)
         const remaining = deadline - Date.now() - delay
-        if (remaining <= 0) break
+        if (remaining <= 0) {
+          // Retry-After może być dłuższe niż czas oczekiwania na publikację.
+          const refreshDelay = 10_000
+          if (result.operationId && deadline - Date.now() > refreshDelay) {
+            await new Promise<void>((resolve) => window.setTimeout(resolve, refreshDelay))
+          }
+          break
+        }
         await new Promise<void>((resolve) => window.setTimeout(resolve, delay))
         const signal = AbortSignal.timeout(remaining)
         try {
@@ -40,7 +47,7 @@ export function useProductListingPublication(productId: string) {
         }
       }
       if (!result.error && (result.operationId || result.publicationStatus === STATUSES.ACTIVATING)) {
-        throw new Error('Integracja nadal przetwarza zmianę. Sprawdź bieżący status oferty przed ponowieniem.')
+        return null
       }
       return result
     }
@@ -51,6 +58,7 @@ export function useProductListingPublication(productId: string) {
 
     try {
       const current = await waitForStatus(await read(queryClient.getQueryData<MarketplaceListingPublication>(queryKey)?.operationId ?? undefined))
+      if (!current) return null
       if (current.error && (current.operationId || current.publicationStatus === STATUSES.ACTIVATING)) return current.error
       if (reachedTarget(current.publicationStatus)) return
       if (current.error && publish) return current.error
@@ -64,12 +72,13 @@ export function useProductListingPublication(productId: string) {
       const response = await marketplaceOffersApiClient.setListingPublication(integrationId, id, target)
       queryClient.setQueryData(queryKey, response)
       const result = await waitForStatus(response)
+      if (!result) return null
       if (result.error) return result.error
       if (!reachedTarget(result.publicationStatus)) return 'Integracja nie potwierdziła zmiany statusu oferty.'
     } catch (error) {
       return error instanceof Error ? error.message : 'Nie udało się potwierdzić statusu oferty.'
     } finally {
-      void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
+      await queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
     }
   }
 
@@ -83,13 +92,15 @@ export function useProductListingPublication(productId: string) {
       }
       const results = await Promise.all([...accounts.values()].map(async (account) => {
         const issues: { listing: ProductExternalListing; message: string }[] = []
+        const pending: string[] = []
         for (const listing of account) {
           const message = await changeListing(listing, status)
-          if (message) issues.push({ listing, message })
+          if (message === null) pending.push(listing.id)
+          else if (message) issues.push({ listing, message })
         }
-        return issues
+        return { issues, pending }
       }))
-      return results.flat()
+      return { issues: results.flatMap((result) => result.issues), pending: results.flatMap((result) => result.pending) }
     },
     retry: false,
     onSettled: async () => {

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Eye, TriangleAlert } from 'lucide-react'
 import { useId, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ export function ProductPublication({ product, listings: externalListings, canPub
   listingErrors?: ProductListingErrors
 }) {
   const switchId = useId()
+  const queryClient = useQueryClient()
   const publication = useProductListingPublication(product.id)
   const listings = externalListings.filter(({ channel }) => PRODUCT_PUBLICATION_CHANNELS.has(channel))
   const linked = listings.filter(({ externalId }) => externalId)
@@ -33,8 +35,10 @@ export function ProductPublication({ product, listings: externalListings, canPub
   const busy = publication.isPending || checkingListings
   const activationHint = syncPending ? 'Trwa synchronizacja ofert.'
     : canActivate ? 'Włącz, aby aktywować pozostałe dostępne oferty.' : 'Brak ofert gotowych do aktywacji.'
-  const issues = publication.data ?? []
+  const issues = publication.data?.issues ?? []
   const publishing = publication.variables?.status === STATUSES.ACTIVE
+  const pending = listings.filter(({ id, publicationStatus }) => publication.data?.pending.includes(id)
+    && (publishing ? publicationStatus !== STATUSES.ACTIVE : publicationStatus !== STATUSES.INACTIVE && publicationStatus !== STATUSES.ENDED))
   const showDialog = issues.length > 0 || publication.isError
 
   if (!listings.length && !showDialog) return null
@@ -51,6 +55,16 @@ export function ProductPublication({ product, listings: externalListings, canPub
                 : allActive ? 'Wszystkie oferty są aktywne.'
                   : `Aktywne oferty: ${activeCount} z ${listings.length}. ${activationHint}`}
           </p>
+          {pending.length > 0 && <div className="space-y-2">
+            <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
+              Oczekiwanie na potwierdzenie zmiany: {pending.map(({ integration, externalId }) => `${integration.name} (${externalId})`).join(', ')}.
+            </p>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
+              for (const { integrationId, id } of pending) {
+                void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
+              }
+            }}>Sprawdź status</Button>
+          </div>}
           {!allActive && canDeactivate && <Button type="button" size="sm" variant="outline" disabled={busy}
             onClick={() => publication.mutate({ listings: linked, status: STATUSES.ENDED })}>
             Dezaktywuj wszystkie
@@ -65,7 +79,8 @@ export function ProductPublication({ product, listings: externalListings, canPub
           <DialogHeader className="pr-8">
             <DialogTitle>{publishing ? 'Nie udało się opublikować wszystkich ofert' : 'Nie udało się wyłączyć wszystkich ofert'}</DialogTitle>
             <DialogDescription>
-              {issues.length > 0 && publication.variables && `Oferty w oczekiwanym stanie: ${publication.variables.listings.length - issues.length} z ${publication.variables.listings.length}. Wymagają uwagi: ${issues.length}. `}
+              {issues.length > 0 && publication.variables && `Oferty w oczekiwanym stanie: ${publication.variables.listings.length - issues.length - pending.length} z ${publication.variables.listings.length}. Wymagają uwagi: ${issues.length}. `}
+              {pending.length > 0 && `Czekają na potwierdzenie: ${pending.length}. `}
               Sprawdź komunikaty przy kontach przed ponowieniem.
             </DialogDescription>
           </DialogHeader>
