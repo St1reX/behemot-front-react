@@ -1,4 +1,4 @@
-import { CarFront, ChevronRight, Factory, FileText, Handshake, History, LayoutDashboard, Network, Package, Plug, ShieldCheck, Users, Warehouse } from 'lucide-react'
+import { CarFront, ChevronRight, Factory, FileText, Handshake, History, LayoutDashboard, Network, Package, Plug, ShieldCheck, SlidersHorizontal, Users, Warehouse } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router'
 import behemotLogo from '@/assets/images/behemot-logo.jpeg'
@@ -20,6 +20,7 @@ type NavigationItem = {
   to: string
   icon: LucideIcon
   privilege?: Privilege
+  superadminOnly?: boolean
   children?: { title: string; to: string }[]
 }
 
@@ -55,13 +56,14 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
       { title: 'Działy', to: '/departments', icon: Network, privilege: `${ENTITIES.DEPARTMENT}:${ACTIONS.READ}` },
       { title: 'Role i uprawnienia', to: '/roles', icon: ShieldCheck, privilege: `${ENTITIES.ROLE}:${ACTIONS.READ}` },
       { title: 'Użytkownicy', to: '/users', icon: Users, privilege: `${ENTITIES.USER}:${ACTIONS.READ}` },
+      { title: 'Sterownia', to: '/control-room', icon: SlidersHorizontal, superadminOnly: true },
     ],
   },
 ]
 
 export function AppSidebar() {
   const { pathname } = useLocation()
-  const { requirePrivilege } = useAccess()
+  const { requirePrivilege, isSuperadmin } = useAccess()
   const { setOpenMobile } = useSidebar()
 
   return (
@@ -79,7 +81,8 @@ export function AppSidebar() {
       <SidebarSeparator />
       <SidebarContent className="gap-2">
         {navigationGroups.map((group) => {
-          const items = group.items.filter((item) => !item.privilege || requirePrivilege(item.privilege))
+          const items = group.items.filter((item) =>
+            (!item.superadminOnly || isSuperadmin) && (!item.privilege || requirePrivilege(item.privilege)))
           if (items.length === 0) return null
           return (
             <SidebarGroup key={group.label} className="border-b border-sidebar-border pb-4 last:border-b-0">

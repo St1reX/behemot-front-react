@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
-import { RequireAuth, RequirePrivilege } from '../guards'
+import { RequireAuth, RequirePrivilege, RequireSuperadmin } from '../guards'
 
 export const generalRoutes: RouteObject[] = [
   {
@@ -11,6 +11,10 @@ export const generalRoutes: RouteObject[] = [
       {
         element: <AppLayout />,
         children: [
+          {
+            element: <RequireSuperadmin />,
+            children: [{ path: '/control-room', lazy: async () => ({ Component: (await import('@/pages/control-room/ControlRoomPage')).ControlRoomPage }) }],
+          },
           {
             element: <RequirePrivilege requiredPrivileges={`${ENTITIES.PRODUCT}:${ACTIONS.READ}`} />,
             children: [

@@ -17,5 +17,5 @@ export function useAccess() {
     return user.role.privileges.some((privilege) => privileges.includes(privilege.name))
   }
 
-  return { requirePrivilege }
+  return { requirePrivilege, isSuperadmin: user?.isActive && user.role.name === 'superadmin' }
 }

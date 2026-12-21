@@ -4,11 +4,18 @@ import type {
   MarketplaceListingCategorySearch, MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions,
   MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview,
   MarketplaceListingPublication, MarketplaceListingPublicationTarget, MarketplaceListingSetupParameters, MarketplaceListingUpdate,
-  MarketplaceListingsSyncProgress,
+  EmagEndOfLifeResult, MarketplaceListingsSyncProgress,
 } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
+  async endEmagOffer(integrationId: string, externalId: string) {
+    const { data } = await apiHttp.post<EmagEndOfLifeResult>(
+      `/marketplace-integrations/${encodeURIComponent(integrationId)}/emag/offers/${encodeURIComponent(externalId)}/end-of-life`,
+      undefined, { showErrorToast: false, timeout: 90_000 },
+    )
+    return data
+  },
   async searchListingCreationCategories(integrationId: string,
     params: { search?: string; parentId?: string; root?: boolean }, signal: AbortSignal) {
     const { data } = await apiHttp.get<MarketplaceListingCategorySearch>(

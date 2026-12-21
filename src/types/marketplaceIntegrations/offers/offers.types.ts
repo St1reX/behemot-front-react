@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import type { LISTING_PUBLICATION_STATUSES, ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 
+export interface EmagEndOfLifeResult {
+  externalId: string
+  alreadyEnded: boolean
+}
+
 export interface MarketplaceListingDetails {
   externalId: string
   title: string

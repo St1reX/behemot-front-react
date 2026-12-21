@@ -15,6 +15,11 @@ export function RequireGuest() {
   return user ? <Navigate to="/" replace /> : <Outlet />
 }
 
+export function RequireSuperadmin() {
+  const { isSuperadmin } = useAccess()
+  return isSuperadmin ? <Outlet /> : <Navigate to="/forbidden" replace />
+}
+
 export function RequirePrivilege({
   requiredPrivileges,
 }: {
