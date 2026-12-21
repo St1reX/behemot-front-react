@@ -48,14 +48,25 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
   const canPrepareOffer = canManageListings && product?.isLegacy === true
   const queryClient = useQueryClient()
-  const retryUpdate = useMutation({
-    mutationFn: ({ productId, listingId }: { productId: string; listingId: string }) =>
-      productApiClient.retryListingUpdate(productId, listingId),
-    onSuccess: (updated) => {
+  const retryListing = useMutation({
+    mutationFn: ({ productId, listingId, verifyDraft }: { productId: string; listingId: string; verifyDraft: boolean }) =>
+      verifyDraft ? productApiClient.retryListingDraft(productId, listingId, {}) : productApiClient.retryListingUpdate(productId, listingId),
+    onSuccess: (updated, { listingId, verifyDraft }) => {
       queryClient.setQueryData(['products', updated.id], updated)
       void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+      if (verifyDraft) {
+        void listingDetails?.get(listingId)?.refetch()
+        const listing = updated.externalListings.find(({ id }) => id === listingId)
+        if (listing?.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED) {
+          toast.add({ type: 'success', title: 'Potwierdzono dane szkicu.' })
+        } else {
+          toast.add({ type: 'error', title: 'Nie potwierdzono danych szkicu.', description: listing?.lastError ?? undefined })
+        }
+      }
     },
-    onError: (error) => toast.add({ type: 'error', title: 'Nie udało się ponowić aktualizacji.', description: error.message }),
+    onError: (error, { verifyDraft }) => toast.add({
+      type: 'error', title: verifyDraft ? 'Nie udało się sprawdzić szkicu.' : 'Nie udało się ponowić aktualizacji.', description: error.message,
+    }),
     retry: false,
   })
   const accountsQuery = useQuery({
@@ -186,6 +197,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const details = listingDetails?.get(listing.id)
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
                 const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
+                const verifyDraft = Boolean(product?.isManagedByBehemot && !product.isLegacy) && failed && Boolean(listing.externalId) && listing.lastSyncedContentVersion === null
+                  && !listing.canRetryUpdate && supportsProductPublication(listing.channel)
                 const canRetryDraft = canEditProduct && canManageListings && failed && !listing.externalId
                   && listing.integration.isEnabled && supportsProductPublication(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
@@ -202,6 +215,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 let statusLabel = LISTING_PUBLICATION_STATUS_LABELS[status]
                 if (listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING) statusLabel = listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
                 else if (failed && listing.canRetryUpdate) statusLabel = 'Błąd aktualizacji oferty'
+                else if (verifyDraft) statusLabel = 'Błąd potwierdzenia szkicu'
                 else if (failed && !listing.externalId) statusLabel = 'Błąd utworzenia szkicu'
                 else if (details?.isFetching) statusLabel = 'Sprawdzanie…'
                 else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
@@ -243,11 +257,11 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         ))}
                       </ul>
                     )}
-                    {product && canEditProduct && canManageListings && listing.canRetryUpdate && listing.integration.isEnabled && (
-                      <Button type="button" variant="outline" size="sm" disabled={retryUpdate.isPending}
-                        onClick={() => retryUpdate.mutate({ productId: product.id, listingId: listing.id })}>
-                        {retryUpdate.isPending && retryUpdate.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
-                        Ponów aktualizację oferty
+                    {product && canEditProduct && canManageListings && (listing.canRetryUpdate || verifyDraft) && listing.integration.isEnabled && (
+                      <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending}
+                        onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, verifyDraft })}>
+                        {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
+                        {verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
                       </Button>
                     )}
                     {(failed || listing.lastError) && <p className="text-sm text-muted-foreground">
