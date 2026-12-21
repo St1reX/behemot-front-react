@@ -4,14 +4,14 @@ import { productApiClient } from '@/api/products/ProductApiClient'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
-import { ListingPreviewFrame } from '@/pages/product-listing-templates/components/TemplatePreview'
-import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
-import type { ProductCreateListingPreviewInput } from '@/types/products/product.schema'
-import type { ProductCreateFitment } from '@/types/products/product.types'
+import { ListingPreviewFrame } from '@/components/shared/ListingPreviewFrame'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
+import type { ProductListingPreviewInput } from '@/types/products/product.schema'
+import type { ProductFormFitment } from '@/types/products/product.types'
 
-export function ProductCreateListingPreview({ product, fitments, primaryId }: {
-  product: Omit<ProductCreateListingPreviewInput, 'carModelId' | 'carGenerationId'> | null
-  fitments: ProductCreateFitment[]
+export function ProductFormListingPreview({ product, fitments, primaryId }: {
+  product: Omit<ProductListingPreviewInput, 'carModelId' | 'carGenerationId'> | null
+  fitments: ProductFormFitment[]
   primaryId?: string
 }) {
   const fieldId = useId()

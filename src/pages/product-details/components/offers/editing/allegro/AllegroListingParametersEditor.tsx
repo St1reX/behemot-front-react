@@ -4,7 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { AllegroListingEditOptions, AllegroListingParameter, AllegroParameterChange } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { matchesAllegroParameterCondition, normalizeAllegroParameter } from './allegroListingParameter.utils'
+import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/utils/allegroListingParameter'
 import { MarketplaceListingParameterField } from '@/components/shared/MarketplaceListingParameterField'
 
 export function AllegroListingParametersEditor({ groups, changes, disabled, searchValue, onSearchChange, onChange }: {

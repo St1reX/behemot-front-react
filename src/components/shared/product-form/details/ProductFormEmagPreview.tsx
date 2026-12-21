@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { ListingPreviewFrame } from '@/pages/product-listing-templates/components/TemplatePreview'
-import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
+import { ListingPreviewFrame } from '@/components/shared/ListingPreviewFrame'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
 import { emagMarketSchema, type EmagMarket } from '@/types/marketplaceIntegrations/accounts/emag/emag.schema'
-import type { ProductCreateEmagTranslation, ProductCreateFitment } from '@/types/products/product.types'
+import type { ProductFitmentEmagTranslation, ProductFormFitment } from '@/types/products/product.types'
 
 const marketLabels: Record<EmagMarket, string> = {
   RO: 'Rumunia (RO)',
@@ -12,9 +12,9 @@ const marketLabels: Record<EmagMarket, string> = {
   BG: 'Bułgaria (BG)',
 }
 
-export function ProductCreateEmagPreview({ translations, fitments, primaryId, onClose }: {
-  translations: ProductCreateEmagTranslation[]
-  fitments: ProductCreateFitment[]
+export function ProductFormEmagPreview({ translations, fitments, primaryId, onClose }: {
+  translations: ProductFitmentEmagTranslation[]
+  fitments: ProductFormFitment[]
   primaryId?: string
   onClose: () => void
 }) {

@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import type { MarketplaceListingCategory } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { useProductCreateCategorySearch } from '../../hooks/useProductCreateCategorySearch'
+import { useProductFormCategorySearch } from '@/hooks/product-form/useProductFormCategorySearch'
 
-export function ProductCreateCategoryPicker({ active, integrationId, selected, onSelect }: {
+export function ProductFormCategoryPicker({ active, integrationId, selected, onSelect }: {
   active: boolean
   integrationId: string
   selected?: MarketplaceListingCategory
@@ -31,7 +31,7 @@ export function ProductCreateCategoryPicker({ active, integrationId, selected, o
     return () => window.clearTimeout(timeout)
   }, [phrase])
 
-  const { categories, loading, error, retry } = useProductCreateCategorySearch(
+  const { categories, loading, error, retry } = useProductFormCategorySearch(
     integrationId, active && showResults, search, search ? undefined : parent?.id, loadRoot,
   )
   const selectedPath = selected?.path?.split(' › ') ?? []

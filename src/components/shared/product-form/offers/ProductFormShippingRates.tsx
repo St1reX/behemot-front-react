@@ -6,7 +6,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 
-export function ProductCreateShippingRates({ integration, active, value, onChange }: {
+export function ProductFormShippingRates({ integration, active, value, onChange }: {
   integration: MarketplaceIntegrationListItem
   active: boolean
   value: string

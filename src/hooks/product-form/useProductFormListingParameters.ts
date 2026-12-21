@@ -6,7 +6,7 @@ import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegra
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingSetupParameters } from '@/types/marketplaceIntegrations/offers/offers.types'
 
-function productCreateListingParametersKey(integrationId: string, categoryId: string | undefined) {
+function productFormListingParametersKey(integrationId: string, categoryId: string | undefined) {
   return ['marketplace-listing-creation', integrationId, 'parameters', categoryId]
 }
 
@@ -38,19 +38,19 @@ function mergeParameterPages(data: InfiniteData<MarketplaceListingSetupParameter
   }
 }
 
-export function getCachedProductCreateListingParameters(queryClient: QueryClient, integrationId: string, categoryId: string) {
+export function getCachedProductFormListingParameters(queryClient: QueryClient, integrationId: string, categoryId: string) {
   return mergeParameterPages(queryClient.getQueryData<InfiniteData<MarketplaceListingSetupParameters>>(
-    productCreateListingParametersKey(integrationId, categoryId),
+    productFormListingParametersKey(integrationId, categoryId),
   ))
 }
 
-export function useProductCreateListingParameters(
+export function useProductFormListingParameters(
   integration: MarketplaceIntegrationListItem, categoryId: string | undefined, active: boolean, translate: boolean,
 ) {
   const queryClient = useQueryClient()
   const { id, channel } = integration
   const isEmag = channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG
-  const queryKey = productCreateListingParametersKey(id, categoryId)
+  const queryKey = productFormListingParametersKey(id, categoryId)
   const query = useInfiniteQuery({
     queryKey,
     initialPageParam: 1,
@@ -92,7 +92,7 @@ export function useProductCreateListingParameters(
   })
 
   const rawData = useMemo(() => mergeParameterPages(query.data), [query.data])
-  const valueTranslationKey = useMemo(() => [...productCreateListingParametersKey(id, categoryId), 'translated-values'], [id, categoryId])
+  const valueTranslationKey = useMemo(() => [...productFormListingParametersKey(id, categoryId), 'translated-values'], [id, categoryId])
   const dictionaryPages = useMemo(() => {
     const pages = query.data?.pages
     if (!translationEnabled || !pages || !rawData) return []

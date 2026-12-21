@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import type { VehicleEditorState, VehicleRecord } from '@/types/vehicles/vehicle.types'
 import { VehicleDeleteDialog } from './components/VehicleDeleteDialog'
-import { VehicleEditorDialog } from './components/VehicleEditorDialog'
+import { VehicleEditorDialog } from '@/components/shared/VehicleEditorDialog'
 import { VehicleList } from './components/VehicleList'
 import { useVehicleCatalog } from './hooks/useVehicleCatalog'
 

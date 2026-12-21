@@ -63,11 +63,11 @@ export const productCreateDetailsSchema = productDetailsSchema.required().extend
 })
 
 export const productEditDetailsSchema = productCreateDetailsSchema.extend({ photos: productPhotosSchema })
-export const productCreateListingPreviewSchema = productCreateDetailsSchema.omit({ internalNote: true, warehouseId: true, photos: true })
+export const productListingPreviewSchema = productCreateDetailsSchema.omit({ internalNote: true, warehouseId: true, photos: true })
 
-export type ProductCreateDetailsForm = z.input<typeof productCreateDetailsSchema>
-export type ProductCreateDetails = z.output<typeof productCreateDetailsSchema>
-export type ProductCreateListingPreviewInput = z.output<typeof productCreateListingPreviewSchema> & {
+export type ProductFormFields = z.input<typeof productCreateDetailsSchema>
+export type ProductFormDetails = z.output<typeof productCreateDetailsSchema>
+export type ProductListingPreviewInput = z.output<typeof productListingPreviewSchema> & {
   carModelId: string
   carGenerationId: string | null
 }

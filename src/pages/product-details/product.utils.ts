@@ -1,15 +1,10 @@
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import type { Product, ProductFitment } from '@/types/products/product.types'
 import type { MarketplaceListingDetails } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
 
 export function hasPendingProductOperations(product: Product) {
   return product.deletionStatus === 'PENDING' || product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
     || product.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
-}
-
-export function supportsProductPublication(channel: MarketplaceIntegrationChannel) {
-  return channel === CHANNELS.ALLEGRO || channel === CHANNELS.ERLI || channel === CHANNELS.EMAG
 }
 
 export function formatPrice(price: string | number | null) {

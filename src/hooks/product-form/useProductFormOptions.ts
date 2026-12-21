@@ -7,7 +7,7 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { useAccess } from '@/hooks/useAccess'
 
-export function useProductCreateOptions(active: boolean) {
+export function useProductFormOptions(active: boolean) {
   const { requirePrivilege } = useAccess()
   const canReadDepartments = requirePrivilege(`${ENTITIES.DEPARTMENT}:${ACTIONS.READ}`)
   const canReadProducers = requirePrivilege(`${ENTITIES.PRODUCER}:${ACTIONS.READ}`)

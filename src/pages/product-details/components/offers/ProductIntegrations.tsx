@@ -14,13 +14,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Spinner } from '@/components/ui/spinner'
 import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
 import type { MarketplaceListingMergeOutcome } from '@/types/marketplaceIntegrations/offers/offers.types'
-import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { useAccess } from '@/hooks/useAccess'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
 import type { useProductListingDetails } from '../../hooks/useProductListingDetails'
-import { formatFitment, supportsProductPublication } from '../../product.utils'
+import { formatFitment } from '../../product.utils'
 import { MarketplaceListingCreateDialog } from './management/MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog, type MarketplaceListingsMergeGroup } from './management/MarketplaceListingsMergeDialog'
@@ -206,8 +206,8 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                 const details = listingDetails?.get(listing.id)
                 const canOpenDetails = canReadDetails && Boolean(listing.externalId)
                 const failed = listing.syncStatus === INTEGRATION_SYNC_STATUSES.FAILED
-                const verifyDraft = listing.canVerifyDraft && supportsProductPublication(listing.channel)
-                const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && supportsProductPublication(listing.channel)
+                const verifyDraft = listing.canVerifyDraft && PRODUCT_PUBLICATION_CHANNELS.has(listing.channel)
+                const canResolve = canEditProduct && canManageListings && failed && listing.integration.isEnabled && PRODUCT_PUBLICATION_CHANNELS.has(listing.channel)
                 const awaitingDeactivation = listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && mergeOutcomes.get(listing.id) === 'accepted'
                 const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
                 const savedError = listing.lastError?.trim()
@@ -413,7 +413,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
         })} />
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}
-      allowPublication={!product?.deletionStatus && (product?.isLegacy !== false || !supportsProductPublication(selectedListing.channel))}
+      allowPublication={!product?.deletionStatus && (product?.isLegacy !== false || !PRODUCT_PUBLICATION_CHANNELS.has(selectedListing.channel))}
       allowEdit={!product?.deletionStatus && (product?.isLegacy !== false)}
       onClose={() => setSelectedListingId(null)} />}
   </>

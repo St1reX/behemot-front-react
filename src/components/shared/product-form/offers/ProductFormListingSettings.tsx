@@ -9,21 +9,21 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { cn } from '@/lib/utils'
-import { matchesAllegroParameterCondition } from '@/pages/product-details/components/offers/editing/allegro/allegroListingParameter.utils'
+import { matchesAllegroParameterCondition } from '@/utils/allegroListingParameter'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
 import type { MarketplaceListingCategory } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductCreateOfferSettings } from '@/types/products/product.types'
-import { useProductCreateListingParameters } from '../../hooks/useProductCreateListingParameters'
-import { ProductCreateCategoryPicker } from './ProductCreateCategoryPicker'
-import { ProductCreateShippingRates } from './ProductCreateShippingRates'
+import type { ProductFormOfferSettings } from '@/types/products/product.types'
+import { useProductFormListingParameters } from '@/hooks/product-form/useProductFormListingParameters'
+import { ProductFormCategoryPicker } from './ProductFormCategoryPicker'
+import { ProductFormShippingRates } from './ProductFormShippingRates'
 
-export function ProductCreateListingSettings({ integration, active, open, onOpenChange, settings, onChange, shippingRate, onShippingRateChange }: {
+export function ProductFormListingSettings({ integration, active, open, onOpenChange, settings, onChange, shippingRate, onShippingRateChange }: {
   integration: MarketplaceIntegrationListItem
   active: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
-  settings: ProductCreateOfferSettings
-  onChange: (value: ProductCreateOfferSettings) => void
+  settings: ProductFormOfferSettings
+  onChange: (value: ProductFormOfferSettings) => void
   shippingRate: string
   onShippingRateChange: (value: string) => void
 }) {
@@ -32,7 +32,7 @@ export function ProductCreateListingSettings({ integration, active, open, onOpen
   const [translateParameters, setTranslateParameters] = useState(false)
   const { category, parameterValues } = settings
   const isEmag = integration.channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG
-  const parameters = useProductCreateListingParameters(integration, category?.id, active, translateParameters)
+  const parameters = useProductFormListingParameters(integration, category?.id, active, translateParameters)
 
   const getParameterValue = (id: string) => parameterValues.get(id) ?? null
   const parameterPhrase = parameterSearch.trim().toLocaleLowerCase('pl-PL')
@@ -76,8 +76,8 @@ export function ProductCreateListingSettings({ integration, active, open, onOpen
         <CollapsibleContent keepMounted className="border-t">
           <CardContent className="space-y-5 py-4">
             <div className={integration.requiresListingShippingRate ? 'grid items-start gap-4 md:grid-cols-2' : undefined}>
-              <ProductCreateCategoryPicker active={active} integrationId={integration.id} selected={category} onSelect={chooseCategory} />
-              {integration.requiresListingShippingRate && <ProductCreateShippingRates integration={integration} active={active}
+              <ProductFormCategoryPicker active={active} integrationId={integration.id} selected={category} onSelect={chooseCategory} />
+              {integration.requiresListingShippingRate && <ProductFormShippingRates integration={integration} active={active}
                 value={shippingRate} onChange={onShippingRateChange} />}
             </div>
             {category && (

@@ -11,12 +11,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { PRODUCT_SIDE_LABELS, PRODUCT_SIDES } from '@/constants/productSides'
-import { useProductCreateOptions } from '@/hooks/product-form/useProductCreateOptions'
-import { productCreateDetailsSchema, productCreateExamplePhotoUrl, productCreateListingPreviewSchema, productEditDetailsSchema, type ProductCreateDetailsForm, type ProductCreateDetails } from '@/types/products/product.schema'
-import type { ProductCreateEmagTranslation, ProductCreateFitment } from '@/types/products/product.types'
-import { ProductCreateEmagPreview } from './ProductCreateEmagPreview'
-import { ProductCreateListingPreview } from './ProductCreateListingPreview'
-import { ProductCreatePhotos } from './ProductCreatePhotos'
+import { useProductFormOptions } from '@/hooks/product-form/useProductFormOptions'
+import { productCreateDetailsSchema, productCreateExamplePhotoUrl, productListingPreviewSchema, productEditDetailsSchema, type ProductFormFields, type ProductFormDetails } from '@/types/products/product.schema'
+import type { ProductFitmentEmagTranslation, ProductFormFitment } from '@/types/products/product.types'
+import { ProductFormEmagPreview } from './ProductFormEmagPreview'
+import { ProductFormListingPreview } from './ProductFormListingPreview'
+import { ProductFormPhotos } from './ProductFormPhotos'
 
 const identificationFields = [
   { name: 'sku', label: 'SKU', inputMode: 'text' },
@@ -37,25 +37,25 @@ const dimensionFields = [
   { name: 'height', label: 'Wysokość (cm)', inputMode: 'decimal' },
 ] as const
 
-export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitments, primaryId, hasEmagIntegrations, initialValues,
+export function ProductFormDetailsStep({ active, fitments, emagFitments = fitments, primaryId, hasEmagIntegrations, initialValues,
   contentLocked = false, priceLocked = false, checkingAccounts = false, onBack, onNext }: {
   active: boolean
-  fitments: ProductCreateFitment[]
-  emagFitments?: ProductCreateFitment[]
+  fitments: ProductFormFitment[]
+  emagFitments?: ProductFormFitment[]
   checkingAccounts?: boolean
   primaryId?: string
   hasEmagIntegrations: boolean
-  initialValues?: ProductCreateDetailsForm
+  initialValues?: ProductFormFields
   contentLocked?: boolean
   priceLocked?: boolean
   onBack: () => void
-  onNext: (details: ProductCreateDetails, emagTranslations?: ProductCreateEmagTranslation[]) => void
+  onNext: (details: ProductFormDetails, emagTranslations?: ProductFitmentEmagTranslation[]) => void
 }) {
   const [showEmagPreview, setShowEmagPreview] = useState(false)
   const { departments, producers, warehouses, templates, canReadDepartments, canReadProducers, canReadWarehouses, canReadTemplates } =
-    useProductCreateOptions(active)
+    useProductFormOptions(active)
   const { control, register, getValues, setValue, reset, handleSubmit, formState: { errors } } = useForm<
-    ProductCreateDetailsForm, unknown, ProductCreateDetails
+    ProductFormFields, unknown, ProductFormDetails
   >({
     resolver: zodResolver(initialValues ? productEditDetailsSchema : productCreateDetailsSchema),
     defaultValues: initialValues ?? {
@@ -68,7 +68,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
   const previewProduct = useWatch({
     control,
     compute: (values) => {
-      const result = productCreateListingPreviewSchema.safeParse(values)
+      const result = productListingPreviewSchema.safeParse(values)
       return result.success ? result.data : null
     },
   })
@@ -82,12 +82,12 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
   const translationKey = JSON.stringify([translationSource, translationFitments])
   const translation = useMutation({
     mutationFn: async ({ details, fitments }: {
-      details: ProductCreateDetails
+      details: ProductFormDetails
       fitments: typeof translationFitments
       key: string
     }) => {
       const { photos: _photos, internalNote: _note, warehouseId: _warehouse, ...source } = details
-      const translations: ProductCreateEmagTranslation[] = []
+      const translations: ProductFitmentEmagTranslation[] = []
       for (const fitment of fitments) {
         const content = await productApiClient.prepareEmagTranslations({ ...source, ...fitment })
         translations.push({ ...fitment, translations: content })
@@ -262,7 +262,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
                   }} />
                 <p id="create-photos-hint" className="text-sm text-muted-foreground">Od 1 do 20 zdjęć w formacie JPG, PNG lub WebP, maksymalnie 10 MB każde.</p>
                 {photoError && <p id="create-photos-error" className="text-sm text-destructive">{photoError}</p>}
-                {field.value.length > 0 && <ProductCreatePhotos photos={field.value}
+                {field.value.length > 0 && <ProductFormPhotos photos={field.value}
                   onRemove={contentLocked ? undefined : (index) => field.onChange(field.value.filter((_, position) => position !== index))} />}
               </div>
             )} />
@@ -298,7 +298,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
             </div>
             <div className="space-y-3 border-t pt-4">
               <h3 className="text-base font-semibold">Podgląd treści ogłoszenia</h3>
-              {listingTemplateId ? active && <ProductCreateListingPreview product={previewProduct} fitments={fitments} primaryId={primaryId} />
+              {listingTemplateId ? active && <ProductFormListingPreview product={previewProduct} fitments={fitments} primaryId={primaryId} />
                 : <p className="text-sm text-muted-foreground">Wybierz szablon, aby zobaczyć tytuł, skrót i opis.</p>}
             </div>
           </CardContent>
@@ -347,7 +347,7 @@ export function ProductCreateDetailsStep({ active, fitments, emagFitments = fitm
         </div>
       </form>
       {active && hasEmagIntegrations && showEmagPreview && preparedTranslations && (
-        <ProductCreateEmagPreview translations={preparedTranslations} fitments={emagFitments}
+        <ProductFormEmagPreview translations={preparedTranslations} fitments={emagFitments}
           primaryId={primaryId} onClose={() => setShowEmagPreview(false)} />
       )}
     </div>

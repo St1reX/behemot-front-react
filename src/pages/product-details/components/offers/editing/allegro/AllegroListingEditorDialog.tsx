@@ -12,7 +12,7 @@ import type { AllegroListingEditOptions, AllegroParameterChange, MarketplaceList
 import { useMarketplaceListingEditor, type MarketplaceListingEditorProps } from '@/pages/product-details/hooks/useMarketplaceListingEditor'
 import { MarketplaceListingDescriptionEditor } from '../MarketplaceListingDescriptionEditor'
 import { AllegroListingParametersEditor } from './AllegroListingParametersEditor'
-import { normalizeAllegroParameter } from './allegroListingParameter.utils'
+import { normalizeAllegroParameter } from '@/utils/allegroListingParameter'
 import { ProductImage } from '@/pages/product-details/components/product/ProductImage'
 
 export function AllegroListingEditorDialog({ listing, onClose, onSaved }: MarketplaceListingEditorProps) {

@@ -9,15 +9,15 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { useProductFitmentCatalog } from '@/hooks/product-form/useProductFitmentCatalog'
 import { useAccess } from '@/hooks/useAccess'
-import { VehicleEditorDialog } from '@/pages/vehicles/components/VehicleEditorDialog'
-import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
-import type { ProductCreateFitment, ProductFitment } from '@/types/products/product.types'
+import { VehicleEditorDialog } from '@/components/shared/VehicleEditorDialog'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
+import type { ProductFormFitment, ProductFitment } from '@/types/products/product.types'
 import type { VehicleEditorState, VehicleRecord } from '@/types/vehicles/vehicle.types'
 
-export function ProductCreateFitmentsStep({ active, fitments, setFitments, primaryId, setPrimaryId, lockedIds, brandFitments = [], onNext }: {
+export function ProductFormFitmentsStep({ active, fitments, setFitments, primaryId, setPrimaryId, lockedIds, brandFitments = [], onNext }: {
   active: boolean
-  fitments: ProductCreateFitment[]
-  setFitments: Dispatch<SetStateAction<ProductCreateFitment[]>>
+  fitments: ProductFormFitment[]
+  setFitments: Dispatch<SetStateAction<ProductFormFitment[]>>
   primaryId?: string
   setPrimaryId: (id: string | undefined) => void
   lockedIds?: ReadonlySet<string>

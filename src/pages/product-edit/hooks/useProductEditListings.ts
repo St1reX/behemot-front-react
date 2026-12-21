@@ -1,10 +1,12 @@
 import { useQueries } from '@tanstack/react-query'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
-import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS } from '@/constants/marketplaceIntegrations'
+import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
+import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type {
   AllegroListingEditOptions, EmagListingEditFeatures, EmagListingEditOptions, ErliListingEditOptions, ErliParameterChange,
 } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductExternalListing } from '@/types/products/product.types'
+import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
+import type { ProductExternalListing, ProductFormOfferSettings } from '@/types/products/product.types'
 import type { ProductEditListingOptions } from '../types/productEditListings.types'
 
 async function loadOptions(listing: ProductExternalListing, signal: AbortSignal): Promise<ProductEditListingOptions> {
@@ -104,4 +106,55 @@ export function useProductEditListings(listings: ProductExternalListing[]) {
     staleTime: Infinity,
     gcTime: 0,
   })) })
+}
+
+export function useProductEditAccounts(
+  externalListings: ProductExternalListing[], canEditOffers: boolean, integrations: MarketplaceIntegrationListItem[],
+) {
+  const linked = externalListings.filter(({ externalId }) => externalId)
+  const listings = canEditOffers ? linked.filter(({ integration, channel, syncStatus }) =>
+    integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && PRODUCT_PUBLICATION_CHANNELS.has(channel)) : []
+  const listingOptions = useProductEditListings(listings)
+  const contentLocked = linked.length !== listings.length
+  const priceLocked = contentLocked || listingOptions.some(({ data, isError }, index) =>
+    !data?.canEditPrice && !(isError && listings[index].syncStatus === INTEGRATION_SYNC_STATUSES.FAILED))
+  const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
+  listings.forEach((listing, index) => {
+    const entry = { listing, query: listingOptions[index] }
+    const account = accounts.get(listing.integrationId)
+    if (account) account.push(entry)
+    else accounts.set(listing.integrationId, [entry])
+  })
+
+  const defaults = new Map<string, ProductFormOfferSettings>()
+  for (const { id } of integrations) {
+    const offers = accounts.get(id)?.map(({ query }) => query.data) ?? []
+    const first = offers[0]
+    if (!first?.category || !offers.every((offer) => offer?.category?.id === first.category?.id)) continue
+    const category = first.category
+    const parameterValues = new Map(first.parameters.flatMap(({ key, id, value }) => {
+      if (!value || !offers.every((offer) => JSON.stringify(offer?.parameters.find((field) => field.key === key)?.value) === JSON.stringify(value))) return []
+      return [[id, value] as const]
+    }))
+    defaults.set(id, { category: { id: category.id, name: category.name ?? category.id, leaf: true }, parameterValues })
+  }
+
+  const listingAccounts = [...accounts].map(([accountId, entries]) => {
+    const { integration, channel } = entries[0].listing
+    const pending = entries.some(({ query }) => query.isPending)
+    const failures = entries.filter(({ query }) => query.isError && !query.data)
+    const groups = new Map<string, ProductEditListingOptions[]>()
+    for (const { query: { data } } of entries) {
+      if (!data) continue
+      const key = JSON.stringify([accountId, data.category?.id ?? null, data.category ? null : data.listing.id])
+      const group = groups.get(key)
+      if (group) group.push(data)
+      else groups.set(key, [data])
+    }
+    return { accountId, integration, channel, pending, failures, groups }
+  })
+  return {
+    accounts: listingAccounts, defaults, contentLocked, priceLocked,
+    hasLinkedOffers: linked.length > 0, listingPending: listingOptions.some(({ isPending }) => isPending),
+  }
 }

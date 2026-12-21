@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { toast } from '@/lib/toast'
-import { ProductCreateListingsStep } from '@/pages/product-create/components/offers/ProductCreateListingsStep'
-import type { Product, ProductCreateListingInput, ProductExternalListing } from '@/types/products/product.types'
+import { ProductFormListingsStep } from '@/components/shared/product-form/offers/ProductFormListingsStep'
+import type { Product, ProductListingDraftInput, ProductExternalListing } from '@/types/products/product.types'
 import { useProductEditListings } from '../hooks/useProductEditListings'
 import type { ProductEditListingChange } from '../types/productEditListings.types'
 import { ProductEditListingSettings } from './offers/ProductEditListingSettings'
@@ -38,7 +38,7 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
   const account = accounts.data?.find(({ id }) => id === listing.integrationId)
   const back = `/products/${product.id}`
   const save = useMutation({
-    mutationFn: async (settings?: ProductCreateListingInput) => {
+    mutationFn: async (settings?: ProductListingDraftInput) => {
       if (listing.externalId) {
         return productApiClient.retryListingUpdate(product.id, listing.id, { input: change?.input })
       }
@@ -97,7 +97,7 @@ export function ProductConflictForm({ product, listing }: { product: Product; li
             Ponów z poprzednimi ustawieniami
           </Button>
         )}
-        {draft.data && account && <ProductCreateListingsStep active integrations={[account]} canCreateDrafts
+        {draft.data && account && <ProductFormListingsStep active integrations={[account]} canCreateDrafts
           retrySettings={draft.data.settings}
           onBack={() => navigate(back)} onSave={([settings]) => save.mutate(settings)} saving={save.isPending} />}
       </>}

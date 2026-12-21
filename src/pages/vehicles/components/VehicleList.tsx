@@ -11,7 +11,7 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import type { VehicleRecord } from '@/types/vehicles/vehicle.types'
 import { VEHICLE_ENTITIES } from '../vehicle.constants'
-import { getVehicleLabel } from '../vehicle.utils'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
 
 interface VehicleListProps {
   records: VehicleRecord[]

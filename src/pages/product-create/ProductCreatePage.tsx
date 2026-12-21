@@ -1,79 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { PageHeader } from '@/components/common/PageHeader'
-import { ProductCreateDetailsStep } from '@/components/shared/product-form/details/ProductCreateDetailsStep'
-import { ProductCreateFitmentsStep } from '@/components/shared/product-form/fitments/ProductCreateFitmentsStep'
-import { ProductFormProgress, type ProductFormStep } from '@/components/shared/product-form/ProductFormProgress'
+import { ProductFormDetailsStep } from '@/components/shared/product-form/details/ProductFormDetailsStep'
+import { ProductFormFitmentsStep } from '@/components/shared/product-form/fitments/ProductFormFitmentsStep'
+import { ProductFormListingsStep } from '@/components/shared/product-form/offers/ProductFormListingsStep'
+import { ProductFormProgress } from '@/components/shared/product-form/ProductFormProgress'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ACTIONS } from '@/constants/actions'
-import { ENTITIES } from '@/constants/entities'
-import { MARKETPLACE_INTEGRATION_CHANNELS, type MarketplaceIntegrationChannel } from '@/constants/marketplaceIntegrations'
-import { useAccess } from '@/hooks/useAccess'
-import type { ProductBolmaPublication, ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput } from '@/types/products/product.types'
-import type { ProductCreateDetails } from '@/types/products/product.schema'
-import { ProductCreateListingsStep } from './components/offers/ProductCreateListingsStep'
-
-const draftChannels = new Set<MarketplaceIntegrationChannel>([
-  MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO,
-  MARKETPLACE_INTEGRATION_CHANNELS.ERLI,
-  MARKETPLACE_INTEGRATION_CHANNELS.EMAG,
-])
+import { useProductForm } from '@/hooks/product-form/useProductForm'
+import type { ProductBolmaPublication, ProductListingDraftInput } from '@/types/products/product.types'
 
 export function ProductCreatePage() {
-  const heading = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { requirePrivilege } = useAccess()
-  const canCreateDrafts = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`)
-    && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const [step, setStep] = useState<ProductFormStep>('fitments')
-  const [fitments, setFitments] = useState<ProductCreateFitment[]>([])
-  const [primaryId, setPrimaryId] = useState<string>()
-  const [draft, setDraft] = useState<{ details: ProductCreateDetails; emagTranslations?: ProductCreateEmagTranslation[] }>()
-  const [includePhotosInDescription, setIncludePhotosInDescription] = useState(false)
-  const mainFitment = fitments.find(({ id }) => id === primaryId) ?? fitments[0]
-  const mainFitmentId = mainFitment?.id
-  const accounts = useQuery({
-    queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
-    enabled: canCreateDrafts,
-    retry: false,
-  })
-  const integrations = canCreateDrafts ? (accounts.data ?? []).filter(({ isEnabled, channel }) =>
-    isEnabled && draftChannels.has(channel),
-  ) : []
-  const incompleteAccounts = integrations.filter(({ publicationDefaultsConfigured }) => publicationDefaultsConfigured === false)
-  const hasEmagIntegrations = integrations.some(({ channel }) => channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG)
-  const checkingAccounts = canCreateDrafts && (accounts.isPending || (accounts.isFetching && !accounts.isFetchedAfterMount))
-  const accountsError = canCreateDrafts && !checkingAccounts ? accounts.error : null
-  const blocked = checkingAccounts || Boolean(accountsError) || incompleteAccounts.length > 0
+  const {
+    heading, step, changeStep, submitDetails, prepareSubmission, fitments, setFitments, mainFitmentId, setPrimaryId,
+    includePhotosInDescription, setIncludePhotosInDescription, canEditOffers, availableAccounts, integrations, incomplete, hasEmag,
+  } = useProductForm()
+  const checkingAccounts = canEditOffers && (availableAccounts.isPending || (availableAccounts.isFetching && !availableAccounts.isFetchedAfterMount))
+  const accountsError = canEditOffers && !checkingAccounts ? availableAccounts.error : null
+  const blocked = checkingAccounts || Boolean(accountsError) || incomplete.length > 0
   const save = useMutation({
-    mutationFn: async ({ listingSettings, bolmaPublication }: { listingSettings: ProductCreateListingInput[]; bolmaPublication?: ProductBolmaPublication }) => {
-      if (!draft || !mainFitmentId) throw new Error('Uzupełnij dane produktu i dopasowania.')
-      const { photos, ...data } = draft.details
-      if (hasEmagIntegrations && !draft.emagTranslations) {
-        throw new Error('Wróć do danych produktu i przygotuj tłumaczenia dla eMAG.')
-      }
+    mutationFn: async ({ settings, bolmaPublication }: { settings: ProductListingDraftInput[]; bolmaPublication?: ProductBolmaPublication }) => {
+      const { details, productFitments, listingCreation } = prepareSubmission(settings)
+      const { photos, ...data } = details
       return productApiClient.create({
-        ...data,
-        includePhotosInDescription,
-        bolmaPublication,
-        productFitments: fitments.map(({ id, model, generation }) => ({
-          carBrandId: model.carBrand.id,
-          carModelId: model.id,
-          carGenerationId: generation?.id ?? null,
-          isPrimary: id === mainFitmentId,
-        })),
-        ...(listingSettings.length ? { listingCreation: {
-          integrations: listingSettings,
-          emagTranslations: hasEmagIntegrations ? draft.emagTranslations : undefined,
-        } } : {}),
+        ...data, includePhotosInDescription, bolmaPublication, productFitments, listingCreation,
       }, photos)
     },
     onSuccess: (product) => {
@@ -83,11 +38,6 @@ export function ProductCreatePage() {
       void navigate(`/products/${product.id}`, { replace: true })
     },
   })
-
-  function changeStep(nextStep: typeof step) {
-    setStep(nextStep)
-    heading.current?.focus()
-  }
 
   return (
     <div className="space-y-5">
@@ -113,14 +63,14 @@ export function ProductCreatePage() {
             {accountsError && (
               <>
                 <p role="alert">{accountsError.message}</p>
-                <Button type="button" variant="outline" onClick={() => { void accounts.refetch() }}>Ponów sprawdzanie</Button>
+                <Button type="button" variant="outline" onClick={() => { void availableAccounts.refetch() }}>Ponów sprawdzanie</Button>
               </>
             )}
-            {!checkingAccounts && !accountsError && incompleteAccounts.length > 0 && (
+            {!checkingAccounts && !accountsError && incomplete.length > 0 && (
               <>
                 <p role="alert">Uzupełnij domyślne ustawienia publikacji na poniższych kontach, aby dodać produkt.</p>
                 <ul className="list-disc space-y-1 pl-5">
-                  {incompleteAccounts.map(({ id, name }) => (
+                  {incomplete.map(({ id, name }) => (
                     <li key={id}><Link className="underline" to={`/integrations/marketplace/${id}`}>{name}</Link></li>
                   ))}
                 </ul>
@@ -130,18 +80,15 @@ export function ProductCreatePage() {
         </Card>
       ) : (
         <>
-          <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
+          <ProductFormFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
             primaryId={mainFitmentId} setPrimaryId={setPrimaryId} onNext={() => changeStep('details')} />
-          <ProductCreateDetailsStep active={step === 'details'} fitments={fitments}
-            primaryId={mainFitmentId} hasEmagIntegrations={hasEmagIntegrations}
-            onBack={() => changeStep('fitments')} onNext={(details, emagTranslations) => {
-              setDraft({ details, emagTranslations })
-              changeStep('listings')
-            }} />
-          <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canCreateDrafts}
+          <ProductFormDetailsStep active={step === 'details'} fitments={fitments}
+            primaryId={mainFitmentId} hasEmagIntegrations={hasEmag}
+            onBack={() => changeStep('fitments')} onNext={submitDetails} />
+          <ProductFormListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
             includePhotosInDescription={includePhotosInDescription} fitments={fitments} primaryId={mainFitmentId}
             onPhotosSettingChange={setIncludePhotosInDescription} onBack={() => changeStep('details')}
-            onSave={(listingSettings, bolmaPublication) => save.mutate({ listingSettings, bolmaPublication })}
+            onSave={(settings, bolmaPublication) => save.mutate({ settings, bolmaPublication })}
             saving={save.isPending} />
         </>
       )}

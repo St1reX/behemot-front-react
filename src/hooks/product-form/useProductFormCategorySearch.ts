@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { marketplaceOffersApiClient } from '@/api/marketplaceIntegrations/offers/MarketplaceOffersApiClient'
 import type { MarketplaceListingCategorySearch } from '@/types/marketplaceIntegrations/offers/offers.types'
 
-export function useProductCreateCategorySearch(
+export function useProductFormCategorySearch(
   integrationId: string, enabled: boolean, search: string, parentId?: string, root?: boolean,
 ) {
   const [attempt, setAttempt] = useState(0)

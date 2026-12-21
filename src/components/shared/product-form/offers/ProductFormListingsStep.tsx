@@ -6,35 +6,35 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { MarketplaceIntegrationListItem } from '@/types/marketplaceIntegrations/accounts/accounts.types'
-import type { ProductBolmaPublication, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings } from '@/types/products/product.types'
-import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/pages/product-details/components/offers/editing/allegro/allegroListingParameter.utils'
-import { useProductCreateBolma } from '../../hooks/useProductCreateBolma'
-import { getCachedProductCreateListingParameters } from '../../hooks/useProductCreateListingParameters'
-import { ProductCreateListingSettings } from './ProductCreateListingSettings'
+import type { ProductBolmaPublication, ProductFormFitment, ProductListingDraftInput, ProductFormOfferSettings } from '@/types/products/product.types'
+import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/utils/allegroListingParameter'
+import { useProductFormBolma } from '@/hooks/product-form/useProductFormBolma'
+import { getCachedProductFormListingParameters } from '@/hooks/product-form/useProductFormListingParameters'
+import { ProductFormListingSettings } from './ProductFormListingSettings'
 
-const emptySettings: ProductCreateOfferSettings = { parameterValues: new Map() }
-export function ProductCreateListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [],
+const emptySettings: ProductFormOfferSettings = { parameterValues: new Map() }
+export function ProductFormListingsStep({ active, integrations, canCreateDrafts, includePhotosInDescription, fitments = [],
   primaryId, onPhotosSettingChange, onBack, onSave, saving, retrySettings, edit }: {
   active: boolean
   integrations: MarketplaceIntegrationListItem[]
   canCreateDrafts: boolean
   primaryId?: string
   onBack: () => void
-  onSave: (integrations: ProductCreateListingInput[], bolmaPublication?: ProductBolmaPublication) => void
+  onSave: (integrations: ProductListingDraftInput[], bolmaPublication?: ProductBolmaPublication) => void
   saving: boolean
-  retrySettings?: ProductCreateListingInput | null
+  retrySettings?: ProductListingDraftInput | null
   includePhotosInDescription?: boolean
-  fitments?: ProductCreateFitment[]
+  fitments?: ProductFormFitment[]
   onPhotosSettingChange?: (value: boolean) => void
   edit?: {
     reservedCategories: string[]
-    defaults: Map<string, ProductCreateOfferSettings>
+    defaults: Map<string, ProductFormOfferSettings>
     blocked: boolean
     missingModel: boolean
   }
 }) {
   const queryClient = useQueryClient()
-  const [drafts, setDrafts] = useState(() => new Map<string, ProductCreateOfferSettings>(retrySettings ? [[retrySettings.integrationId, {
+  const [drafts, setDrafts] = useState(() => new Map<string, ProductFormOfferSettings>(retrySettings ? [[retrySettings.integrationId, {
     category: { id: retrySettings.categoryId, name: retrySettings.categoryId, leaf: true },
     parameterValues: new Map(retrySettings.parameters.map(({ id, value }) => [id, value])),
   }]] : []))
@@ -45,7 +45,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
   const [addToBolma, setAddToBolma] = useState(false)
   const bolmaEnabled = Boolean(edit?.reservedCategories.length)
   const publishToBolma = canCreateDrafts && (addToBolma || bolmaEnabled) && fitments.length > 0
-  const bolma = useProductCreateBolma(fitments, active && publishToBolma, edit?.reservedCategories)
+  const bolma = useProductFormBolma(fitments, active && publishToBolma, edit?.reservedCategories)
   const entries = bolma.rows.flatMap(({ publication }) => publication ? [publication] : [])
   const incomplete = bolma.rows.find((row) => !row.publication)
 
@@ -65,7 +65,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
       if (incomplete || !entries.length) return
       bolmaPublication = { fitments: entries }
     }
-    const offers: ProductCreateListingInput[] = []
+    const offers: ProductListingDraftInput[] = []
     for (const { id, name, requiresListingShippingRate } of integrations) {
       const { category, parameterValues } = drafts.get(id) ?? edit?.defaults.get(id) ?? emptySettings
       if (!category) {
@@ -77,7 +77,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
         showAccountError(id, `Wybierz cennik dostawy dla konta „${name}”.`)
         return
       }
-      const options = getCachedProductCreateListingParameters(queryClient, id, category.id)
+      const options = getCachedProductFormListingParameters(queryClient, id, category.id)
       if (!options) {
         showAccountError(id, `Przed zapisaniem wczytaj parametry kategorii dla konta „${name}”.`)
         return
@@ -211,7 +211,7 @@ export function ProductCreateListingsStep({ active, integrations, canCreateDraft
         <p className="text-sm text-muted-foreground">Brak włączonych kont Allegro, ERLI lub eMAG.</p>
       )}
       {integrations.map((integration, index) => (
-        <ProductCreateListingSettings key={integration.id} integration={integration} active={active}
+        <ProductFormListingSettings key={integration.id} integration={integration} active={active}
           open={accountOpen.get(integration.id) ?? (index === 0)} onOpenChange={(open) => changeAccountOpen(integration.id, open)}
           settings={drafts.get(integration.id) ?? edit?.defaults.get(integration.id) ?? emptySettings} onChange={(value) => setDrafts((current) => new Map(current).set(integration.id, value))}
           shippingRate={shippingRates.get(integration.id) ?? ''}

@@ -6,10 +6,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES as STATUSES } from '@/constants/listingPublicationStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS as CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import type { Product, ProductExternalListing, ProductListingErrors } from '@/types/products/product.types'
 import { useProductListingPublication } from '../../../hooks/useProductListingPublication'
-import { formatFitment, supportsProductPublication } from '../../../product.utils'
+import { formatFitment } from '../../../product.utils'
 import { ProductIntegrationError } from '../ProductIntegrationError'
 
 export function ProductPublication({ product, listings: externalListings, canPublish, checkingListings, offersRef, listingErrors }: {
@@ -22,7 +22,7 @@ export function ProductPublication({ product, listings: externalListings, canPub
 }) {
   const switchId = useId()
   const publication = useProductListingPublication(product.id)
-  const listings = externalListings.filter(({ channel }) => supportsProductPublication(channel))
+  const listings = externalListings.filter(({ channel }) => PRODUCT_PUBLICATION_CHANNELS.has(channel))
   const candidates = listings.filter(({ integration, externalId, syncStatus, publicationStatus, channel, lastError }) =>
     integration.isEnabled && externalId && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING
     && (publicationStatus === STATUSES.ACTIVE || (!lastError && syncStatus !== INTEGRATION_SYNC_STATUSES.FAILED

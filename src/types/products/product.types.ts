@@ -4,7 +4,7 @@ import type { ListingPublicationStatus } from '@/constants/listingPublicationSta
 import type { ProductSide } from '@/constants/productSides'
 import type { CarGeneration, CarModel } from '@/types/vehicles/vehicle.types'
 import type { MarketplaceListingCategory, MarketplaceListingParameterValue, MarketplaceListingUpdate } from '@/types/marketplaceIntegrations/offers/offers.types'
-import type { ProductCreateDetails } from './product.schema'
+import type { ProductFormDetails } from './product.schema'
 
 export interface ProductFitment {
   id: string
@@ -14,32 +14,32 @@ export interface ProductFitment {
   carGeneration: Omit<CarGeneration, 'createdAt' | 'updatedAt'> | null
 }
 
-export interface ProductCreateFitment {
+export interface ProductFormFitment {
   id: string
   model: NonNullable<ProductFitment['carModel']>
   generation: ProductFitment['carGeneration']
 }
 
-export interface ProductCreateOfferSettings {
+export interface ProductFormOfferSettings {
   category?: MarketplaceListingCategory
   parameterValues: ReadonlyMap<string, MarketplaceListingParameterValue>
 }
 
 export type EmagListingTranslations = Record<'RO' | 'HU' | 'BG', { title: string; description: string }>
 
-export interface ProductCreateEmagTranslation {
+export interface ProductFitmentEmagTranslation {
   carModelId: string
   carGenerationId: string | null
   translations: EmagListingTranslations
 }
 
-export type ProductCreateInput = Omit<ProductCreateDetails, 'photos'> & {
+export type ProductCreateInput = Omit<ProductFormDetails, 'photos'> & {
   includePhotosInDescription?: boolean
   bolmaPublication?: ProductBolmaPublication
   productFitments: { carBrandId: string; carModelId: string; carGenerationId: string | null; isPrimary: boolean }[]
   listingCreation?: {
-    integrations: ProductCreateListingInput[]
-    emagTranslations?: ProductCreateEmagTranslation[]
+    integrations: ProductListingDraftInput[]
+    emagTranslations?: ProductFitmentEmagTranslation[]
   }
 }
 
@@ -69,7 +69,7 @@ export interface ProductBolmaCategoryOptions {
   matchedCategoryId: string | null
 }
 
-export interface ProductCreateListingInput {
+export interface ProductListingDraftInput {
   integrationId: string
   categoryId: string
   shippingRateId?: string

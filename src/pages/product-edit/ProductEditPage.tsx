@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowLeft, ChevronDown, Store } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { productApiClient } from '@/api/products/ProductApiClient'
-import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { PageHeader } from '@/components/common/PageHeader'
-import { ProductCreateDetailsStep } from '@/components/shared/product-form/details/ProductCreateDetailsStep'
-import { ProductCreateFitmentsStep } from '@/components/shared/product-form/fitments/ProductCreateFitmentsStep'
-import { ProductFormProgress, type ProductFormStep } from '@/components/shared/product-form/ProductFormProgress'
+import { ProductFormDetailsStep } from '@/components/shared/product-form/details/ProductFormDetailsStep'
+import { ProductFormFitmentsStep } from '@/components/shared/product-form/fitments/ProductFormFitmentsStep'
+import { ProductFormListingsStep } from '@/components/shared/product-form/offers/ProductFormListingsStep'
+import { ProductFormProgress } from '@/components/shared/product-form/ProductFormProgress'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { ProductConflictForm } from './components/ProductConflictForm'
@@ -18,30 +18,30 @@ import { Spinner } from '@/components/ui/spinner'
 import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNEL_LABELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { useProductForm } from '@/hooks/product-form/useProductForm'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
-import { supportsProductPublication } from '@/pages/product-details/product.utils'
-import { ProductCreateListingsStep } from '@/pages/product-create/components/offers/ProductCreateListingsStep'
-import { productEditDetailsSchema, type ProductCreateDetails, type ProductCreateDetailsForm } from '@/types/products/product.schema'
-import type { Product, ProductBolmaPublication, ProductCreateEmagTranslation, ProductCreateFitment, ProductCreateListingInput, ProductCreateOfferSettings, ProductExternalListing, ProductUpdateInput } from '@/types/products/product.types'
+import { productEditDetailsSchema, type ProductFormFields } from '@/types/products/product.schema'
+import type { Product, ProductBolmaPublication, ProductListingDraftInput } from '@/types/products/product.types'
 import { ProductEditListingSettings } from './components/offers/ProductEditListingSettings'
-import { useProductEditListings } from './hooks/useProductEditListings'
-import type { ProductEditListingChange, ProductEditListingOptions } from './types/productEditListings.types'
+import { useProductEditAccounts } from './hooks/useProductEditListings'
+import type { ProductEditListingChange } from './types/productEditListings.types'
 
 export function ProductEditPage() {
   const { id } = useParams()
   const { state } = useLocation()
   const { requirePrivilege } = useAccess()
   const canEdit = requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.PRODUCT}:${ACTIONS.UPDATE}`)
+  const validId = z.uuid().safeParse(id).success
   const product = useQuery({
     queryKey: ['products', id],
     queryFn: ({ signal }) => productApiClient.get(id!, signal),
-    enabled: canEdit && z.uuid().safeParse(id).success,
+    enabled: canEdit && validId,
     retry: false,
   })
   if (!canEdit) return <Navigate to="/forbidden" replace />
-  if (!z.uuid().safeParse(id).success) return <p role="alert">Niepoprawny identyfikator produktu.</p>
+  if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
   if (product.error && !product.data) return <div className="space-y-3">
     <p role="alert" className="text-destructive">{product.error.message}</p>
     <Button type="button" variant="outline" onClick={() => { void product.refetch() }}>Ponów odczyt</Button>
@@ -52,15 +52,16 @@ export function ProductEditPage() {
   const listings = product.data.externalListings
   const failed = product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
     || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
-  if (product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-    || (failed && !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`))
-    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)) {
+  const pending = product.data.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+    || listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
+  const canUpdateIntegrations = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
+  if (pending || (failed && !canUpdateIntegrations)) {
     return <Navigate to={`/products/${id}`} replace />
   }
   if (retryListingId) {
     const target = listings.find(({ id, syncStatus }) => id === retryListingId && syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
-    if (!target?.integration.isEnabled || !supportsProductPublication(target.channel)
-      || !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) || !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)) {
+    if (!target?.integration.isEnabled || !PRODUCT_PUBLICATION_CHANNELS.has(target.channel)
+      || !requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) || !canUpdateIntegrations) {
       return <Navigate to={`/products/${id}`} replace />
     }
     return <ProductConflictForm key={target.id} product={product.data} listing={target} />
@@ -70,66 +71,21 @@ export function ProductEditPage() {
 
 function ProductEditForm({ product, retryFailures }: { product: Product; retryFailures: boolean }) {
   const [original] = useState(product)
-  const heading = useRef<HTMLDivElement>(null)
-  const [step, setStep] = useState<ProductFormStep>('fitments')
-  const [fitments, setFitments] = useState<ProductCreateFitment[]>(() => original.productFitments.flatMap((fitment) =>
-    fitment.carModel ? [{ id: fitment.id, model: fitment.carModel, generation: fitment.carGeneration }] : [],
-  ))
-  const [primaryId, setPrimaryId] = useState(original.primaryFitment?.id)
-  const [includePhotosInDescription, setIncludePhotosInDescription] = useState(original.includePhotosInDescription ?? false)
-  const [details, setDetails] = useState<ProductCreateDetails>()
-  const [translations, setTranslations] = useState<ProductCreateEmagTranslation[]>()
+  const {
+    heading, step, changeStep, submitDetails, prepareSubmission, hasDetails,
+    fitments, setFitments, mainFitmentId, setPrimaryId, lockedIds, brandFitments, added,
+    includePhotosInDescription, setIncludePhotosInDescription, canEditOffers, availableAccounts, integrations, incomplete, hasEmag,
+  } = useProductForm(original)
   const [listingChanges, setListingChanges] = useState(new Map<string, { changes: ProductEditListingChange[]; invalid: boolean }>())
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { requirePrivilege } = useAccess()
-  const canEditOffers = requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.READ}`) && requirePrivilege(`${ENTITIES.INTEGRATION}:${ACTIONS.UPDATE}`)
-  const linked = original.externalListings.filter(({ externalId }) => externalId)
-  const listings = canEditOffers ? linked.filter(({ integration, channel, syncStatus }) =>
-    integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && channel !== MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) : []
-  const listingOptions = useProductEditListings(listings)
-  const contentLocked = linked.length !== listings.length
-  const priceLocked = contentLocked || listingOptions.some(({ data, isError }, index) =>
-    !data?.canEditPrice && !(isError && listings[index].syncStatus === INTEGRATION_SYNC_STATUSES.FAILED))
-  const accounts = new Map<string, { listing: ProductExternalListing; query: (typeof listingOptions)[number] }[]>()
-  listings.forEach((listing, index) => {
-    const entry = { listing, query: listingOptions[index] }
-    const account = accounts.get(listing.integrationId)
-    if (account) account.push(entry)
-    else accounts.set(listing.integrationId, [entry])
-  })
-  const lockedIds = new Set(original.productFitments.map(({ id }) => id))
-  const brandFitments = original.productFitments.filter(({ carModel }) => !carModel)
-  const added = fitments.filter(({ id }) => !lockedIds.has(id))
+  const { accounts, defaults, contentLocked, priceLocked, hasLinkedOffers, listingPending } =
+    useProductEditAccounts(original.externalListings, canEditOffers, integrations)
   const linkedToBolma = new Set(original.bolmaListings.flatMap(({ fitmentIds }) => fitmentIds))
   const missingBolma = fitments.filter(({ id }) => !linkedToBolma.has(id))
   const missingModel = brandFitments.some(({ id }) => !linkedToBolma.has(id))
-  const availableAccounts = useQuery({
-    queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
-    enabled: canEditOffers && added.length > 0,
-    retry: false,
-  })
-  const integrations = added.length && canEditOffers
-    ? availableAccounts.data?.filter(({ isEnabled, channel }) => isEnabled && supportsProductPublication(channel)) ?? [] : []
-  const incomplete = integrations.filter(({ publicationDefaultsConfigured }) => publicationDefaultsConfigured === false)
-  const hasEmag = integrations.some(({ channel }) => channel === MARKETPLACE_INTEGRATION_CHANNELS.EMAG)
   const checkingAccounts = added.length > 0 && canEditOffers && (availableAccounts.isFetching || !availableAccounts.isSuccess)
-  const defaults = new Map<string, ProductCreateOfferSettings>()
-  for (const { id } of integrations) {
-    const offers = accounts.get(id)?.map(({ query }) => query.data) ?? []
-    const first = offers[0]
-    if (!first?.category || !offers.every((offer) => offer?.category?.id === first.category?.id)) continue
-    const category = first.category
-    const parameterValues = new Map(first.parameters.flatMap(({ key, id, value }) => {
-      if (!value || !offers.every((offer) => JSON.stringify(offer?.parameters.find((field) => field.key === key)?.value) === JSON.stringify(value))) return []
-      return [[id, value] as const]
-    }))
-    defaults.set(id, { category: { id: category.id, name: category.name ?? category.id, leaf: true }, parameterValues })
-  }
-  const mainFitmentId = [...fitments, ...brandFitments].some(({ id }) => id === primaryId)
-    ? primaryId : fitments[0]?.id ?? brandFitments[0]?.id
-  const initialValues: ProductCreateDetailsForm = {
+  const initialValues: ProductFormFields = {
     customName: original.customName ?? '', sku: original.sku, ean: original.ean ?? '', oem: original.oem.join(', '),
     internalNote: original.internalNote ?? '', side: original.side ?? '', price: original.price ?? '',
     quantity: String(original.quantity ?? 0), warehouseId: original.warehouse?.id ?? '',
@@ -138,34 +94,32 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
     departmentId: original.department?.id ?? '', listingTemplateId: original.listingTemplate?.id ?? '', photos: original.imagesUrls,
   }
   const save = useMutation({
-    mutationFn: async ({ settings, bolmaPublication }: { settings: ProductCreateListingInput[]; bolmaPublication?: ProductBolmaPublication }) => {
-      if (!details) throw new Error('Uzupełnij dane produktu.')
-      if (hasEmag && !translations) throw new Error('Wróć do danych produktu i przygotuj tłumaczenia dla nowych dopasowań.')
+    mutationFn: async ({ settings, bolmaPublication }: { settings: ProductListingDraftInput[]; bolmaPublication?: ProductBolmaPublication }) => {
+      const { details, productFitments, listingCreation } = prepareSubmission(settings)
       const changes = [...listingChanges.values()].flatMap((group) =>
         group.changes.map(({ listing, input }) => ({ listingId: listing.id, input })))
       const { photos, quantity: _quantity, ...data } = details
-      const productFitments: ProductUpdateInput['productFitments'] = [
-        ...fitments.map(({ id, model, generation }) => ({
-          id: lockedIds.has(id) ? id : undefined, carBrandId: model.carBrand.id, carModelId: model.id,
-          carGenerationId: generation?.id ?? null, isPrimary: id === mainFitmentId,
-        })),
-        ...brandFitments.map(({ id, carBrand }) => ({
-          id, carBrandId: carBrand?.id ?? null, carModelId: null, carGenerationId: null, isPrimary: id === mainFitmentId,
-        })),
-      ]
       const initialDetails = productEditDetailsSchema.safeParse(initialValues)
       const fitmentsChanged = mainFitmentId !== original.primaryFitment?.id || added.length > 0
       const photosSettingChanged = includePhotosInDescription !== (original.includePhotosInDescription ?? false)
-      if (retryFailures || bolmaPublication || changes.length || fitmentsChanged || photosSettingChanged || !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)) {
-        const updated = await productApiClient.update(original.id, {
-          ...data, includePhotosInDescription, listingChanges: changes, productFitments: fitmentsChanged ? productFitments : undefined, descriptionImagesUrls: original.descriptionImagesUrls,
-          bolmaPublication, listingCreation: settings.length ? { integrations: settings, emagTranslations: translations } : undefined,
-        }, photos)
-        queryClient.setQueryData(['products', original.id], updated)
-        void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
-        return updated
+      const detailsChanged = !initialDetails.success || JSON.stringify(details) !== JSON.stringify(initialDetails.data)
+      if (!retryFailures && !bolmaPublication && !changes.length && !fitmentsChanged && !photosSettingChanged && !detailsChanged) {
+        return original
       }
-      return original
+
+      const updated = await productApiClient.update(original.id, {
+        ...data, includePhotosInDescription, listingChanges: changes, listingCreation, bolmaPublication,
+        descriptionImagesUrls: original.descriptionImagesUrls,
+        productFitments: fitmentsChanged ? [
+          ...productFitments,
+          ...brandFitments.map(({ id, carBrand }) => ({
+            id, carBrandId: carBrand?.id ?? null, carModelId: null, carGenerationId: null, isPrimary: id === mainFitmentId,
+          })),
+        ] : undefined,
+      }, photos)
+      queryClient.setQueryData(['products', original.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ['products'], exact: true })
+      return updated
     },
     onSuccess: (updated) => {
       const updating = updated.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
@@ -182,13 +136,9 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
     },
     retry: false,
   })
-  const listingPending = listingOptions.some(({ isPending }) => isPending)
   const invalid = [...listingChanges.values()].some((group) => group.invalid)
-
-  function changeStep(nextStep: ProductFormStep) {
-    setStep(nextStep)
-    heading.current?.focus()
-  }
+  const blocked = checkingAccounts || invalid || listingPending || incomplete.length > 0
+    || (added.length > 0 && (!canEditOffers || (missingModel && original.bolmaListings.length > 0)))
 
   return (
     <div className="space-y-5">
@@ -215,10 +165,10 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
         ))}
       </div>}
       <ProductFormProgress step={step} />
-      <ProductCreateFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
+      <ProductFormFitmentsStep active={step === 'fitments'} fitments={fitments} setFitments={setFitments}
         primaryId={mainFitmentId} setPrimaryId={setPrimaryId} lockedIds={lockedIds} brandFitments={brandFitments}
         onNext={() => changeStep('details')} />
-      {linked.length > 0 && !contentLocked && step === 'details' && (
+      {hasLinkedOffers && !contentLocked && step === 'details' && (
         <p className="text-sm text-muted-foreground">
           Behemot wygeneruje tytuły i opisy dla każdego dopasowania i wyśle zmiany do powiązanych ofert.
           {original.priceInListingContent && ' Obecny szablon zawiera cenę produktu.'}
@@ -230,13 +180,9 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
           <Button type="button" variant="outline" onClick={() => { void availableAccounts.refetch() }}>Ponów pobieranie kont</Button>
         </> : <p role="status">Sprawdzanie kont dla nowych dopasowań…</p>}
       </div>}
-      <ProductCreateDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId} checkingAccounts={checkingAccounts}
+      <ProductFormDetailsStep active={step === 'details'} fitments={fitments} primaryId={mainFitmentId} checkingAccounts={checkingAccounts}
         initialValues={initialValues} hasEmagIntegrations={hasEmag} emagFitments={added} contentLocked={contentLocked} priceLocked={priceLocked}
-        onBack={() => changeStep('fitments')} onNext={(value, translations) => {
-          setDetails(value)
-          setTranslations(translations)
-          changeStep('listings')
-        }} />
+        onBack={() => changeStep('fitments')} onNext={submitDetails} />
       <div hidden={step !== 'listings'} className="space-y-4">
         {added.length > 0 && <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
           <h2 className="font-semibold">Nowe dopasowania: {added.length}</h2>
@@ -247,21 +193,10 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
           {incomplete.length > 0 && <p role="alert" className="text-destructive">Uzupełnij ustawienia publikacji na kontach: {incomplete.map(({ name }) => name).join(', ')}.</p>}
           {listingPending && <p role="status">Wczytywanie ustawień istniejących ofert…</p>}
         </div>}
-        {!added.length && accounts.size === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
+        {!added.length && accounts.length === 0 && <p className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
           {canEditOffers ? 'Brak ofert do edycji na włączonych kontach.' : 'Edycja ustawień ofert wymaga dostępu do integracji.'}
         </p>}
-        {details && (!added.length || listingChanges.size > 0) && [...accounts].map(([accountId, entries], index) => {
-          const { integration, channel } = entries[0].listing
-          const pending = entries.some(({ query }) => query.isPending)
-          const failures = entries.filter(({ query }) => query.isError && !query.data)
-          const groups = new Map<string, ProductEditListingOptions[]>()
-          for (const { query: { data } } of entries) {
-            if (!data) continue
-            const key = JSON.stringify([accountId, data.category?.id ?? null, data.category ? null : data.listing.id])
-            const group = groups.get(key)
-            if (group) group.push(data)
-            else groups.set(key, [data])
-          }
+        {hasDetails && (!added.length || listingChanges.size > 0) && accounts.map(({ accountId, integration, channel, pending, failures, groups }, index) => {
           return (
             <Card key={accountId} className="gap-0 py-0">
               <Collapsible defaultOpen={index === 0}>
@@ -311,13 +246,12 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
           {invalid && <p>Uzupełnij wymagane wartości i obie granice edytowanych zakresów.</p>}
           {save.error && <p className="whitespace-pre-line wrap-anywhere">{save.error.message}</p>}
         </div>}
-        <ProductCreateListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
+        <ProductFormListingsStep active={step === 'listings'} integrations={integrations} canCreateDrafts={canEditOffers}
           includePhotosInDescription={includePhotosInDescription} onPhotosSettingChange={contentLocked ? undefined : setIncludePhotosInDescription}
           fitments={missingBolma} primaryId={mainFitmentId} saving={save.isPending}
           edit={{
             reservedCategories: original.bolmaListings.map(({ categoryId }) => categoryId), defaults, missingModel,
-            blocked: checkingAccounts || invalid || listingPending || incomplete.length > 0
-              || (added.length > 0 && (!canEditOffers || (missingModel && original.bolmaListings.length > 0))),
+            blocked,
           }}
           onBack={() => changeStep('details')} onSave={(settings, bolmaPublication) => save.mutate({ settings, bolmaPublication })} />
       </div>

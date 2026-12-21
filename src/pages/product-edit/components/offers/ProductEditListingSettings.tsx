@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { cn } from '@/lib/utils'
-import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/pages/product-details/components/offers/editing/allegro/allegroListingParameter.utils'
+import { matchesAllegroParameterCondition, normalizeAllegroParameter } from '@/utils/allegroListingParameter'
 import type { MarketplaceListingParameterValue } from '@/types/marketplaceIntegrations/offers/offers.types'
 import type { ProductEditListingChange, ProductEditListingOptions } from '../../types/productEditListings.types'
 

@@ -3,7 +3,7 @@ import { vehicleApiClient } from '@/api/vehicles/VehicleApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { toast } from '@/lib/toast'
 import type { VehicleRecord } from '@/types/vehicles/vehicle.types'
-import { getVehicleLabel } from '../vehicle.utils'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
 
 export function VehicleDeleteDialog({ record, onClose }: {
   record: VehicleRecord

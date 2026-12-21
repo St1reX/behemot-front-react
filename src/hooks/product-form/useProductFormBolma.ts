@@ -1,10 +1,10 @@
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { productApiClient } from '@/api/products/ProductApiClient'
-import type { ProductBolmaPublication, ProductBolmaSelection, ProductCreateFitment } from '@/types/products/product.types'
-import { getVehicleLabel } from '@/pages/vehicles/vehicle.utils'
+import type { ProductBolmaPublication, ProductBolmaSelection, ProductFormFitment } from '@/types/products/product.types'
+import { getVehicleLabel } from '@/utils/getVehicleLabel'
 
-export function useProductCreateBolma(fitments: ProductCreateFitment[], enabled: boolean, reserved: string[] = []) {
+export function useProductFormBolma(fitments: ProductFormFitment[], enabled: boolean, reserved: string[] = []) {
   const [selections, setSelections] = useState(new Map<string, ProductBolmaSelection>())
   const queries = useQueries({
     queries: fitments.map(({ model, generation }) => ({

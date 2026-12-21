@@ -13,18 +13,18 @@ import { ACTIONS } from '@/constants/actions'
 import { ENTITIES } from '@/constants/entities'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS, PRODUCT_PUBLICATION_CHANNELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { useAccess } from '@/hooks/useAccess'
 import { toast } from '@/lib/toast'
-import { ListingPreviewFrame } from '@/pages/product-listing-templates/components/TemplatePreview'
+import { ListingPreviewFrame } from '@/components/shared/ListingPreviewFrame'
 import { ProductBolmaListings } from './components/product/ProductBolmaListings'
 import { ProductDetailsEditorDialog } from './components/product/ProductDetailsEditorDialog'
 import { ProductImage } from './components/product/ProductImage'
 import { ProductIntegrations } from './components/offers/ProductIntegrations'
 import { ProductPublication } from './components/offers/publication/ProductPublication'
 import { useProductListingDetails } from './hooks/useProductListingDetails'
-import { formatFitment, formatPrice, hasPendingProductOperations, supportsProductPublication } from './product.utils'
+import { formatFitment, formatPrice, hasPendingProductOperations } from './product.utils'
 
 export function ProductDetailsPage() {
   const { id } = useParams()
@@ -85,7 +85,7 @@ export function ProductDetailsPage() {
     return details?.data ? { ...listing, publicationStatus: details.data.publicationStatus } : listing
   })
   const checkingPublication = listings.some(({ id, channel }) =>
-    supportsProductPublication(channel) && listingDetails.get(id)?.isFetching,
+    PRODUCT_PUBLICATION_CHANNELS.has(channel) && listingDetails.get(id)?.isFetching,
   )
   const managed = !product.isLegacy
   const deleting = Boolean(product.deletionStatus) || deletion.isPending
