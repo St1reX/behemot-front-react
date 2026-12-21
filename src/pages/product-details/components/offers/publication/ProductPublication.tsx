@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Eye, TriangleAlert } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { useId, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -13,11 +14,12 @@ import { useProductListingPublication } from '../../../hooks/useProductListingPu
 import { formatFitment, getListingActivationError } from '../../../product.utils'
 import { ProductIntegrationError } from '../ProductIntegrationError'
 
-export function ProductPublication({ product, listings: externalListings, canPublish, checkingListings, offersRef, listingErrors }: {
+export function ProductPublication({ product, listings: externalListings, canPublish, checkingListings, blockedSales, offersRef, listingErrors }: {
   product: Product
   listings: ProductExternalListing[]
   canPublish: boolean
   checkingListings: boolean
+  blockedSales: number
   offersRef: RefObject<HTMLDivElement | null>
   listingErrors?: ProductListingErrors
 }) {
@@ -30,11 +32,14 @@ export function ProductPublication({ product, listings: externalListings, canPub
   const allActive = activeCount > 0 && activeCount === listings.length
   const canDeactivate = linked.some(({ integration, syncStatus, publicationStatus }) =>
     integration.isEnabled && syncStatus !== INTEGRATION_SYNC_STATUSES.PENDING && publicationStatus === STATUSES.ACTIVE)
-  const canActivate = linked.some((listing) => !getListingActivationError(listing))
+  const unavailable = listings.flatMap((listing) => {
+    if (listing.externalId && listing.publicationStatus === STATUSES.ACTIVE) return []
+    const reason = getListingActivationError(listing)
+    return reason ? [{ listing, reason }] : []
+  })
+  const readyCount = listings.length - activeCount - unavailable.length
   const syncPending = listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING)
   const busy = publication.isPending || checkingListings
-  const activationHint = syncPending ? 'Trwa synchronizacja ofert.'
-    : canActivate ? 'Włącz, aby aktywować pozostałe dostępne oferty.' : 'Brak ofert gotowych do aktywacji.'
   const issues = publication.data?.issues ?? []
   const publishing = publication.variables?.status === STATUSES.ACTIVE
   const pending = listings.filter(({ id, publicationStatus }) => publication.data?.pending.includes(id)
@@ -45,34 +50,61 @@ export function ProductPublication({ product, listings: externalListings, canPub
 
   return (
     <>
-      {canPublish && listings.length > 0 && <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 sm:p-4">
-        <Eye className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <label htmlFor={switchId} className="font-semibold">Aktywność ofert</label>
-          <p id={`${switchId}-status`} role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            {publication.isPending ? <><Spinner className="shrink-0 text-primary" aria-hidden="true" /> {publishing ? 'Aktywowanie ofert…' : 'Dezaktywowanie ofert…'}</>
-              : checkingListings ? 'Sprawdzanie statusów ofert…'
-                : allActive ? 'Wszystkie oferty są aktywne.'
-                  : `Aktywne oferty: ${activeCount} z ${listings.length}. ${activationHint}`}
-          </p>
-          {pending.length > 0 && <div className="space-y-2">
-            <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
-              Oczekiwanie na potwierdzenie zmiany: {pending.map(({ integration, externalId }) => `${integration.name} (${externalId})`).join(', ')}.
-            </p>
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
-              for (const { integrationId, id } of pending) {
-                void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
-              }
-            }}>Sprawdź status</Button>
-          </div>}
-          {!allActive && canDeactivate && <Button type="button" size="sm" variant="outline" disabled={busy}
-            onClick={() => publication.mutate({ listings: linked, status: STATUSES.ENDED })}>
-            Dezaktywuj wszystkie
-          </Button>}
+      {canPublish && listings.length > 0 && <div className="space-y-2 border-b pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={switchId} className="font-medium">Aktywność ofert</label>
+          {!checkingListings && <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums">
+            {activeCount} z {listings.length} aktywnych
+          </span>}
+          {blockedSales > 0 && <span className="text-xs text-destructive">Blokada sprzedaży ({blockedSales})</span>}
+          <div className="ml-auto flex items-center gap-3">
+            {!allActive && canDeactivate && <Button type="button" size="sm" variant="outline" disabled={busy}
+              onClick={() => publication.mutate({ listings: linked, status: STATUSES.ENDED })}>
+              Dezaktywuj wszystkie
+            </Button>}
+            <Switch id={switchId} checked={allActive} aria-describedby={`${switchId}-status`}
+              disabled={busy || (allActive ? !canDeactivate : !readyCount || syncPending)}
+              onCheckedChange={(checked) => publication.mutate({ listings: checked ? listings : linked, status: checked ? STATUSES.ACTIVE : STATUSES.ENDED })} />
+          </div>
         </div>
-        <Switch id={switchId} checked={allActive} aria-describedby={`${switchId}-status`}
-          disabled={busy || (allActive ? !canDeactivate : !canActivate || syncPending)}
-          onCheckedChange={(checked) => publication.mutate({ listings: checked ? listings : linked, status: checked ? STATUSES.ACTIVE : STATUSES.ENDED })} />
+        <p id={`${switchId}-status`} role="status" className="flex items-center gap-2 text-xs text-muted-foreground empty:hidden">
+            {publication.isPending ? <><Spinner aria-hidden="true" /> {publishing ? 'Aktywowanie ofert…' : 'Dezaktywowanie ofert…'}</>
+              : checkingListings ? 'Sprawdzanie statusów ofert…'
+                : allActive || pending.length ? null
+                  : syncPending ? 'Synchronizacja wstrzymuje aktywację.'
+                    : readyCount > 0 ? `Gotowe do aktywacji: ${readyCount}` : null}
+        </p>
+        {!busy && unavailable.length > 0 && !pending.length && (
+          <Collapsible>
+            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm"
+              className="group h-auto whitespace-normal px-0 py-1 text-left text-xs text-muted-foreground" />}>
+              <ChevronRight className="group-aria-expanded:rotate-90" aria-hidden="true" />
+              Powody blokady aktywacji ({unavailable.length})
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="divide-y rounded-lg bg-muted/40 px-3 text-sm">
+                {unavailable.map(({ listing, reason }) => (
+                  <li key={listing.id} className="space-y-1 py-2 wrap-anywhere">
+                    <p className="font-medium">{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[listing.channel]} · {listing.integration.name}
+                      {listing.externalId && <span className="font-normal text-muted-foreground"> · {listing.externalId}</span>}
+                    </p>
+                    <p className="text-muted-foreground">{reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+        {pending.length > 0 && <div className="space-y-2">
+          <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
+            Oczekiwanie na potwierdzenie zmiany: {pending.map(({ integration, externalId }) => `${integration.name} (${externalId})`).join(', ')}.
+          </p>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
+            for (const { integrationId, id } of pending) {
+              void queryClient.invalidateQueries({ queryKey: ['marketplace-listing-details', integrationId, id] })
+            }
+          }}>Sprawdź status</Button>
+        </div>}
       </div>}
       <Dialog open={showDialog} onOpenChange={(open) => { if (!open) publication.reset() }}>
         <DialogContent finalFocus={offersRef} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">

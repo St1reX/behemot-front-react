@@ -62,6 +62,10 @@ export function useProductDetails(id: string | undefined) {
     if (details?.isError) return { ...listing, publicationStatus: LISTING_PUBLICATION_STATUSES.UNKNOWN }
     return details?.data ? { ...listing, publicationStatus: details.data.publicationStatus } : listing
   })
+  const blockedSales = listings.filter(({ id, publicationStatus }) => {
+    const saleStatus = listingDetails.get(id)?.data?.emagSaleStatus
+    return publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE && saleStatus && saleStatus !== 'PENDING_APPROVAL'
+  }).length
   const checkingPublication = listings.some(({ id, channel }) =>
     PRODUCT_PUBLICATION_CHANNELS.has(channel) && listingDetails.get(id)?.isFetching,
   )
@@ -71,6 +75,6 @@ export function useProductDetails(id: string | undefined) {
 
   return {
     validId, query, deletion, listings, listingDetails, listingErrors: listingErrors.data,
-    checkingPublication, canEdit, canPublish, canRetry, canDelete,
+    checkingPublication, blockedSales, canEdit, canPublish, canRetry, canDelete,
   }
 }

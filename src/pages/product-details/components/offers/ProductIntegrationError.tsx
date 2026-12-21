@@ -5,11 +5,15 @@ export function ProductIntegrationError({ message, translation }: {
   translation?: ProductListingErrors[string]
 }) {
   const polish = translation?.original === message ? translation.polish : null
-  if (polish) return <p className="whitespace-pre-wrap wrap-anywhere text-sm text-destructive">{polish}</p>
   return (
-    <details className="text-sm text-destructive">
-      <summary className="cursor-pointer">Integracja zgłosiła błąd. Pokaż komunikat źródłowy</summary>
-      <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message}</p>
-    </details>
+    <div className="space-y-1">
+      <p className="whitespace-pre-wrap wrap-anywhere text-sm text-destructive">{polish || message}</p>
+      {polish && polish !== message && (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Tłumaczenie automatyczne · pokaż oryginał</summary>
+          <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message}</p>
+        </details>
+      )}
+    </div>
   )
 }

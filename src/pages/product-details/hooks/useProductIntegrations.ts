@@ -114,18 +114,25 @@ export function useProductIntegrations(
       shownMessages.add(text)
       return true
     }) : []
-    const status = details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
-    const syncLabel = listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING
-      ? listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'
-      : !failed ? null : listing.canRetryUpdate ? 'Błąd aktualizacji oferty'
-        : verifyDraft ? 'Błąd potwierdzenia szkicu' : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
+    const status = !listing.integration.isEnabled || details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
+    const pending = listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING
+    const readError = !details?.isFetching ? details?.error : null
+    const hasError = Boolean(failed || savedError || readError || messages.some(({ type }) => type === 'error'))
+    let issueLabel: string | undefined
+    if (failed) {
+      issueLabel = listing.canRetryUpdate ? 'Błąd aktualizacji oferty' : verifyDraft ? 'Błąd potwierdzenia szkicu'
+        : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
+    } else if (savedError) issueLabel = 'Błąd oferty'
+    else if (readError) issueLabel = 'Nie udało się odświeżyć oferty'
+    else if (messages.length) issueLabel = hasError ? 'Błąd zgłoszony przez integrację' : 'Ostrzeżenie integracji'
     let statusLabel: string | undefined
-    if (details?.isFetching) statusLabel = 'Sprawdzanie…'
+    if (!listing.integration.isEnabled) statusLabel = 'Konto wyłączone'
+    else if (details?.isFetching) statusLabel = 'Sprawdzanie…'
     else if (details?.isPaused) statusLabel = 'Oczekiwanie na połączenie'
     else if (details?.isError) statusLabel = 'Status niepotwierdzony'
     else if (awaitingDeactivation) statusLabel = 'Zlecono dezaktywację'
 
-    return { details, canOpenDetails, failed, verifyDraft, canRetry, canResolve, messages, status, syncLabel, statusLabel }
+    return { details, canOpenDetails, failed, verifyDraft, canRetry, canResolve, messages, status, pending, readError, hasError, issueLabel, statusLabel }
   }
 
   return {

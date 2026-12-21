@@ -1,13 +1,16 @@
-import { ArrowLeft, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ChevronRight, EllipsisVertical, Pencil, Store, Trash2, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/errors'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { ListSkeleton } from '@/components/common/ListSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
-import { MARKETPLACE_INTEGRATION_CHANNELS } from '@/constants/marketplaceIntegrations'
+import { MARKETPLACE_INTEGRATION_CHANNELS, MARKETPLACE_INTEGRATION_CHANNEL_LABELS } from '@/constants/marketplaceIntegrations'
 import { PRODUCT_SIDE_LABELS } from '@/constants/productSides'
 import { ListingPreviewFrame } from '@/components/shared/ListingPreviewFrame'
 import { ProductBolmaListings } from './components/product/ProductBolmaListings'
@@ -25,7 +28,7 @@ export function ProductDetailsPage() {
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null)
   const {
     validId, query, deletion, listings, listingDetails, listingErrors,
-    checkingPublication, canEdit, canPublish, canRetry, canDelete,
+    checkingPublication, blockedSales, canEdit, canPublish, canRetry, canDelete,
   } = useProductDetails(id)
 
   if (!validId) return <p role="alert">Niepoprawny identyfikator produktu.</p>
@@ -42,26 +45,18 @@ export function ProductDetailsPage() {
   const managed = !product.isLegacy
   const deleting = Boolean(product.deletionStatus) || deletion.isPending
   const deletionPending = product.deletionStatus === 'PENDING' || deletion.isPending
-  const failed = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length
-  const pending = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
-  const synced = listings.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED).length
+  const failed = listings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED)
   const bolmaFailed = product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
   const syncing = hasPendingProductOperations(product)
-  const conflicts = managed && (bolmaFailed || failed > 0)
+  const conflicts = managed && (bolmaFailed || failed)
   const productName = product.customName ?? product.title ?? product.sku
-  const listingChannels = new Set(product.externalListings.map(({ channel }) => channel))
   const bolmaCount = product.bolmaListings.length
-  const deleteDescription = listingChannels.size > 0 || bolmaCount > 0
-    ? [
-      listingChannels.size > 0 && 'Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.',
-      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO) && 'W Allegro usunie szkice i zakończy wystawione oferty.',
-      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.ERLI) && 'Oferty ERLI trwale zarchiwizuje.',
-      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.EMAG) && 'W eMAG oznaczy oferty i szkice jako End of Life (EOL).',
-      listingChannels.has(MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP) && 'Oferty PrestaShop usunie.',
-      bolmaCount > 0 && `Z katalogu Bolmy usunie powiązane wpisy (${bolmaCount}) wraz z parametrami. Kategorie pozostaną bez zmian.`,
-      'Produkt zostanie usunięty z Behemota po potwierdzeniu operacji przez integracje.',
-    ].filter(Boolean).join(' ')
-    : 'Produkt zostanie usunięty z Behemota.'
+  const deletionActions = {
+    [MARKETPLACE_INTEGRATION_CHANNELS.ALLEGRO]: 'Usunięcie szkiców i zakończenie wystawionych ofert.',
+    [MARKETPLACE_INTEGRATION_CHANNELS.ERLI]: 'Trwała archiwizacja ofert.',
+    [MARKETPLACE_INTEGRATION_CHANNELS.EMAG]: 'Oznaczenie ofert i szkiców jako End of Life (EOL).',
+    [MARKETPLACE_INTEGRATION_CHANNELS.PRESTASHOP]: 'Usunięcie ofert ze sklepu.',
+  }
   const productSubtitle = [product.producer?.name, product.department?.name].filter(Boolean).join(' · ')
   const dimensions = [product.length, product.width, product.height]
   const overviewFields = [
@@ -95,16 +90,25 @@ export function ProductDetailsPage() {
       )}
 
       <Card className="gap-0 py-0">
-        <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 py-4 @3xl:grid-cols-[auto_minmax(0,1fr)_auto]">
-          <ProductImage src={product.imagesUrls[0]} alt={productName} className="size-16 @3xl:size-24" />
+        <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4 @3xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:gap-x-6">
+          <ProductImage src={product.imagesUrls[0]} alt={productName} zoomable
+            className="size-24 [&>img]:object-cover @md:size-32 @3xl:row-span-2 @3xl:size-40 @5xl:h-44 @5xl:w-56" />
           <div className="min-w-0">
             <h1 className="text-xl leading-tight font-semibold wrap-anywhere @3xl:text-2xl">{productName}</h1>
             {productSubtitle && <p className="mt-1 text-sm text-muted-foreground">{productSubtitle}</p>}
           </div>
+          <dl className="col-span-full grid grid-cols-2 gap-x-6 gap-y-2 border-t pt-3 @2xl:grid-cols-4 @3xl:col-start-2 @3xl:row-start-2">
+            {overviewFields.map(({ label, value }) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-1 font-semibold tabular-nums wrap-anywhere">{value ?? 'Nie podano'}</dd>
+              </div>
+            ))}
+          </dl>
           {(canEdit || canDelete) && (
-            <div className="col-span-full flex flex-wrap gap-2 @3xl:col-span-1 @3xl:justify-end">
+            <div className="col-span-full flex flex-wrap gap-2 @3xl:col-start-3 @3xl:row-start-1 @3xl:justify-end">
               {canEdit && !deleting && ((managed && syncing) || (conflicts && !canRetry)
-                ? <Button size="sm" disabled>{syncing ? 'Trwa synchronizacja' : 'Edycja zablokowana'}</Button>
+                ? <Button size="sm" disabled>{syncing && <Spinner aria-hidden="true" />}{syncing ? 'Trwa synchronizacja' : 'Edycja zablokowana'}</Button>
                 : managed
                 ? <Button nativeButton={false} size="sm" render={<Link to={`/products/${product.id}/edit`} />}>
                   <Pencil aria-hidden="true" /> Edytuj produkt i oferty
@@ -114,12 +118,20 @@ export function ProductDetailsPage() {
                 </Button>
               )}
               {canDelete && (
-                <Button type="button" variant="destructive" size="sm" disabled={syncing || deletionPending} onClick={() => {
-                  deletion.reset()
-                  setDeletingProductId(product.id)
-                }}>
-                  <Trash2 aria-hidden="true" /> {deletionPending ? 'Usuwanie…' : deleting ? 'Ponów usuwanie' : 'Usuń produkt'}
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger disabled={syncing || deletionPending} aria-label="Więcej akcji produktu"
+                    render={<Button type="button" variant="outline" size="icon-sm" />}>
+                    <EllipsisVertical aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 max-w-(--available-width)">
+                    <DropdownMenuItem variant="destructive" onClick={() => {
+                      deletion.reset()
+                      setDeletingProductId(product.id)
+                    }}>
+                      <Trash2 aria-hidden="true" /> {deleting ? 'Ponów usuwanie' : 'Usuń produkt'}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           )}
@@ -132,26 +144,18 @@ export function ProductDetailsPage() {
               ? ' Ponów usuwanie, aby sprawdzić pozostałe powiązania i dokończyć operację.'
               : ' Poproś osobę z uprawnieniami do usuwania produktu i edycji integracji o dokończenie operacji.')}</p>
           </div>
-        ) : managed && (syncing || conflicts) && (
-          <div role={conflicts ? 'alert' : 'status'} className="space-y-1 border-t px-4 py-3 text-sm">
-            {(pending > 0 || failed > 0) && <p className="font-medium">
-              Synchronizacja ofert · Potwierdzone {synced} z {listings.length} · W toku {pending} · Błędy {failed}
+        ) : managed && (
+          <>
+            {bolmaCount === 0 && product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING && (
+              <p role="status" className="border-t px-4 py-2 text-sm text-muted-foreground">Trwa aktualizacja Bolmy.</p>
+            )}
+            {conflicts && <p role="alert" className="flex items-center gap-2 border-t px-4 py-2 text-sm text-destructive">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+              {bolmaFailed && failed ? 'Błąd synchronizacji ofert i Bolmy.' : bolmaFailed ? 'Błąd synchronizacji Bolmy.' : 'Błąd synchronizacji ofert.'}
+              {canRetry && canEdit ? ' Zapis produktu ponowi nieudane operacje na włączonych kontach.' : ' Poproś o pomoc osobę z uprawnieniami do edycji produktu i integracji.'}
             </p>}
-            {product.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.PENDING && <p>Trwa aktualizacja Bolmy.</p>}
-            {bolmaFailed && <p className="text-destructive">Aktualizacja Bolmy nie powiodła się.</p>}
-            {conflicts && <p>{canRetry && canEdit
-              ? 'Popraw dane w edycji produktu. Zapis ponowi nieudane operacje na włączonych kontach. Możesz też ponowić pojedynczą operację poniżej.'
-              : 'Poproś osobę z uprawnieniami do edycji produktu i integracji o ponowienie synchronizacji.'}</p>}
-          </div>
+          </>
         )}
-        <dl className="grid grid-cols-2 gap-3 border-t bg-muted/40 px-4 py-3 @2xl:grid-cols-4">
-          {overviewFields.map(({ label, value }) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-1 font-semibold tabular-nums wrap-anywhere">{value ?? 'Nie podano'}</dd>
-            </div>
-          ))}
-        </dl>
       </Card>
 
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.5fr)]">
@@ -163,11 +167,11 @@ export function ProductDetailsPage() {
                 Oferty w integracjach
               </CardTitle>
             </CardHeader>
-            <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-4 py-4">
+            <CardContent ref={offersRef} tabIndex={-1} aria-label="Oferty w integracjach" className="@container space-y-3 py-3">
               {deleting ? null : managed ? (
                 <ProductPublication key={product.id} product={product} listings={listings} canPublish={canPublish}
-                  checkingListings={checkingPublication} listingErrors={listingErrors} offersRef={offersRef} />
-              ) : product.isLegacy ? (
+                  checkingListings={checkingPublication} blockedSales={blockedSales} listingErrors={listingErrors} offersRef={offersRef} />
+              ) : (
                 <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <div>
@@ -175,7 +179,7 @@ export function ProductDetailsPage() {
                     <p className="mt-1 text-xs text-muted-foreground">Oferty edytujesz osobno w ich szczegółach. Zmiany w katalogu Behemota nie trafiają do wystawionych ofert.</p>
                   </div>
                 </div>
-              ) : <p className="text-muted-foreground">Każdą powiązaną ofertę edytujesz w jej szczegółach.</p>}
+              )}
               <ProductIntegrations key={product.id} product={product} listings={listings}
                 listingDetails={listingDetails} listingErrors={listingErrors} />
             </CardContent>
@@ -183,21 +187,28 @@ export function ProductDetailsPage() {
           {product.bolmaListings.length > 0 && <ProductBolmaListings product={product} />}
           {(product.listingTemplate || product.description || product.listingContentError) && (
             <Card className="gap-0 py-0">
-              <CardHeader className="border-b bg-muted/40 py-3">
-                <CardTitle>Opis ogłoszenia</CardTitle>
-              </CardHeader>
-              <CardContent className="py-4">
-                {product.listingContentError ? (
-                  <div role="alert" className="space-y-1">
-                    <p className="font-medium text-destructive">Nie udało się wygenerować opisu z szablonu.</p>
-                    <p className="text-muted-foreground wrap-anywhere">{product.listingContentError}</p>
-                  </div>
-                ) : product.description ? (
-                  <ListingPreviewFrame data={{ description: product.description }} title="Podgląd opisu ogłoszenia" />
-                ) : (
-                  <p className="text-muted-foreground">Brak opisu ogłoszenia.</p>
-                )}
-              </CardContent>
+              <Collapsible defaultOpen={Boolean(product.listingContentError)}>
+                <CollapsibleTrigger render={<Button type="button" variant="ghost"
+                  className="group h-auto w-full justify-between rounded-none px-4 py-3 font-semibold" />}>
+                  Opis ogłoszenia
+                  {product.listingContentError && <TriangleAlert className="ml-auto text-destructive" aria-label="Błąd opisu" />}
+                  <ChevronRight className="group-aria-expanded:rotate-90" aria-hidden="true" />
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <CardContent className="border-t py-4">
+                    {product.listingContentError ? (
+                      <div role="alert" className="space-y-1">
+                        <p className="font-medium text-destructive">Nie udało się wygenerować opisu z szablonu.</p>
+                        <p className="text-muted-foreground wrap-anywhere">{product.listingContentError}</p>
+                      </div>
+                    ) : product.description ? (
+                      <ListingPreviewFrame data={{ description: product.description }} title="Podgląd opisu ogłoszenia" />
+                    ) : (
+                      <p className="text-muted-foreground">Brak opisu ogłoszenia.</p>
+                    )}
+                  </CardContent>
+                </CollapsibleContent>
+              </Collapsible>
             </Card>
           )}
         </div>
@@ -263,17 +274,56 @@ export function ProductDetailsPage() {
         <ConfirmDialog
           open
           variant="destructive"
-          title={`Usunąć produkt „${productName}”?`}
-          description={product.isLegacy
-            ? 'Produkt i jego powiązania zostaną usunięte tylko z Behemota. Oferty w integracjach i wpisy w Bolmie pozostaną bez zmian.'
-            : deleteDescription}
+          title={deleting ? 'Ponowić usuwanie produktu?' : 'Usunąć produkt?'}
+          description={
+            <span className="flex items-center gap-3 pt-2 text-left">
+              {product.imagesUrls[0] && <ProductImage as="span" src={product.imagesUrls[0]} alt="" className="size-14 shrink-0" />}
+              <span className="min-w-0 space-y-1 wrap-anywhere">
+                <span className="block text-base leading-snug font-semibold text-foreground">{productName}</span>
+                {productName !== product.sku && <span className="block text-xs">SKU: {product.sku}</span>}
+              </span>
+            </span>
+          }
           confirmLabel={deletion.isError || product.deletionStatus === 'FAILED' ? 'Ponów usuwanie' : 'Usuń produkt'}
           pendingLabel="Usuwanie…"
           isPending={deletion.isPending}
           error={deletion.error?.message}
           onOpenChange={(open) => { if (!open) setDeletingProductId(null) }}
           onConfirm={() => { if (!deletionPending && !syncing) deletion.mutate(product.id) }}
-        />
+        >
+          {managed && listings.length > 0 && (
+            <p className="text-sm text-muted-foreground">Behemot najpierw sprawdzi powiązane oferty we wszystkich integracjach.</p>
+          )}
+          <ul className="divide-y rounded-lg border px-3 text-sm text-muted-foreground">
+            {managed && Object.values(MARKETPLACE_INTEGRATION_CHANNELS).map((channel) => {
+              const count = listings.filter((listing) => listing.channel === channel).length
+              if (!count) return null
+              return (
+                <li key={channel} className="grid gap-1 py-2 sm:grid-cols-[8rem_1fr]">
+                  <strong className="font-medium text-foreground">{MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]} ({count})</strong>
+                  <span>{deletionActions[channel]}</span>
+                </li>
+              )
+            })}
+            {managed && bolmaCount > 0 && (
+              <li className="grid gap-1 py-2 sm:grid-cols-[8rem_1fr]">
+                <strong className="font-medium text-foreground">Bolma ({bolmaCount})</strong>
+                <span>Usunięcie wpisów z parametrami. Kategorie pozostaną bez zmian.</span>
+              </li>
+            )}
+            {product.isLegacy && (
+              <li className="grid gap-1 py-2 sm:grid-cols-[8rem_1fr]">
+                <strong className="font-medium text-foreground">Integracje</strong>
+                <span>Oferty i wpisy w Bolmie pozostaną bez zmian.</span>
+              </li>
+            )}
+            <li className="grid gap-1 py-2 sm:grid-cols-[8rem_1fr]">
+              <strong className="font-medium text-foreground">Behemot</strong>
+              <span>{product.isLegacy ? 'Usunięcie produktu i jego powiązań tylko z Behemota.'
+                : listings.length || bolmaCount ? 'Usunięcie produktu po potwierdzeniu powyższych operacji.' : 'Usunięcie produktu z katalogu.'}</span>
+            </li>
+          </ul>
+        </ConfirmDialog>
       )}
     </div>
   )
