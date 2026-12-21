@@ -19,6 +19,13 @@ export default defineConfig(({ mode }) => {
         '^/api(?:/|$)': {
           target: API_PROXY_TARGET || 'http://localhost:4000',
           changeOrigin: true,
+          configure(proxy) {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              const ip = req.socket.remoteAddress
+              if (ip) proxyReq.setHeader('X-Real-IP', ip)
+              else proxyReq.removeHeader('X-Real-IP')
+            })
+          },
           rewrite: (path) => path.replace(/^\/api(?=\/|$)/, '') || '/',
         },
       },
