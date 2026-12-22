@@ -1,5 +1,6 @@
 export const INTEGRATION_SYNC_STATUSES = {
   PENDING: 'PENDING',
+  DEFERRED: 'DEFERRED',
   SYNCED: 'SYNCED',
   FAILED: 'FAILED',
 } as const

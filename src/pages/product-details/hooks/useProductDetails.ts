@@ -32,7 +32,12 @@ export function useProductDetails(id: string | undefined) {
     queryFn: ({ signal }) => productApiClient.get(id!, signal),
     enabled: validId,
     retry: false,
-    refetchInterval: ({ state }) => !state.error && state.data && hasPendingProductOperations(state.data) ? 3000 : false,
+    refetchInterval: ({ state }) => {
+      if (state.error || !state.data) return false
+      if (hasPendingProductOperations(state.data)) return 3000
+      const checks = state.data.externalListings.flatMap(({ deferredUntil }) => deferredUntil ? [Date.parse(deferredUntil)] : [])
+      return checks.length ? Math.max(30_000, Math.min(...checks) - Date.now() + 3000) : false
+    },
   })
   const listingDetails = useProductListingDetails(query.data?.externalListings, validId && canReadListings && !query.data?.deletionStatus)
   const errors = query.data?.externalListings.flatMap(({ id, lastError }) => lastError ? [[id, lastError]] : []) ?? []

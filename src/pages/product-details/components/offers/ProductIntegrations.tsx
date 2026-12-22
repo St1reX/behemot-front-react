@@ -61,12 +61,14 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       if (compact) {
         const failed = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length
         const pending = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
+        const deferred = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.DEFERRED).length
         const synced = offers.every((listing) => listing.externalId && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
         const imported = synced && offers.every((listing) => listing.lastSyncedAt === null && listing.lastImportedAt !== null)
         const label = [
           `${channelName} · aktywne oferty ${active}/${offers.length}`,
           failed && `Błędy synchronizacji: ${failed}`,
           pending && `Synchronizacja w toku: ${pending}`,
+          deferred && `Oczekują na zatwierdzenie dokumentacji eMAG: ${deferred}`,
           synced && (imported ? 'Pobrano / powiązano' : 'Synchronizacja zakończona'),
         ].filter(Boolean).join(' · ')
 
@@ -78,6 +80,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
               </span>
               <span aria-hidden="true">{active}/{offers.length}</span>
               {pending > 0 && <Spinner aria-hidden="true" className="size-3.5 text-muted-foreground" />}
+              {deferred > 0 && <Clock3 aria-hidden="true" className="size-3.5 text-amber-700 dark:text-amber-400" />}
               {failed > 0 && <TriangleAlert aria-hidden="true" className="size-3.5 text-destructive" />}
               <span className="sr-only">{label}</span>
             </TooltipTrigger>
@@ -147,6 +150,16 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                       </DropdownMenu>
                     </div>
                   </div>
+                  {listing.syncStatus === INTEGRATION_SYNC_STATUSES.DEFERRED && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p role="status" className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                        <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+                        Oczekiwanie na zatwierdzenie dokumentacji eMAG.
+                        {listing.deferredUntil && ` Kolejna kontrola: ${new Date(listing.deferredUntil).toLocaleString('pl-PL')}`}
+                      </p>
+                      {retryButton}
+                    </div>
+                  )}
                   {pending && (
                     <div className="flex flex-wrap items-center gap-2">
                       <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -225,7 +238,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
           const { hasError, messages, details } = getListingState(offer)
           const saleStatus = details?.data?.emagSaleStatus
           if (hasError || (saleStatus && saleStatus !== 'PENDING_APPROVAL')) problems++
-          else if (messages.length || saleStatus === 'PENDING_APPROVAL' || !offer.integration.isEnabled) warnings++
+          else if (offer.syncStatus === INTEGRATION_SYNC_STATUSES.DEFERRED || messages.length || saleStatus === 'PENDING_APPROVAL' || !offer.integration.isEnabled) warnings++
         }
         return (
           <Collapsible key={id} defaultOpen={index === 0} className="col-span-full min-w-0 overflow-hidden rounded-xl border">

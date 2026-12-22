@@ -129,6 +129,8 @@ function ProductEditForm({ product, retryFailures }: { product: Product; retryFa
         toast.add({ type: 'error', title: 'Zapisano produkt. Sprawdź błędy przy ofertach.' })
       } else if (integrations.length) {
         toast.add({ type: 'success', title: 'Zapisano produkt i zlecono przygotowanie szkiców dla nowych dopasowań.' })
+      } else if (updated.externalListings.some(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.DEFERRED)) {
+        toast.add({ type: 'success', title: 'Zapisano produkt.', description: 'Aktualizacja dokumentacji eMAG czeka na zatwierdzenie.' })
       } else {
         toast.add({ type: 'success', title: updating ? 'Zapisano produkt i zlecono aktualizację ofert.' : 'Zapisano edycję produktu.' })
       }

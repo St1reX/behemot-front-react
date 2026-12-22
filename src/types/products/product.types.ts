@@ -99,6 +99,7 @@ export interface ProductExternalListing {
   publicationStatus: ListingPublicationStatus
   lastImportedAt: string | null
   syncStatus: IntegrationSyncStatus
+  deferredUntil: string | null
   lastSyncedAt: string | null
   lastError: string | null
 }
