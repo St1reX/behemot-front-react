@@ -18,9 +18,10 @@ const outcomeLabels = {
   failed: 'Nie potwierdzono dezaktywacji',
 } satisfies Record<MarketplaceListingMergeOutcome['status'], string>
 
-export function MarketplaceListingsMergeDialog({ group, productId, onClose, onCompleted }: {
+export function MarketplaceListingsMergeDialog({ group, productId, syncing, onClose, onCompleted }: {
   group: MarketplaceListingsMergeGroup
   productId: string
+  syncing: boolean
   onClose: () => void
   onCompleted: (outcomes: MarketplaceListingMergeOutcome[]) => void
 }) {
@@ -143,6 +144,9 @@ export function MarketplaceListingsMergeDialog({ group, productId, onClose, onCo
           </fieldset>
         )}
 
+        {syncing && !outcomes && !mutation.error && !mutation.isPending && (
+          <p role="status">Poczekaj na zakończenie synchronizacji produktu przed scaleniem ofert.</p>
+        )}
         {mutation.error && <p role="alert" className="text-destructive">{mutation.error.message} Sprawdź aktualne dane przed ponowieniem.</p>}
         <DialogFooter>
           {outcomes || mutation.error ? (
@@ -150,14 +154,14 @@ export function MarketplaceListingsMergeDialog({ group, productId, onClose, onCo
           ) : confirming ? (
             <>
               <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setConfirming(false)}>Wróć</Button>
-              <Button type="button" variant="destructive" disabled={mutation.isPending || !keptListing} onClick={() => mutation.mutate()}>
+              <Button type="button" variant="destructive" disabled={mutation.isPending || syncing || !keptListing} onClick={() => mutation.mutate()}>
                 {mutation.isPending ? 'Scalanie ofert…' : 'Potwierdź i scal oferty'}
               </Button>
             </>
           ) : (
             <>
               <Button type="button" variant="outline" onClick={onClose}>Anuluj</Button>
-              <Button type="button" disabled={!keptListing} onClick={() => setConfirming(true)}>Dalej</Button>
+              <Button type="button" disabled={syncing || !keptListing} onClick={() => setConfirming(true)}>Dalej</Button>
             </>
           )}
         </DialogFooter>

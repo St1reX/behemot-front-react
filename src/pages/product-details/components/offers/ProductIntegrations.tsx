@@ -16,7 +16,6 @@ import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/Mar
 import type { useProductListingDetails } from '../../hooks/useProductListingDetails'
 import { useProductIntegrations } from '../../hooks/useProductIntegrations'
 import { formatFitment, groupListingsByFitment } from '../../product.utils'
-import { MarketplaceListingCreateDialog } from './management/MarketplaceListingCreateDialog'
 import { MarketplaceListingDetailsDialog } from './details/MarketplaceListingDetailsDialog'
 import { MarketplaceListingsMergeDialog } from './management/MarketplaceListingsMergeDialog'
 import { ProductIntegrationError } from './ProductIntegrationError'
@@ -34,7 +33,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null)
   const selectedListing = listings.find(({ id }) => id === selectedListingId)
   const {
-    accountsQuery, accountsWithoutOffers, channels, canPrepareOffer, canManageListings,
+    channels, canManageListings,
     mergeGroups, mergeGroup, setMergeGroup, openMerge, showMergeNotice, setShowMergeNotice, completeMerge,
     getListingState, retryListing, syncing, correctionBlocked,
   } = useProductIntegrations(listings, compact, product, listingDetails)
@@ -52,11 +51,10 @@ export function ProductIntegrations({ listings, compact = false, product, listin
     )
   }
 
-  function renderChannels(rows: ProductExternalListing[], includeAccounts = false) {
+  function renderChannels(rows: ProductExternalListing[]) {
     return channels.map((channel) => {
       const offers = rows.filter((listing) => listing.channel === channel)
-      const accounts = includeAccounts ? accountsWithoutOffers.filter((account) => account.channel === channel) : []
-      if (!offers.length && !accounts.length) return null
+      if (!offers.length) return null
       const active = offers.filter((listing) => listing.publicationStatus === LISTING_PUBLICATION_STATUSES.ACTIVE).length
       const channelName = MARKETPLACE_INTEGRATION_CHANNEL_LABELS[channel]
 
@@ -98,136 +96,119 @@ export function ProductIntegrations({ listings, compact = false, product, listin
             {offers.length > 1 && <span className="text-xs text-muted-foreground tabular-nums">{active} z {offers.length} aktywnych</span>}
           </div>
           {!grouped && mergeGroups.filter((group) => group.channel === channel).map(renderMergeButton)}
-          {offers.length > 0 && (
-            <ul className="mt-1 divide-y">
-              {offers.map((listing) => {
-                const {
-                  details, canOpenDetails, failed, verifyDraft, canRetry, canResolve, messages, status, pending, readError, hasError, issueLabel, statusLabel,
-                } = getListingState(listing)
-                const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
+          <ul className="mt-1 divide-y">
+            {offers.map((listing) => {
+              const {
+                details, canOpenDetails, failed, verifyDraft, canRetry, canResolve, messages, status, pending, readError, hasError, issueLabel, statusLabel,
+              } = getListingState(listing)
+              const fitments = (!grouped || listing.fitmentIds.length > 1) && product?.productFitments.filter(({ id }) => listing.fitmentIds.includes(id)).map(formatFitment).join(' · ')
 
-                const retryButton = product && canRetry && (
-                  <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || (syncing && !listing.canRetryPending)}
-                    onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, action: verifyDraft ? 'verify' : listing.externalId ? 'update' : 'draft' })}>
-                    {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
-                    {listing.canRetryPending ? 'Sprawdź i ponów przerwane zadanie' : verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
-                  </Button>
-                )
+              const retryButton = product && canRetry && (
+                <Button type="button" variant="outline" size="sm" disabled={retryListing.isPending || (syncing && !listing.canRetryPending)}
+                  onClick={() => retryListing.mutate({ productId: product.id, listingId: listing.id, action: verifyDraft ? 'verify' : listing.externalId ? 'update' : 'draft' })}>
+                  {retryListing.isPending && retryListing.variables.listingId === listing.id && <Spinner aria-hidden="true" />}
+                  {listing.canRetryPending ? 'Sprawdź i ponów przerwane zadanie' : verifyDraft ? 'Sprawdź szkic ponownie' : 'Ponów aktualizację oferty'}
+                </Button>
+              )
 
-                return (
-                  <li key={listing.id} className="space-y-2 py-2 last:pb-0">
-                    <div className="relative flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 pr-16">
-                      {canOpenDetails && <button type="button" className="absolute inset-y-0 right-16 left-0 cursor-pointer rounded-md hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={`Szczegóły oferty na koncie ${listing.integration.name}`} onClick={() => setSelectedListingId(listing.id)} />}
-                      <div className="pointer-events-none relative min-w-0 flex-auto basis-32 wrap-anywhere">
-                        <p className="font-medium">{listing.integration.name}</p>
-                        {fitments && <p className="text-xs text-muted-foreground">{fitments}</p>}
-                      </div>
-                      {!listing.externalId && !listing.integration.isEnabled && <span className="text-xs text-muted-foreground">Konto wyłączone</span>}
-                      {listing.externalId && <MarketplaceListingStatus publicationStatus={status}
-                        emagSaleStatus={details?.data?.emagSaleStatus} statusLabel={statusLabel} />}
-                      <div className="absolute right-0 flex items-center gap-1">
-                        {listing.externalUrl && <Button nativeButton={false} variant="ghost" size="icon-sm"
-                          aria-label={`Otwórz ofertę na koncie ${listing.integration.name}`} title="Otwórz ofertę"
-                          render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
-                          <ExternalLink aria-hidden="true" />
-                        </Button>}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger aria-label={`Informacje i akcje oferty na koncie ${listing.integration.name}`}
-                            render={<Button type="button" variant="ghost" size="icon-sm" />}>
-                            <EllipsisVertical aria-hidden="true" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-80 max-w-(--available-width) p-2">
-                            <div className="space-y-1 px-2 py-1.5 text-xs text-muted-foreground wrap-anywhere">
-                              <p>ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
-                              <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
-                              {listing.lastSyncedAt && <p>Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}</p>}
-                            </div>
-                            {canOpenDetails && <DropdownMenuItem onClick={() => setSelectedListingId(listing.id)}>
-                              <Eye aria-hidden="true" /> Szczegóły oferty
-                            </DropdownMenuItem>}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+              return (
+                <li key={listing.id} className="space-y-2 py-2 last:pb-0">
+                  <div className="relative flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 pr-16">
+                    {canOpenDetails && <button type="button" className="absolute inset-y-0 right-16 left-0 cursor-pointer rounded-md hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`Szczegóły oferty na koncie ${listing.integration.name}`} onClick={() => setSelectedListingId(listing.id)} />}
+                    <div className="pointer-events-none relative min-w-0 flex-auto basis-32 wrap-anywhere">
+                      <p className="font-medium">{listing.integration.name}</p>
+                      {fitments && <p className="text-xs text-muted-foreground">{fitments}</p>}
                     </div>
-                    {pending && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Spinner className="size-3.5" aria-hidden="true" />
-                          {listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'}
-                        </p>
-                        {retryButton}
-                      </div>
-                    )}
-                    {issueLabel && (
-                      <Collapsible className={cn('rounded-lg border', hasError ? 'border-destructive/20 bg-destructive/5' : 'border-amber-500/25 bg-amber-500/5')}>
-                        <CollapsibleTrigger render={<Button type="button" variant="ghost"
-                          className={cn('group/issue h-auto w-full justify-start whitespace-normal px-3 py-2 text-left',
-                            hasError ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')} />}>
-                          <TriangleAlert aria-hidden="true" />
-                          {issueLabel}
-                          <ChevronRight className="ml-auto group-aria-expanded/issue:rotate-90" aria-hidden="true" />
-                        </CollapsibleTrigger>
-                        <CollapsibleContent className="space-y-2 px-3 pb-3 text-sm">
-                          {listing.lastError && <ProductIntegrationError message={listing.lastError} translation={listingErrors?.[listing.id]} />}
-                          {readError && (
-                            <div className="space-y-2">
-                              <p role="alert" className="text-destructive wrap-anywhere">{readError.message}</p>
-                              <Button type="button" variant="outline" size="sm" onClick={() => { void details?.refetch() }}>Ponów sprawdzenie</Button>
-                            </div>
-                          )}
-                          {messages.length > 0 && (
-                            <ul className="space-y-1.5">
-                              {messages.map(({ type, message }) => (
-                                <li key={message} className={cn('wrap-anywhere',
-                                  type === 'error' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')}>
-                                  {message}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          {!product?.deletionStatus && (failed || listing.lastError) && (
-                            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                              {!pending && retryButton}
-                              {!listing.integration.isEnabled ? 'Włącz konto integracji, aby ponowić operację.' : canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? (
-                                <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
-                                  state={{ retryListingId: listing.id }}>{listing.externalId ? 'Popraw ustawienia oferty' : 'Popraw ustawienia szkicu'}</Link>
-                              ) : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
-                            </div>
-                          )}
-                        </CollapsibleContent>
-                      </Collapsible>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {product && accounts.map((account) => (
-            <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <p className="min-w-0 text-sm font-medium wrap-anywhere">{account.name}</p>
-              <MarketplaceListingCreateDialog account={account} product={product} />
-            </div>
-          ))}
+                    {!listing.externalId && !listing.integration.isEnabled && <span className="text-xs text-muted-foreground">Konto wyłączone</span>}
+                    {listing.externalId && <MarketplaceListingStatus publicationStatus={status}
+                      emagSaleStatus={details?.data?.emagSaleStatus} statusLabel={statusLabel} />}
+                    <div className="absolute right-0 flex items-center gap-1">
+                      {listing.externalUrl && <Button nativeButton={false} variant="ghost" size="icon-sm"
+                        aria-label={`Otwórz ofertę na koncie ${listing.integration.name}`} title="Otwórz ofertę"
+                        render={<a href={listing.externalUrl} target="_blank" rel="noopener noreferrer" />}>
+                        <ExternalLink aria-hidden="true" />
+                      </Button>}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger aria-label={`Informacje i akcje oferty na koncie ${listing.integration.name}`}
+                          render={<Button type="button" variant="ghost" size="icon-sm" />}>
+                          <EllipsisVertical aria-hidden="true" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-80 max-w-(--available-width) p-2">
+                          <div className="space-y-1 px-2 py-1.5 text-xs text-muted-foreground wrap-anywhere">
+                            <p>ID: {listing.externalId ?? 'Jeszcze nie nadano'}</p>
+                            <p>Ostatni import: {listing.lastImportedAt ? new Date(listing.lastImportedAt).toLocaleString('pl-PL') : 'Brak danych'}</p>
+                            {listing.lastSyncedAt && <p>Synchronizacja treści: {new Date(listing.lastSyncedAt).toLocaleString('pl-PL')}</p>}
+                          </div>
+                          {canOpenDetails && <DropdownMenuItem onClick={() => setSelectedListingId(listing.id)}>
+                            <Eye aria-hidden="true" /> Szczegóły oferty
+                          </DropdownMenuItem>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                  {pending && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Spinner className="size-3.5" aria-hidden="true" />
+                        {listing.externalId ? 'Aktualizacja oferty w toku' : 'Szkic w przygotowaniu'}
+                      </p>
+                      {retryButton}
+                    </div>
+                  )}
+                  {issueLabel && (
+                    <Collapsible className={cn('rounded-lg border', hasError ? 'border-destructive/20 bg-destructive/5' : 'border-amber-500/25 bg-amber-500/5')}>
+                      <CollapsibleTrigger render={<Button type="button" variant="ghost"
+                        className={cn('group/issue h-auto w-full justify-start whitespace-normal px-3 py-2 text-left',
+                          hasError ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')} />}>
+                        <TriangleAlert aria-hidden="true" />
+                        {issueLabel}
+                        <ChevronRight className="ml-auto group-aria-expanded/issue:rotate-90" aria-hidden="true" />
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="space-y-2 px-3 pb-3 text-sm">
+                        {listing.lastError && <ProductIntegrationError message={listing.lastError} translation={listingErrors?.[listing.id]} />}
+                        {readError && (
+                          <div className="space-y-2">
+                            <p role="alert" className="text-destructive wrap-anywhere">{readError.message}</p>
+                            <Button type="button" variant="outline" size="sm" onClick={() => { void details?.refetch() }}>Ponów sprawdzenie</Button>
+                          </div>
+                        )}
+                        {messages.length > 0 && (
+                          <ul className="space-y-1.5">
+                            {messages.map(({ type, message }) => (
+                              <li key={message} className={cn('wrap-anywhere',
+                                type === 'error' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')}>
+                                {message}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {!product?.deletionStatus && (failed || listing.lastError) && (
+                          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                            {!pending && retryButton}
+                            {!listing.integration.isEnabled ? 'Włącz konto integracji, aby ponowić operację.' : canResolve && correctionBlocked ? correctionBlocked : product && canResolve ? (
+                              <Link className="font-medium text-primary underline underline-offset-2" to={`/products/${product.id}/edit`}
+                                state={{ retryListingId: listing.id }}>{listing.externalId ? 'Popraw ustawienia oferty' : 'Popraw ustawienia szkicu'}</Link>
+                            ) : 'Poproś administratora o poprawienie danych produktu lub ustawień integracji.'}
+                          </div>
+                        )}
+                      </CollapsibleContent>
+                    </Collapsible>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )
     })
   }
 
   return <><div className={compact ? 'flex flex-wrap gap-x-4 gap-y-1' : grouped ? 'grid gap-2' : 'divide-y'}>
-    {channels.length === 0 && (!canPrepareOffer || accountsQuery.isSuccess) && (
+    {channels.length === 0 && (
       <p className={compact ? 'text-xs text-muted-foreground' : 'col-span-full rounded-lg border border-dashed px-4 py-5 text-sm text-muted-foreground'}>
         {compact ? 'Brak ofert' : 'Ten produkt nie ma powiązanych ofert.'}
       </p>
-    )}
-    {canPrepareOffer && accountsQuery.isPending && (
-      <p role="status" className="col-span-full text-sm text-muted-foreground">Wczytywanie kont integracji…</p>
-    )}
-    {canPrepareOffer && accountsQuery.isError && (
-      <div className="col-span-full flex flex-wrap items-center gap-2">
-        <p role="alert" className="text-sm text-destructive">Nie udało się wczytać kont integracji.</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => { void accountsQuery.refetch() }}>Ponów</Button>
-      </div>
     )}
     {grouped ? <>
       {mergeGroups.length > 0 && (
@@ -273,11 +254,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
           </Collapsible>
         )
       })}
-      {accountsWithoutOffers.length > 0 && <>
-        <h3 className="col-span-full font-semibold">Konta bez ofert</h3>
-        {renderChannels([], true)}
-      </>}
-    </> : renderChannels(listings, true)}
+    </> : renderChannels(listings)}
   </div>
     {showMergeNotice && mergeGroups.length > 0 && (
       <Dialog open onOpenChange={setShowMergeNotice}>
@@ -320,7 +297,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
       </Dialog>
     )}
     {canManageListings && product && mergeGroup && (
-      <MarketplaceListingsMergeDialog group={mergeGroup} productId={product.id} onClose={() => setMergeGroup(null)}
+      <MarketplaceListingsMergeDialog group={mergeGroup} productId={product.id} syncing={syncing} onClose={() => setMergeGroup(null)}
         onCompleted={completeMerge} />
     )}
     {selectedListing && <MarketplaceListingDetailsDialog key={selectedListing.id} listing={selectedListing}

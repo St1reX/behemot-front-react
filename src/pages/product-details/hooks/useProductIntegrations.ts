@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { productApiClient } from '@/api/products/ProductApiClient'
 import { INTEGRATION_SYNC_STATUSES } from '@/constants/integrationSyncStatuses'
 import { LISTING_PUBLICATION_STATUSES } from '@/constants/listingPublicationStatuses'
@@ -23,8 +22,7 @@ export function useProductIntegrations(
   const [mergeOutcomes, setMergeOutcomes] = useState<Map<string, MarketplaceListingMergeOutcome['status']>>(new Map())
   const { canReadListings, canPublish } = useProductAccess()
   const canManageListings = !compact && Boolean(product) && !product?.deletionStatus && canPublish
-  const canPrepareOffer = canManageListings && product?.isLegacy === true
-  const syncing = product && hasPendingProductOperations(product)
+  const syncing = Boolean(product && hasPendingProductOperations(product))
   const correctionBlocked = product?.bolmaSyncStatus === INTEGRATION_SYNC_STATUSES.FAILED
     ? 'Użyj edycji produktu, aby ponowić również aktualizację Bolmy.'
     : syncing ? 'Poczekaj na zakończenie synchronizacji, aby poprawić dane.' : null
@@ -53,18 +51,8 @@ export function useProductIntegrations(
     },
     retry: false,
   })
-  const accountsQuery = useQuery({
-    queryKey: ['marketplaceIntegrations'],
-    queryFn: ({ signal }) => marketplaceAccountsApiClient.list(signal),
-    enabled: canPrepareOffer,
-    retry: false,
-  })
-  const linkedAccountIds = new Set(listings.map((listing) => listing.integrationId))
-  const accountsWithoutOffers = canPrepareOffer
-    ? accountsQuery.data?.filter((account) => account.isEnabled && !linkedAccountIds.has(account.id)) ?? []
-    : []
   const groupsByAccount = new Map<string, MarketplaceListingsMergeGroup>()
-  if (canManageListings) {
+  if (canManageListings && !syncing) {
     for (const listing of listings) {
       const details = listingDetails?.get(listing.id)
       if (!listing.integration.isEnabled || !listing.externalId || listing.publicationStatus !== LISTING_PUBLICATION_STATUSES.ACTIVE
@@ -79,7 +67,7 @@ export function useProductIntegrations(
   }
   const mergeGroups = [...groupsByAccount.values()].filter((group) => group.listings.length > 1)
   const channels = Object.values(MARKETPLACE_INTEGRATION_CHANNELS).filter((channel) =>
-    listings.some((listing) => listing.channel === channel) || accountsWithoutOffers.some((account) => account.channel === channel),
+    listings.some((listing) => listing.channel === channel),
   )
 
   function openMerge(group: MarketplaceListingsMergeGroup) {
@@ -136,7 +124,7 @@ export function useProductIntegrations(
   }
 
   return {
-    accountsQuery, accountsWithoutOffers, channels, canPrepareOffer, canManageListings,
+    channels, canManageListings,
     mergeGroups, mergeGroup, setMergeGroup, openMerge, showMergeNotice, setShowMergeNotice, completeMerge,
     getListingState, retryListing, syncing, correctionBlocked,
   }
