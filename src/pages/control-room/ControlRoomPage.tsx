@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Archive, CircleAlert, CircleCheck, ListChecks, RotateCcw } from 'lucide-react'
+import { Archive, CircleAlert, CircleCheck, ListChecks, RefreshCw, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { marketplaceAccountsApiClient } from '@/api/marketplaceIntegrations/accounts/MarketplaceAccountsApiClient'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -13,6 +13,15 @@ import { INTEGRATION_ENVIRONMENTS, MARKETPLACE_INTEGRATION_CHANNELS } from '@/co
 import { MarketplaceLogo } from '@/pages/integrations/marketplace/components/MarketplaceLogo'
 import { EmagMarketLabel } from '@/pages/integrations/marketplace/components/emag/EmagMarketLabel'
 import { useEmagEndOfLife } from './hooks/useEmagEndOfLife'
+import { useNightlySync } from './hooks/useNightlySync'
+
+const syncLabels = {
+  idle: 'Brak ostatniego przebiegu w kolejce',
+  queued: 'Oczekuje w kolejce',
+  active: 'Synchronizacja w toku',
+  completed: 'Zakończono przebieg',
+  failed: 'Nie udało się zakończyć zadania',
+}
 
 export function ControlRoomPage() {
   const accounts = useQuery({
@@ -26,6 +35,8 @@ export function ControlRoomPage() {
   const [input, setInput] = useState('')
   const [confirming, setConfirming] = useState(false)
   const batch = useEmagEndOfLife()
+  const { status, start, busy } = useNightlySync()
+  const [confirmSync, setConfirmSync] = useState(false)
   const account = enabled.find(({ id }) => id === integrationId)
   const entries = input.split(';').map((entry) => entry.trim()).filter(Boolean)
   const ids = [...new Set(entries)]
@@ -38,6 +49,33 @@ export function ControlRoomPage() {
   return (
     <div className="@container min-w-0 max-w-6xl space-y-6">
       <PageHeader title="Sterownia" description="Narzędzia serwisowe superadmina" />
+      <Card className="gap-0 py-0">
+        <CardHeader className="flex flex-wrap items-center gap-4 border-b p-5 @xl:p-6">
+          <RefreshCw className="size-6 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 basis-60 space-y-1">
+            <CardTitle className="text-base leading-snug">Nocna synchronizacja marketplace</CardTitle>
+            <p className="leading-relaxed text-muted-foreground">Codziennie o 03:00 czasu polskiego. Ręczne uruchomienie nie zmienia harmonogramu.</p>
+          </div>
+          <Button disabled={!status.data || status.isError || busy || start.isPending}
+            onClick={() => { start.reset(); setConfirmSync(true) }}>
+            {busy || start.isPending ? <Spinner /> : <RefreshCw />} Uruchom teraz
+          </Button>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2 p-5 text-sm @xl:p-6" role="status">
+          {status.isPending ? <><Spinner /> Sprawdzanie kolejki…</> : status.isError ? <>
+            <span className="text-destructive">{status.error.message}</span>
+            <Button size="sm" variant="outline" onClick={() => void status.refetch()}>Ponów</Button>
+          </> : <>
+            {status.data.state === 'failed' && <CircleAlert className="size-4 text-destructive" />}
+            {syncLabels[status.data.state]}
+            {status.data.timestamp && <span className="text-muted-foreground">· {new Date(status.data.timestamp).toLocaleString('pl-PL')}</span>}
+          </>}
+        </CardContent>
+      </Card>
+      <ConfirmDialog open={confirmSync} onOpenChange={setConfirmSync} title="Uruchomić nocną synchronizację?"
+        description="Behemot zaktualizuje kategorie i statusy ofert legacy, sprawdzi oferty zarządzane i wyśle raport XLSX. Zadanie działa w tle."
+        confirmLabel="Uruchom" pendingLabel="Dodawanie do kolejki…" isPending={start.isPending} error={start.error?.message}
+        onConfirm={() => start.mutate(undefined, { onSuccess: () => setConfirmSync(false) })} />
       <Card className="gap-0 py-0">
         <CardHeader className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b p-5 @xl:p-6">
           <MarketplaceLogo channel={MARKETPLACE_INTEGRATION_CHANNELS.EMAG} className="h-7 w-20 shrink-0 object-contain" />

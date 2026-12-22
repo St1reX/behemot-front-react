@@ -4,11 +4,19 @@ import type {
   MarketplaceListingCategorySearch, MarketplaceListingDetails, MarketplaceListingEditFeatures, MarketplaceListingEditOptions,
   MarketplaceListingImages, MarketplaceListingMergeOutcome, MarketplaceListingOption, MarketplaceListingPreview,
   MarketplaceListingPublication, MarketplaceListingPublicationTarget, MarketplaceListingSetupParameters, MarketplaceListingUpdate,
-  EmagEndOfLifeResult, MarketplaceListingsSyncProgress,
+  EmagEndOfLifeResult, MarketplaceListingsSyncProgress, NightlySyncStatus,
 } from '@/types/marketplaceIntegrations/offers/offers.types'
 import { readMarketplaceListingsStream } from './marketplaceListingsStream'
 
 export const marketplaceOffersApiClient = {
+  async nightlySyncStatus(signal: AbortSignal) {
+    const { data } = await apiHttp.get<NightlySyncStatus>('/marketplace-integrations/nightly-sync/status', { signal, showErrorToast: false })
+    return data
+  },
+  async startNightlySync() {
+    const { data } = await apiHttp.post<NightlySyncStatus>('/marketplace-integrations/nightly-sync/start', undefined, { showErrorToast: false })
+    return data
+  },
   async endEmagOffer(integrationId: string, externalId: string) {
     const { data } = await apiHttp.post<EmagEndOfLifeResult>(
       `/marketplace-integrations/${encodeURIComponent(integrationId)}/emag/offers/${encodeURIComponent(externalId)}/end-of-life`,

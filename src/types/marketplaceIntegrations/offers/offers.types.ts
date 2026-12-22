@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import type { LISTING_PUBLICATION_STATUSES, ListingPublicationStatus } from '@/constants/listingPublicationStatuses'
 
+export interface NightlySyncStatus {
+  state: 'idle' | 'queued' | 'active' | 'completed' | 'failed'
+  timestamp: number | null
+}
+
 export interface EmagEndOfLifeResult {
   externalId: string
   alreadyEnded: boolean

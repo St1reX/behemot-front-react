@@ -60,6 +60,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
 
       if (compact) {
         const failed = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.FAILED).length
+        const conflicts = offers.filter(({ syncConflicts }) => syncConflicts.length).length
         const pending = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.PENDING).length
         const deferred = offers.filter(({ syncStatus }) => syncStatus === INTEGRATION_SYNC_STATUSES.DEFERRED).length
         const synced = offers.every((listing) => listing.externalId && listing.syncStatus === INTEGRATION_SYNC_STATUSES.SYNCED)
@@ -67,9 +68,10 @@ export function ProductIntegrations({ listings, compact = false, product, listin
         const label = [
           `${channelName} · aktywne oferty ${active}/${offers.length}`,
           failed && `Błędy synchronizacji: ${failed}`,
+          conflicts && `Oferty z konfliktami: ${conflicts}`,
           pending && `Synchronizacja w toku: ${pending}`,
           deferred && `Oczekują na zatwierdzenie dokumentacji eMAG: ${deferred}`,
-          synced && (imported ? 'Pobrano / powiązano' : 'Synchronizacja zakończona'),
+          synced && !conflicts && (imported ? 'Pobrano / powiązano' : 'Synchronizacja zakończona'),
         ].filter(Boolean).join(' · ')
 
         return (
@@ -81,7 +83,7 @@ export function ProductIntegrations({ listings, compact = false, product, listin
               <span aria-hidden="true">{active}/{offers.length}</span>
               {pending > 0 && <Spinner aria-hidden="true" className="size-3.5 text-muted-foreground" />}
               {deferred > 0 && <Clock3 aria-hidden="true" className="size-3.5 text-amber-700 dark:text-amber-400" />}
-              {failed > 0 && <TriangleAlert aria-hidden="true" className="size-3.5 text-destructive" />}
+              {(failed > 0 || conflicts > 0) && <TriangleAlert aria-hidden="true" className="size-3.5 text-destructive" />}
               <span className="sr-only">{label}</span>
             </TooltipTrigger>
             <TooltipContent>{label}</TooltipContent>
@@ -179,6 +181,9 @@ export function ProductIntegrations({ listings, compact = false, product, listin
                         <ChevronRight className="ml-auto group-aria-expanded/issue:rotate-90" aria-hidden="true" />
                       </CollapsibleTrigger>
                       <CollapsibleContent className="space-y-2 px-3 pb-3 text-sm">
+                        {listing.syncConflicts.length > 0 && (
+                          <p>Rozbieżności przy ostatnim porównaniu: {listing.syncConflicts.join(', ')}.</p>
+                        )}
                         {listing.lastError && <ProductIntegrationError message={listing.lastError} translation={listingErrors?.[listing.id]} />}
                         {readError && (
                           <div className="space-y-2">

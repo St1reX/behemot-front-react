@@ -105,13 +105,14 @@ export function useProductIntegrations(
     const status = !listing.integration.isEnabled || details?.isFetching || details?.isPaused ? LISTING_PUBLICATION_STATUSES.UNKNOWN : listing.publicationStatus
     const pending = listing.syncStatus === INTEGRATION_SYNC_STATUSES.PENDING
     const readError = !details?.isFetching ? details?.error : null
-    const hasError = Boolean(failed || savedError || readError || messages.some(({ type }) => type === 'error'))
+    const hasError = Boolean(failed || savedError || readError || listing.syncConflicts.length || messages.some(({ type }) => type === 'error'))
     let issueLabel: string | undefined
     if (failed) {
       issueLabel = listing.canRetryUpdate ? 'Błąd aktualizacji oferty' : verifyDraft ? 'Błąd potwierdzenia szkicu'
         : !listing.externalId ? 'Błąd utworzenia szkicu' : 'Błąd synchronizacji'
     } else if (savedError) issueLabel = 'Błąd oferty'
     else if (readError) issueLabel = 'Nie udało się odświeżyć oferty'
+    else if (listing.syncConflicts.length) issueLabel = 'Konflikt wykryty podczas synchronizacji'
     else if (messages.length) issueLabel = hasError ? 'Błąd zgłoszony przez integrację' : 'Ostrzeżenie integracji'
     let statusLabel: string | undefined
     if (!listing.integration.isEnabled) statusLabel = 'Konto wyłączone'
